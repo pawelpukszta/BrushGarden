@@ -116,8 +116,10 @@ checks that the garden was restored and that the developer panel reports live nu
 
 ## Roadmap
 
-Planned next: more plants, terrain, and importing your own models in
-**glTF / GLB**, **FBX** and **OBJ**. The full plan is in [docs/GDD.md](docs/GDD.md#8-milestones).
+Done so far: the foundation (M1) and the look-and-feel pass (M2). Planned next (M3): waterfalls where
+water reaches the island rim, a tilt-shift miniature look, wind that rolls across the grass in waves,
+freezing ponds and tracks in snow, more plants and terrain. Later: importing your own models in
+**glTF / GLB**, **FBX** and **OBJ**. Current status and the full plan are in [docs/GDD.md](docs/GDD.md#status).
 
 ## Credits
 

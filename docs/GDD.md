@@ -1,6 +1,27 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.2 (December 2026). Living document: update it together with the code.
+Version 0.3 (18 December 2026). Living document: update it together with the code.
+
+## Status
+
+| Milestone | State |
+| --- | --- |
+| M0 Proof of concept | Done. Kept in `docs/poc/`. |
+| M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
+| M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
+| M3 More to paint | Next. Not started. |
+| M4 to M7 | Planned. |
+
+Suggested order for M3: waterfalls at the island rim, then the atmosphere pass (tilt-shift and
+travelling wind first), then new content (pack leftovers, terrain, props).
+
+Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
+at 1912 x 1068 with six glow lights, bloom and shadows on.
+
+Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
+
+Open before wider publicity: licence for the code (no `LICENSE` file yet, see Open decisions), and
+whether the look should move away from the video that inspired it (see Inspirations).
 
 ## 1. Vision
 
@@ -155,7 +176,7 @@ Each milestone ends in a playable build. Order inside a milestone is a suggestio
 Single-file prototype with primitive shapes: grass, path, stones, pond detection, lanterns, undo.
 Kept in `docs/poc/index.html`.
 
-### M1: Foundation (done, this version)
+### M1: Foundation (done)
 
 - Asset pipeline: raw glTF pack → GLB + shared WebP.
 - Instanced pools with GPU wind, pop-in, tint and fullness.
@@ -166,7 +187,7 @@ Kept in `docs/poc/index.html`.
 - Procedural music, ambience and brush sounds.
 - Autosave, starter garden, photo, adaptive quality, smoke test.
 
-### M2: Look and feel (done, except two items moved to M3)
+### M2: Look and feel (done; two items moved to M3)
 
 - Bloom on glows, fireflies, sun and moon (HDR target, threshold 1.0, half-resolution blur).
 - Clouds drifting below the island; moon disc.
@@ -184,7 +205,7 @@ Kept in `docs/poc/index.html`.
 - Developer panel (backquote key or `?dev`): FPS, frame time, draw calls, triangles, budget use,
   lights, resolution, effects, GPU resources and JS memory, each with a one-line explanation.
 
-### M3: More to paint
+### M3: More to paint (next)
 
 - Soft light shafts at dawn and dusk (moved from M2: needs a screen-space pass to look right).
 - Hand-drawn icon set (moved from M2: needs an illustrator or a dedicated pass).
