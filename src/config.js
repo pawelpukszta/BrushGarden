@@ -28,6 +28,17 @@ export const BREEZE_TUNING = {
 };
 export const BREEZE = Object.fromEntries(Object.entries(BREEZE_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Waterfalls (src/waterfall.js). Same format as BREEZE_TUNING, tunable live in the developer panel.
+export const FALL_TUNING = {
+  height: [12, 2, 16, 'How far the water falls before it fades into the clouds (world units).'],
+  reach: [1.22, 0.2, 3, 'How far the sheet arcs out from the rim on the way down.'],
+  speed: [1.39, 0.2, 3, 'Speed of the streaks, droplets and mist.'],
+  breakup: [0.84, 0, 1.5, 'How early the sheet tears into strands. 0 = a solid curtain almost to the bottom.'],
+  foam: [1.5, 0, 2.5, 'Amount of white: lip, sheet edges and streaks.'],
+  mist: [2, 0, 3, 'Opacity of the mist puffs around the lower half of the fall.'],
+};
+export const FALL = Object.fromEntries(Object.entries(FALL_TUNING).map(([k, v]) => [k, v[0]]));
+
 // name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint }
 // cat drives what the eraser / path / water brushes are allowed to remove.
 export const MODELS = {};

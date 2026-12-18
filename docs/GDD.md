@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.3 (18 December 2026). Living document: update it together with the code.
+Version 0.4 (18 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,11 +9,11 @@ Version 0.3 (18 December 2026). Living document: update it together with the cod
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | Next. Not started. |
+| M3 More to paint | In progress. Waterfalls done; the atmosphere pass is next. |
 | M4 to M7 | Planned. |
 
-Suggested order for M3: waterfalls at the island rim, then the atmosphere pass (tilt-shift and
-travelling wind first), then new content (pack leftovers, terrain, props).
+Remaining order for M3: the atmosphere pass (tilt-shift and travelling wind first), then new
+content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
 at 1912 x 1068 with six glow lights, bloom and shadows on.
@@ -149,7 +149,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, erase, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, erase, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -160,6 +160,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Point lights | 6, fixed | `MAX_GLOWS` pool |
 | Effect particles | 72 clouds, 384 burst particles, 24 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
+| Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
 | Shadow map | 2048 px, updated every other frame | `main.js` loop |
 | Per-frame CPU | independent of object count | GPU animation only |
 | Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
@@ -205,11 +206,11 @@ Kept in `docs/poc/index.html`.
 - Developer panel (backquote key or `?dev`): FPS, frame time, draw calls, triangles, budget use,
   lights, resolution, effects, GPU resources and JS memory, each with a one-line explanation.
 
-### M3: More to paint (next)
+### M3: More to paint (in progress)
 
 - Soft light shafts at dawn and dusk (moved from M2: needs a screen-space pass to look right).
 - Hand-drawn icon set (moved from M2: needs an illustrator or a dedicated pass).
-- Waterfalls: where painted water reaches the island rim, it spills over the edge.
+- Waterfalls (done, tuned by the author): where painted water reaches the island rim, it spills over the edge.
   - Detection: sample the water mask along the rim (`edgeR()`); each contiguous wet stretch becomes
     one fall whose width follows the stretch. Recomputed when water is painted, erased or undone.
   - Look: a falling sheet with scrolling streaks that thins and breaks up on the way down, foam at
@@ -218,6 +219,11 @@ Kept in `docs/poc/index.html`.
   - Extras: day / night and weather tint from the pond shader, a soft waterfall sound that grows
     with the total width, rim boulders and grass fringe parted where the water leaves.
   - Budget: one draw call for all sheets, one point cloud for droplets and mist, no per-frame CPU.
+  - As built (`src/waterfall.js`): one curtain mesh hangs around the whole rim and is cut down to the
+    wet stretches by a per-vertex wetness value, so adding a fall costs nothing; 700 pooled points
+    are shared between droplets and mist. The rim is rescanned (256 mask reads) only when the
+    water mask changes. Height, reach, speed, breakup, foam and mist are live sliders in the
+    developer panel (`FALL_TUNING`).
 - Atmosphere pass, ideas from Bruno Simon's folio-2025 (see Inspirations), in suggested order:
   - Tilt-shift: soft blur at the top and bottom of the screen so the island reads as a miniature.
     One extra full-screen pass: measure it with the developer panel and tie it to adaptive quality.

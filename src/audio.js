@@ -45,6 +45,7 @@ export class GardenAudio {
     };
     this.wind = noise('bandpass', 420);
     this.rain = noise('highpass', 2200);
+    this.fall = noise('lowpass', 1100);
 
     this.next = ctx.currentTime + 0.3;
     this.slot = 0;
@@ -58,14 +59,15 @@ export class GardenAudio {
     if (this.ctx) (kind === 'music' ? this.musicBus : this.sfxBus).gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
   }
 
-  /** Called every frame with the environment so ambience follows the weather. */
-  update(env, night) {
+  /** Called every frame with the environment so ambience follows the weather. fallWidth: total waterfall width. */
+  update(env, night, fallWidth = 0) {
     if (!this.ctx) return;
     this.night = night;
     const t = this.ctx.currentTime;
     this.wind.g.gain.setTargetAtTime(0.012 + env.wind * 0.05, t, 0.5);
     this.wind.f.frequency.setTargetAtTime(320 + env.wind * 380, t, 0.5);
     this.rain.g.gain.setTargetAtTime(env.weather === 1 ? 0.03 + 0.09 * env.intensity : 0, t, 0.8);
+    this.fall.g.gain.setTargetAtTime(Math.min(0.08, fallWidth * 0.02), t, 0.6);
   }
 
   tone(freq, t, dur, vol, type, dest, attack = 0.012) {

@@ -56,6 +56,19 @@ const dry = await page.evaluate(() => {
 });
 assert.ok(wet > dry, 'closing a rock loop adds water, undo takes it away');
 
+// water painted across the rim becomes a waterfall and parts the rim decoration; erasing it removes the fall
+const rimItems = () => page.evaluate(() => brushGarden.island.rim.filter((r) => r.it._pool).length);
+const rim0 = await rimItems();
+assert.equal(await page.evaluate(() => brushGarden.falls.count), 0, 'no waterfall on the starter island');
+await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.2); brushGarden.falls.scan(); });
+assert.equal(await page.evaluate(() => brushGarden.falls.count), 1, 'water at the rim makes one waterfall');
+assert.ok(await page.evaluate(() => brushGarden.falls.width) > 0.5, 'the fall has a width');
+assert.ok(await rimItems() < rim0, 'rim boulders and fringe part under the fall');
+await frame();
+await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.6, false); brushGarden.falls.scan(); });
+assert.equal(await page.evaluate(() => brushGarden.falls.count), 0, 'erasing the water removes the fall');
+assert.equal(await rimItems(), rim0, 'the rim decoration comes back');
+
 await tool('Eraser');
 await page.mouse.move(cx - 200, cy);
 await page.mouse.down();

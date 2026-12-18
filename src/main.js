@@ -11,6 +11,7 @@ import { loadModels, models, Garden } from './garden.js';
 import { Island, inside } from './island.js';
 import { Sky } from './sky.js';
 import { Fx } from './fx.js';
+import { Waterfalls } from './waterfall.js';
 import { Breeze } from './breeze.js';
 import { GardenAudio } from './audio.js';
 import { buildUI } from './ui.js';
@@ -72,7 +73,7 @@ const render = () => (bloom ? composer.render() : renderer.render(scene, camera)
 
 const audio = new GardenAudio();
 const breeze = new Breeze();
-let island, garden, sky, fx, ui, dev;
+let island, garden, sky, fx, falls, ui, dev;
 
 // ---- brush helpers --------------------------------------------------------------
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -533,9 +534,10 @@ function frame(now) {
   controls.update();
   sky.update(dt);
   fx.update(sky);
+  falls.update();
   looseLeaves(dt);
   updateGhost();
-  audio.update(env, sky.night);
+  audio.update(env, sky.night, falls.width);
   if (sky.night > 0.5 !== wasNight) ui.setNight((wasNight = sky.night > 0.5));
   if (env.auto || timeTween) ui.refresh();
 
@@ -558,13 +560,14 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   garden = new Garden(scene);
   sky = new Sky(scene, renderer, island, env);
   fx = new Fx(scene);
+  falls = new Waterfalls(scene, island, fx.scale);
   resize();
   initUI();
-  dev = createDevPanel({ renderer, garden, sky, state: () => ({ pixelRatio, bloom }) });
+  dev = createDevPanel({ renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom }) });
   if (saved) restore(saved); else starter();
   startBtn.disabled = false;
   startBtn.textContent = 'Enter the garden';
-  window.brushGarden = { frame, garden, island, sky, fx, env, renderer, BRUSH, undo }; // console / test access
+  window.brushGarden = { frame, garden, island, sky, fx, falls, env, renderer, BRUSH, undo }; // console / test access
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);

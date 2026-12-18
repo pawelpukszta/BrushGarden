@@ -58,7 +58,7 @@ export class Mask {
   }
 }
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float bgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bgNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -167,18 +167,23 @@ export class Island {
     scene.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
 
     // --- rim boulders (static instances of the pack's rocks)
+    this.rim = []; // { it, pool, a }: rim decoration that waterfalls remove where water leaves the island
     const pools = [1, 2, 3].map((i) => new Pool(`Rock_Medium_${i}`, scene));
     for (let i = 0; i < 96; i++) {
       const row = i % 2, a = (i / 96) * Math.PI * 2;
       const s = 1.5 + 1.1 * Math.abs(Math.sin(i * 5.3)), r = edgeR(a) * (row ? 0.94 : 1) - 0.12 * s;
-      pools[i % 3].add({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: -0.36 * s - 0.08 - row * 0.8, r: i * 2.4, sx: s, sy: s }, false);
+      const it = { x: Math.cos(a) * r, z: Math.sin(a) * r, y: -0.36 * s - 0.08 - row * 0.8, r: i * 2.4, sx: s, sy: s };
+      pools[i % 3].add(it, false);
+      if (!row) this.rim.push({ it, pool: pools[i % 3], a });
     }
 
     // --- grass fringe hanging over the rim, so the island edge is never a hard line
     const fringe = ['Grass_Common_Tall', 'Grass_Common_Short'].map((n) => new Pool(n, scene));
     for (let i = 0; i < 170; i++) {
       const a = (i / 170) * Math.PI * 2, r = edgeR(a) * (0.97 + 0.025 * Math.sin(i * 9.1));
-      fringe[i % 2].add({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: i * 1.7, sx: 1.5 + 0.5 * Math.sin(i * 3.7), sy: 0.6 + 0.3 * Math.abs(Math.sin(i * 2.3)) }, false);
+      const it = { x: Math.cos(a) * r, z: Math.sin(a) * r, r: i * 1.7, sx: 1.5 + 0.5 * Math.sin(i * 3.7), sy: 0.6 + 0.3 * Math.abs(Math.sin(i * 2.3)) };
+      fringe[i % 2].add(it, false);
+      this.rim.push({ it, pool: fringe[i % 2], a });
     }
   }
 }

@@ -11,6 +11,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Plant trees** with one click and choose their size, kind, leaf colour and crown fullness.
 - **Add bushes, ferns, clover and mushrooms.**
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
+- **Let it spill:** paint water up to the island rim and it pours over the edge as a waterfall.
 - **Lay paths:** trodden dirt or stepping stones.
 - **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
 - **Change the mood:** time of day (or an automatic day cycle), four seasons, rain, snow, mist and wind.
@@ -111,13 +112,13 @@ npx serve . -l 3000
 node tools/smoke_test.mjs http://localhost:3000
 ```
 
-The test paints a tree, undoes it, draws a rock loop into a pond, erases, reloads the page and
+The test paints a tree, undoes it, draws a rock loop into a pond, makes a waterfall, erases, reloads the page and
 checks that the garden was restored and that the developer panel reports live numbers.
 
 ## Roadmap
 
-Done so far: the foundation (M1) and the look-and-feel pass (M2). Planned next (M3): waterfalls where
-water reaches the island rim, a tilt-shift miniature look, wind that rolls across the grass in waves,
+Done so far: the foundation (M1), the look-and-feel pass (M2) and waterfalls (first part of M3).
+Planned next in M3: a tilt-shift miniature look, wind that rolls across the grass in waves,
 freezing ponds and tracks in snow, more plants and terrain. Later: importing your own models in
 **glTF / GLB**, **FBX** and **OBJ**. Current status and the full plan are in [docs/GDD.md](docs/GDD.md#status).
 

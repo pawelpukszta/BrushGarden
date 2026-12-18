@@ -1,14 +1,14 @@
 // Developer panel: live performance meters with a one-line note on what each one means.
 // It also hosts live tuning sliders for effects that need a human eye (pointer breeze).
 // Hidden by default. Toggle with the ` (backquote) key, or open the game with ?dev.
-import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING } from './config.js';
+import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING } from './config.js';
 
 const TUNING_KEY = 'brush-garden-tuning-3'; // bump when the set of tunables changes
 
 const n = (v) => Math.round(v).toLocaleString('en-US');
 
-/** ctx: { renderer, garden, sky, state: () => ({ pixelRatio, bloom }) } */
-export function createDevPanel({ renderer, garden, sky, state }) {
+/** ctx: { renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom }) } */
+export function createDevPanel({ renderer, garden, sky, falls, state }) {
   const info = renderer.info;
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
   let frames = 0, time = 0, worst = 0, fps = 0, ms = 0, worstMs = 0;
@@ -29,6 +29,8 @@ export function createDevPanel({ renderer, garden, sky, state }) {
       'Placed instances and the model pools holding them. More pools means more draw calls; more objects means more triangles.'],
     ['Lights', () => `${sky.glows.length} / ${MAX_GLOWS} glows, ${n(sky.fireflies.length)} / ${n(MAX_FIREFLIES)} fireflies`,
       'Glows are real point lights: every lit pixel pays for all six slots. Fireflies are sprites and nearly free.'],
+    ['Waterfalls', () => `${falls.count} falls, ${falls.width.toFixed(1)} units wide`,
+      'Stretches of the rim where painted water spills over. All falls share two draw calls; the rim is rescanned only when water changes.'],
     ['Resolution', () => `${renderer.domElement.width} x ${renderer.domElement.height} (pixel ratio ${state().pixelRatio.toFixed(2)})`,
       'Size of the rendered image. The game lowers the pixel ratio by itself when frames stay slow.'],
     ['Effects', () => `bloom ${state().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}`,
@@ -44,30 +46,34 @@ export function createDevPanel({ renderer, garden, sky, state }) {
   el.hidden = !new URLSearchParams(location.search).has('dev');
   el.innerHTML = '<h2>Developer panel <small>press ` to hide</small></h2>'
     + meters.map(([label, , note]) => `<div><b>${label}</b><output></output><p>${note}</p></div>`).join('');
-  // --- live tuning: sliders write straight into BREEZE; values survive a reload so you can iterate
-  try { Object.assign(BREEZE, JSON.parse(localStorage.getItem(TUNING_KEY))); } catch { /* nothing stored */ }
-  const tune = document.createElement('section');
-  const dump = document.createElement('textarea');
-  const show = () => { dump.value = JSON.stringify(BREEZE); };
-  tune.innerHTML = '<h2>Pointer trail <small>changes apply at once</small></h2>';
-  for (const [k, [def, min, max, note]] of Object.entries(BREEZE_TUNING)) {
-    const row = document.createElement('div');
-    row.innerHTML = `<b>${k}</b><span><input type="range" min="${min}" max="${max}" step="any" aria-label="${k}"><output class="tune"></output></span><p>${note}</p>`;
-    const [input, out] = [row.querySelector('input'), row.querySelector('output')];
-    const set = (v) => { BREEZE[k] = v; input.value = v; out.textContent = (+v).toFixed(2); };
-    set(BREEZE[k]);
-    input.oninput = () => { set(+input.value); localStorage.setItem(TUNING_KEY, JSON.stringify(BREEZE)); show(); };
-    row._reset = () => set(def);
-    tune.append(row);
-  }
-  const reset = document.createElement('button');
-  reset.textContent = 'Reset to defaults';
-  reset.onclick = () => { tune.querySelectorAll('div').forEach((r) => r._reset()); localStorage.removeItem(TUNING_KEY); show(); };
-  dump.readOnly = true;
-  dump.setAttribute('aria-label', 'Current breeze values as JSON');
-  tune.append(reset, dump);
-  el.append(tune);
-  show();
+  // --- live tuning: sliders write straight into the live values; they survive a reload so you can iterate
+  const tuning = (title, key, TUNING, live) => {
+    try { Object.assign(live, JSON.parse(localStorage.getItem(key))); } catch { /* nothing stored */ }
+    const tune = document.createElement('section');
+    const dump = document.createElement('textarea');
+    const show = () => { dump.value = JSON.stringify(live); };
+    tune.innerHTML = `<h2>${title} <small>changes apply at once</small></h2>`;
+    for (const [k, [def, min, max, note]] of Object.entries(TUNING)) {
+      const row = document.createElement('div');
+      row.innerHTML = `<b>${k}</b><span><input type="range" min="${min}" max="${max}" step="any" aria-label="${k}"><output class="tune"></output></span><p>${note}</p>`;
+      const [input, out] = [row.querySelector('input'), row.querySelector('output')];
+      const set = (v) => { live[k] = v; input.value = v; out.textContent = (+v).toFixed(2); };
+      set(live[k]);
+      input.oninput = () => { set(+input.value); localStorage.setItem(key, JSON.stringify(live)); show(); };
+      row._reset = () => set(def);
+      tune.append(row);
+    }
+    const reset = document.createElement('button');
+    reset.textContent = 'Reset to defaults';
+    reset.onclick = () => { tune.querySelectorAll('div').forEach((r) => r._reset()); localStorage.removeItem(key); show(); };
+    dump.readOnly = true;
+    dump.setAttribute('aria-label', `Current ${title.toLowerCase()} values as JSON`);
+    tune.append(reset, dump);
+    el.append(tune);
+    show();
+  };
+  tuning('Pointer trail', TUNING_KEY, BREEZE_TUNING, BREEZE);
+  tuning('Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
 
   document.body.append(el);
   const outputs = [...el.querySelectorAll('output:not(.tune)')];
