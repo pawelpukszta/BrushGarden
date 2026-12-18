@@ -4,6 +4,12 @@
 import * as THREE from 'three';
 import { MASK_HALF } from './config.js';
 
+// Gust map: 64 x 64 random bytes, repeated and linearly filtered = cheap tileable value noise.
+const gustMap = new THREE.DataTexture(Uint8Array.from({ length: 64 * 64 * 4 }, () => Math.random() * 256), 64, 64);
+gustMap.wrapS = gustMap.wrapT = THREE.RepeatWrapping;
+gustMap.magFilter = gustMap.minFilter = THREE.LinearFilter;
+gustMap.needsUpdate = true;
+
 export const U = {
   uTime: { value: 0 },
   uWind: { value: 0.5 },
@@ -15,14 +21,18 @@ export const U = {
   // pointer trail (breeze.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
   uField: { value: null },
   uBreeze: { value: new THREE.Vector4(0, 2, 1, 0.2) },
+  // travelling wind: uGust = (gust, size, stretch, sway) from WIND; uGustPos = how far the gusts have travelled
+  uGustMap: { value: gustMap },
+  uGust: { value: new THREE.Vector4() },
+  uGustPos: { value: new THREE.Vector2() },
 };
 
 const VERT_HEAD = /* glsl */ `
 #define FIELD_SPAN ${(2 * MASK_HALF).toFixed(1)}
 uniform float uTime, uWind, uLeafDrop, uWindH, uFlex;
-uniform vec2 uWindDir;
-uniform sampler2D uField;
-uniform vec4 uBreeze;
+uniform vec2 uWindDir, uGustPos;
+uniform sampler2D uField, uGustMap;
+uniform vec4 uBreeze, uGust;
 attribute vec4 aInst; // x: birth time, y: fullness, z: random seed
 attribute vec3 aTint;
 #if defined(BG_GRADW) || defined(BG_GRAD)
@@ -60,10 +70,14 @@ vTint = aTint; vSeed = aInst.z; vGrad = 1.0;
   #endif
   vec3 bgIp = instanceMatrix[3].xyz;
   float bgPh = dot(bgIp.xz, vec2(0.37, 0.29)) + aInst.z * 6.283;
-  float bgGust = 0.5 + 0.5 * sin(uTime * 0.35 - dot(bgIp.xz, uWindDir) * 0.3);
+  // travelling wind: the plant's root reads a noise map that scrolls downwind, in a frame aligned
+  // with the wind and squeezed across it, so gusts arrive as wave fronts rolling over the grass
+  vec2 bgQ2 = bgIp.xz - uGustPos;
+  vec2 bgUv = vec2(dot(bgQ2, uWindDir), dot(bgQ2, vec2(-uWindDir.y, uWindDir.x)) / uGust.z) / (uGust.y * 64.0);
+  float bgGust = smoothstep(0.3, 0.75, texture2D(uGustMap, bgUv).r * 0.7 + texture2D(uGustMap, bgUv * 2.3 + 0.37).g * 0.3);
   float bgSway = sin(uTime * 1.7 + bgPh) + 0.4 * sin(uTime * 3.3 + bgPh * 1.7 + position.y * 3.0);
-  bgWind = (uWindDir * ((0.3 + bgGust) * 0.6 + 0.4 * bgSway)
-          + vec2(-uWindDir.y, uWindDir.x) * 0.25 * sin(uTime * 1.1 + bgPh))
+  bgWind = (uWindDir * (mix(0.48, 0.12 + 1.2 * bgGust, uGust.x) + 0.4 * bgSway * uGust.w * (0.5 + bgGust))
+          + vec2(-uWindDir.y, uWindDir.x) * 0.25 * uGust.w * sin(uTime * 1.1 + bgPh))
           * uWind * uFlex * bgW * uWindH * length(instanceMatrix[1].xyz) * bgPop;
   bgHeight = uWindH * length(instanceMatrix[1].xyz);
   // pointer trail: sample the lean field at the plant's root. Grass reads the fast channel (rg),

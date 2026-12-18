@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.5 (18 December 2026). Living document: update it together with the code.
+Version 0.6 (18 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,15 +9,15 @@ Version 0.5 (18 December 2026). Living document: update it together with the cod
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Waterfalls done; atmosphere pass started (tilt-shift built, travelling wind next). |
+| M3 More to paint | In progress. Waterfalls done; atmosphere pass under way (tilt-shift and travelling wind done, tracks in snow next). |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the rest of the atmosphere pass (travelling wind first), then new
+Remaining order for M3: the rest of the atmosphere pass (tracks in snow first), then new
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
 at 1912 x 1068 with six glow lights, bloom and shadows on. Waterfalls at the tuned
-defaults (`FALL_TUNING`) do not pull it below 60 fps there.
+defaults (`FALL_TUNING`) do not pull it below 60 fps there; with tilt-shift and travelling wind on it still holds 60 fps almost all the time.
 
 Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
 
@@ -232,8 +232,12 @@ Kept in `docs/poc/index.html`.
     between bloom and output, 16 taps, early exit inside the sharp band. Blur, focus, band and
     falloff are live sliders in the developer panel (`TILT_TUNING`). Adaptive quality drops it
     first, before bloom (see D11).
-  - Travelling wind: drive plant sway from a scrolling noise map so gusts roll across the grass
-    as visible waves instead of every clump swaying on its own.
+  - Travelling wind (done, tuned by the author): plant sway is driven by a scrolling
+    noise map so gusts roll across the grass as visible wave fronts instead of every clump swaying
+    on its own. A 64 x 64 random texture read twice per vertex in `materials.js`, in a frame aligned
+    with the wind; the scroll offset is accumulated on the CPU so changing wind strength or
+    direction never makes the gusts jump. Gust, size, stretch, speed and sway are live sliders in
+    the developer panel (`WIND_TUNING`).
   - Tracks in snow: in winter the pointer trail presses into the snow cover (reuses the lean field).
   - Winter water: ponds freeze over in winter; ripple bands follow the shoreline.
   - Wind streaks: a small pool of white ribbons that sweep past in strong wind.

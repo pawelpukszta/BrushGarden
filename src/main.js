@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { BREEZE, TILT, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
+import { BREEZE, TILT, WIND, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
 import { U } from './materials.js';
 import { loadModels, models, Garden } from './garden.js';
 import { Island, inside } from './island.js';
@@ -557,6 +557,8 @@ function frame(now) {
   }
   controls.update();
   sky.update(dt);
+  U.uGust.value.set(WIND.gust, WIND.size, WIND.stretch, WIND.sway);
+  U.uGustPos.value.addScaledVector(U.uWindDir.value, U.uWind.value * WIND.speed * dt); // accumulated, so changing the wind never makes the gusts jump
   fx.update(sky);
   falls.update();
   looseLeaves(dt);

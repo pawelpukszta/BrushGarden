@@ -30,8 +30,8 @@ export const BREEZE = Object.fromEntries(Object.entries(BREEZE_TUNING).map(([k, 
 
 // Waterfalls (src/waterfall.js). Same format as BREEZE_TUNING, tunable live in the developer panel.
 export const FALL_TUNING = {
-  height: [12, 2, 16, 'How far the water falls before it fades into the clouds (world units).'],
-  reach: [1.22, 0.2, 3, 'How far the sheet arcs out from the rim on the way down.'],
+  height: [14.43, 2, 16, 'How far the water falls before it fades into the clouds (world units).'],
+  reach: [3, 0.2, 5, 'How far the sheet arcs out from the rim on the way down.'],
   speed: [1.39, 0.2, 3, 'Speed of the streaks, droplets and mist.'],
   breakup: [0.84, 0, 1.5, 'How early the sheet tears into strands. 0 = a solid curtain almost to the bottom.'],
   foam: [1.5, 0, 2.5, 'Amount of white: lip, sheet edges and streaks.'],
@@ -47,6 +47,16 @@ export const TILT_TUNING = {
   falloff: [0.6, 0.05, 1, 'How gradually the blur grows outside the sharp band.'],
 };
 export const TILT = Object.fromEntries(Object.entries(TILT_TUNING).map(([k, v]) => [k, v[0]]));
+
+// Travelling wind (materials.js): gusts roll across the island as waves, read from a scrolling noise map.
+export const WIND_TUNING = {
+  gust: [0.5, 0, 1, '0 = every plant leans the same steady amount, 1 = calm patches and strong gust fronts.'],
+  size: [4.14, 1, 8, 'Length of one gust along the wind (world units).'],
+  stretch: [1.06, 1, 5, 'How much wider than long a gust front is. 1 = round blobs, higher = long wave fronts.'],
+  speed: [0.65, 0, 6, 'How fast gusts travel at wind strength 1 (world units per second).'],
+  sway: [0.56, 0, 1.5, 'Each plant\'s own back-and-forth sway on top of the gusts.'],
+};
+export const WIND = Object.fromEntries(Object.entries(WIND_TUNING).map(([k, v]) => [k, v[0]]));
 
 // name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint }
 // cat drives what the eraser / path / water brushes are allowed to remove.
