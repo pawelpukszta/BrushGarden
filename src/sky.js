@@ -1,0 +1,265 @@
+// Atmosphere: time of day, seasons, weather particles, fireflies and pooled glow lights.
+// `env` is the single source of truth and is what gets saved.
+import * as THREE from 'three';
+import { MAX_GLOWS, MAX_FIREFLIES } from './config.js';
+import { U } from './materials.js';
+
+const C = (h) => new THREE.Color(h);
+// Keyframes over 24 h. top/bot: sky gradient, sun: key light, hs/hg: hemisphere sky/ground.
+const KEYS = [
+  { t: 0, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
+  { t: 4.5, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
+  { t: 6.5, top: C(0x6f6aa8), bot: C(0xf2b79a), sun: C(0xffb98a), si: 1.6, hs: C(0xa99ad0), hg: C(0x5a4a5a), hi: 1.7 },
+  { t: 9, top: C(0x7f8cd0), bot: C(0xb4b6e0), sun: C(0xfff0d0), si: 2.8, hs: C(0xc4d4ff), hg: C(0x8f8ab8), hi: 1.3 },
+  { t: 16, top: C(0x7f8cd0), bot: C(0xb4b6e0), sun: C(0xfff0d0), si: 2.8, hs: C(0xc4d4ff), hg: C(0x8f8ab8), hi: 1.3 },
+  { t: 18.5, top: C(0x5a4f9a), bot: C(0xf09a7a), sun: C(0xff9060), si: 1.7, hs: C(0xa890c8), hg: C(0x5a4050), hi: 1.7 },
+  { t: 20.5, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
+  { t: 24, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
+];
+
+// spring, summer, autumn, winter
+const SEASONS = [
+  { grass: C(0xf0ffd0), ground: C(0x5f9a3a), autumn: 0, drop: 0, snow: 0, fall: { n: 90, col: C(0xffc4dc) } },
+  { grass: C(0xffffff), ground: C(0x4f8f34), autumn: 0, drop: 0, snow: 0, fall: { n: 0, col: C(0xffffff) } },
+  { grass: C(0xffd890), ground: C(0x8a8438), autumn: 1, drop: 0.22, snow: 0, fall: { n: 110, col: C(0xf09030) } },
+  { grass: C(0xc8dce8), ground: C(0x7f9a8a), autumn: 0.4, drop: 0.8, snow: 0.8, fall: { n: 60, col: C(0xffffff) } },
+];
+
+const glowSprite = () => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+};
+
+export class Sky {
+  constructor(scene, renderer, island, env) {
+    this.env = env;
+    this.island = island;
+    this.scene = scene;
+    this.night = 0;
+    this.sunDir = new THREE.Vector3(0, 1, 0);
+    this.fireflies = []; // { x, y, z, s, b }
+    this.glows = [];     // { x, z, s, b, c }
+    this.cur = { ...SEASONS[env.season], grass: SEASONS[env.season].grass.clone(), ground: SEASONS[env.season].ground.clone() };
+
+    scene.fog = new THREE.FogExp2(0x8c8db8, 0.006);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+    this.sun = new THREE.DirectionalLight(0xffffff, 2);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 70 });
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.04;
+    scene.add(this.hemi, this.sun, this.sun.target);
+
+    // --- sky dome: gradient + sun/moon glow + stars
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { uTop: { value: C(0) }, uBot: { value: C(0) }, uSun: { value: this.sunDir }, uSunCol: { value: C(0) },
+        uNight: { value: 0 }, uTime: U.uTime },
+      vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform vec3 uTop, uBot, uSun, uSunCol; uniform float uNight, uTime; varying vec3 vDir;
+        float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        void main() {
+          vec3 d = normalize(vDir);
+          vec3 c = mix(uBot, uTop, smoothstep(-0.35, 0.6, d.y));
+          float s = max(dot(d, normalize(uSun)), 0.0);
+          c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18);
+          vec3 g = floor(d * 110.0);
+          float star = step(0.9965, h(g)) * (0.6 + 0.4 * sin(uTime * 2.0 + h(g + 1.0) * 40.0));
+          c += star * uNight * smoothstep(-0.2, 0.3, d.y);
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.dome.renderOrder = -1;
+    scene.add(this.dome);
+
+    // --- precipitation / drifting petals & leaves: one Points cloud animated in the vertex shader
+    const N = 3500, pp = new Float32Array(N * 3), ps = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      pp.set([(Math.random() - 0.5) * 26, Math.random() * 16, (Math.random() - 0.5) * 26], i * 3);
+      ps[i] = Math.random();
+    }
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    pg.setAttribute('aSeed', new THREE.BufferAttribute(ps, 1));
+    this.fallMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uTime: U.uTime, uWind: U.uWind, uWindDir: U.uWindDir, uFall: { value: 1 }, uSize: { value: 1 },
+        uStreak: { value: 0 }, uCol: { value: C(0xffffff) }, uAlpha: { value: 0.8 }, uScale: { value: 500 } },
+      vertexShader: /* glsl */ `
+        uniform float uTime, uWind, uFall, uSize, uScale, uStreak; uniform vec2 uWindDir; attribute float aSeed; varying float vS;
+        void main() {
+          vec3 p = position; vS = aSeed;
+          float fallen = uTime * uFall * (0.7 + 0.6 * aSeed);
+          p.y = mod(p.y - fallen, 16.0) - 4.0;
+          float lean = uStreak > 0.5 ? 0.25 : 1.0;
+          p.xz += uWindDir * uWind * lean * (12.0 - p.y) * 0.35
+                + (1.0 - uStreak) * vec2(sin(uTime * 0.9 + aSeed * 40.0), cos(uTime * 0.7 + aSeed * 23.0)) * 0.5;
+          p.xz = mod(p.xz + 13.0, 26.0) - 13.0;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = uSize * (0.6 + 0.8 * aSeed) * uScale / -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uStreak, uAlpha; uniform vec3 uCol; varying float vS;
+        void main() {
+          vec2 q = gl_PointCoord - 0.5;
+          float a = uStreak > 0.5 ? smoothstep(0.06, 0.0, abs(q.x)) * smoothstep(0.5, 0.2, abs(q.y))
+                                  : smoothstep(0.5, 0.15, length(q));
+          gl_FragColor = vec4(uCol * (0.85 + 0.3 * vS), a * uAlpha);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.fall = new THREE.Points(pg, this.fallMat);
+    this.fall.frustumCulled = false;
+    this.fall.renderOrder = 3;
+    scene.add(this.fall);
+
+    // --- fireflies + glow orbs: additive sprites, wobble computed on the GPU
+    const fg = new THREE.BufferGeometry();
+    this.ffPos = new THREE.BufferAttribute(new Float32Array((MAX_FIREFLIES + MAX_GLOWS) * 3), 3);
+    this.ffData = new THREE.BufferAttribute(new Float32Array((MAX_FIREFLIES + MAX_GLOWS) * 4), 4); // size, brightness, seed, colour(packed)
+    fg.setAttribute('position', this.ffPos);
+    fg.setAttribute('aData', this.ffData);
+    fg.setDrawRange(0, 0);
+    this.ffMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: U.uTime, uMap: { value: glowSprite() }, uGlow: { value: 1 }, uScale: { value: 500 } },
+      vertexShader: /* glsl */ `
+        uniform float uTime, uScale; attribute vec4 aData; varying float vB; varying vec3 vC;
+        void main() {
+          vec3 p = position; float t = uTime * (0.5 + aData.z) + aData.z * 60.0;
+          float orb = step(1.5, aData.w); // glow orbs stay put, fireflies wander
+          p += (1.0 - orb) * vec3(sin(t) * 0.45, sin(t * 1.7) * 0.25, cos(t * 0.9) * 0.45);
+          vB = aData.y * mix(0.55 + 0.45 * sin(t * 2.3), 0.9 + 0.1 * sin(t * 5.0), orb);
+          vC = orb > 0.5 ? vec3(fract(aData.w), fract(aData.w * 16.0), fract(aData.w * 256.0)) * 1.07 : vec3(1.0, 0.86, 0.42);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = aData.x * uScale * 0.32 / -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap; uniform float uGlow; varying float vB; varying vec3 vC;
+        void main() {
+          float a = texture2D(uMap, gl_PointCoord).a;
+          gl_FragColor = vec4(mix(vC, vec3(1.0), a * a * 0.7) * a * vB * uGlow, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.ff = new THREE.Points(fg, this.ffMat);
+    this.ff.frustumCulled = false;
+    this.ff.renderOrder = 2;
+    scene.add(this.ff);
+
+    this.lights = Array.from({ length: MAX_GLOWS }, () => {
+      const l = new THREE.PointLight(0xffffff, 0, 6, 1.6);
+      scene.add(l);
+      return l;
+    });
+    this.resize(renderer);
+    this.update(0, true);
+  }
+
+  resize(renderer) {
+    // point sprites are sized in device pixels
+    const s = renderer.domElement.height * 0.5;
+    this.fallMat.uniforms.uScale.value = s * 0.2;
+    this.ffMat.uniforms.uScale.value = s;
+  }
+
+  /** Re-upload firefly + glow buffers and re-assign the pooled point lights. */
+  syncLights() {
+    let i = 0;
+    for (const f of this.fireflies) {
+      this.ffPos.setXYZ(i, f.x, f.y, f.z);
+      this.ffData.setXYZW(i++, f.s, f.b, (Math.abs(f.x * 3.7 + f.z * 9.1) % 1), 0);
+    }
+    this.lights.forEach((l, k) => {
+      const g = this.glows[k];
+      l.userData.b = g ? g.b : 0;
+      if (!g) return;
+      l.position.set(g.x, 0.55, g.z);
+      l.color.set(g.c);
+      l.distance = 3 + g.s * 3.5;
+      // colour packed as 4 bits per channel into the fraction; +2 marks "orb"
+      const c = l.color, pack = (Math.round(c.r * 15) * 256 + Math.round(c.g * 15) * 16 + Math.round(c.b * 15)) / 4096;
+      this.ffPos.setXYZ(i, g.x, 0.55, g.z);
+      this.ffData.setXYZW(i++, 1.6 + g.s * 1.6, g.b, k * 0.37 % 1, 2 + pack);
+    });
+    this.ffPos.needsUpdate = this.ffData.needsUpdate = true;
+    this.ff.geometry.setDrawRange(0, i);
+  }
+
+  update(dt, snap = false) {
+    const e = this.env;
+    if (e.auto) e.time = (e.time + dt * 24 / 240) % 24; // one full day every 4 minutes
+    // interpolate keyframes
+    let k = 0;
+    while (KEYS[k + 1].t < e.time) k++;
+    const a = KEYS[k], b = KEYS[k + 1], f = (e.time - a.t) / (b.t - a.t);
+    const u = this.dome.material.uniforms;
+    u.uTop.value.lerpColors(a.top, b.top, f);
+    u.uBot.value.lerpColors(a.bot, b.bot, f);
+    this.sun.color.lerpColors(a.sun, b.sun, f);
+    this.hemi.color.lerpColors(a.hs, b.hs, f);
+    this.hemi.groundColor.lerpColors(a.hg, b.hg, f);
+
+    // sun path: rises at 6, sets at 18, tilted so noon light is never straight down
+    const ang = (e.time - 6) / 12 * Math.PI, az = e.sunAz * Math.PI / 180;
+    this.sunDir.set(Math.cos(ang) * Math.cos(az) - 0.35 * Math.sin(az), Math.sin(ang), Math.cos(ang) * Math.sin(az) + 0.35 * Math.cos(az)).normalize();
+    const y = this.sunDir.y;
+    this.night = THREE.MathUtils.smoothstep(-y, -0.1, 0.2);
+    const key = y >= 0 ? this.sunDir : this.sunDir.clone().negate(); // below the horizon the moon takes over
+    this.sun.position.copy(key).multiplyScalar(35);
+
+    // weather: 0 clear, 1 rain, 2 snow, 3 mist
+    const w = e.weather, wi = w ? e.intensity : 0;
+    const dim = w === 1 ? 1 - 0.6 * wi : w ? 1 - 0.35 * wi : 1;
+    const grey = this._grey ??= C(0x7d8296);
+    if (w) { u.uTop.value.lerp(grey, 0.55 * wi * (1 - 0.6 * this.night)); u.uBot.value.lerp(grey, 0.65 * wi * (1 - 0.6 * this.night)); }
+    this.sun.intensity = THREE.MathUtils.lerp(a.si, b.si, f) * THREE.MathUtils.smoothstep(Math.abs(y), 0, 0.12) * dim;
+    this.hemi.intensity = THREE.MathUtils.lerp(a.hi, b.hi, f) * (0.6 + 0.4 * dim);
+    u.uSunCol.value.copy(this.sun.color).multiplyScalar(dim * dim);
+    u.uSun.value = key;
+    u.uNight.value = this.night * (w ? 1 - wi : 1);
+    this.scene.fog.color.copy(u.uBot.value);
+    this.scene.fog.density = 0.006 + (w === 3 ? 0.06 : w ? 0.015 : 0) * wi;
+    this.island.waterMat.uniforms.uLight.value.copy(this.hemi.color).multiplyScalar(0.45 * this.hemi.intensity).addScalar(0.12 + 0.3 * (1 - this.night) * dim);
+
+    // seasons ease towards their target so switching feels like a slow dissolve
+    const s = SEASONS[e.season], t = snap ? 1 : 1 - Math.exp(-dt * 1.8);
+    const c = this.cur, L = THREE.MathUtils.lerp;
+    c.grass.lerp(s.grass, t); c.ground.lerp(s.ground, t);
+    c.autumn = L(c.autumn, s.autumn, t); c.drop = L(c.drop, s.drop, t);
+    c.snow = L(c.snow, Math.max(s.snow, w === 2 ? 0.75 * wi : 0), t * 0.5);
+    U.uGrassTint.value.copy(c.grass);
+    this.island.groundColor.copy(c.ground);
+    U.uAutumn.value = c.autumn; U.uLeafDrop.value = c.drop; U.uSnow.value = c.snow;
+
+    // wind
+    const wd = e.windDir * Math.PI / 180;
+    U.uWind.value = e.wind * (w === 1 ? 1 + 0.5 * wi : 1);
+    U.uWindDir.value.set(Math.cos(wd), Math.sin(wd));
+
+    // falling particles: rain / snow, or the season's petals and leaves when the sky is clear
+    const fu = this.fallMat.uniforms;
+    let n = s.fall.n;
+    if (w === 1) { n = 600 + 2900 * wi; fu.uFall.value = 16; fu.uSize.value = 5; fu.uStreak.value = 1; fu.uCol.value.set(0xb8c8ff); fu.uAlpha.value = 0.4; }
+    else if (w === 2) { n = 400 + 3000 * wi; fu.uFall.value = 1.3; fu.uSize.value = 1.5; fu.uStreak.value = 0; fu.uCol.value.set(0xffffff); fu.uAlpha.value = 0.85; }
+    else { fu.uFall.value = 0.8; fu.uSize.value = 1.7; fu.uStreak.value = 0; fu.uCol.value.copy(s.fall.col); fu.uAlpha.value = 0.8; if (w === 3) n *= 0.5; }
+    this.fall.geometry.setDrawRange(0, n | 0);
+
+    // fireflies and glows come alive at dusk
+    const glow = 0.25 + 0.75 * this.night;
+    this.ffMat.uniforms.uGlow.value = glow;
+    for (const l of this.lights) l.intensity = l.userData.b * 7 * glow * (1 + 0.06 * Math.sin(U.uTime.value * 6 + l.position.x));
+  }
+}

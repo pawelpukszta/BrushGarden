@@ -1,0 +1,136 @@
+// Shared shader uniforms and the single material patch used by every painted model.
+// All animation (wind sway, pop-in, leaf thinning, season tint) runs on the GPU:
+// the CPU only writes instance buffers when something is painted or erased.
+import * as THREE from 'three';
+
+export const U = {
+  uTime: { value: 0 },
+  uWind: { value: 0.5 },
+  uWindDir: { value: new THREE.Vector2(1, 0) },
+  uSnow: { value: 0 },
+  uAutumn: { value: 0 },
+  uLeafDrop: { value: 0 },
+  uGrassTint: { value: new THREE.Color(1, 1, 1) },
+};
+
+const VERT_HEAD = /* glsl */ `
+uniform float uTime, uWind, uLeafDrop, uWindH, uFlex;
+uniform vec2 uWindDir;
+attribute vec4 aInst; // x: birth time, y: fullness, z: random seed
+attribute vec3 aTint;
+#if defined(BG_GRADW) || defined(BG_GRAD)
+attribute vec4 color; // pack stores a base->tip gradient in vertex colour
+#endif
+#ifdef BG_LEAF
+attribute float aCluster;
+#endif
+varying vec3 vTint;
+varying float vGrad, vSeed;
+vec2 bgWind = vec2(0.0);
+`;
+
+const VERT_BEGIN = /* glsl */ `
+#include <begin_vertex>
+// pop-in: easeOutBack over 0.45 s after the instance was painted
+float bgQ = clamp((uTime - aInst.x) / 0.45, 0.0, 1.0) - 1.0;
+float bgPop = 1.0 + 2.70158 * bgQ * bgQ * bgQ + 1.70158 * bgQ * bgQ;
+transformed *= bgPop;
+vTint = aTint; vSeed = aInst.z; vGrad = 1.0;
+#ifdef BG_GRAD
+  vGrad = color.r;
+#endif
+#ifdef BG_LEAF
+  vGrad = aCluster;
+  // crown fullness: whole leaf clusters collapse to a point (free on the GPU)
+  if (aCluster > aInst.y * (1.0 - uLeafDrop * BG_DECID)) transformed = vec3(0.0);
+#endif
+#ifndef BG_NOWIND
+  #ifdef BG_GRADW
+    float bgW = color.r;
+  #else
+    float bgW = clamp(position.y / uWindH, 0.0, 1.0); bgW *= bgW;
+  #endif
+  vec3 bgIp = instanceMatrix[3].xyz;
+  float bgPh = dot(bgIp.xz, vec2(0.37, 0.29)) + aInst.z * 6.283;
+  float bgGust = 0.5 + 0.5 * sin(uTime * 0.35 - dot(bgIp.xz, uWindDir) * 0.3);
+  float bgSway = sin(uTime * 1.7 + bgPh) + 0.4 * sin(uTime * 3.3 + bgPh * 1.7 + position.y * 3.0);
+  bgWind = (uWindDir * ((0.3 + bgGust) * 0.6 + 0.4 * bgSway)
+          + vec2(-uWindDir.y, uWindDir.x) * 0.25 * sin(uTime * 1.1 + bgPh))
+          * uWind * uFlex * bgW * uWindH * length(instanceMatrix[1].xyz) * bgPop;
+#endif
+`;
+
+// Wind is applied after the instance transform so every plant leans the same world direction.
+const VERT_PROJECT = /* glsl */ `
+vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
+mvPosition.xz += bgWind;
+mvPosition = modelViewMatrix * mvPosition;
+gl_Position = projectionMatrix * mvPosition;
+`;
+
+const FRAG_HEAD = /* glsl */ `
+uniform float uSnow, uAutumn;
+uniform vec3 uGrassTint;
+varying vec3 vTint;
+varying float vGrad, vSeed;
+`;
+
+const FRAG_COLOR = /* glsl */ `
+#include <color_fragment>
+#ifdef BG_LEAF
+  vec3 bgAu = mix(vec3(0.95, 0.55, 0.08), vec3(0.72, 0.16, 0.05), fract(vSeed * 7.3 + vGrad * 0.5));
+  diffuseColor.rgb = mix(vTint, bgAu, uAutumn * BG_DECID) * (0.78 + 0.44 * vGrad);
+#endif
+#ifdef BG_FLOWER
+  diffuseColor.rgb = mix(diffuseColor.rgb, vTint * (0.45 + dot(diffuseColor.rgb, vec3(0.45))), 0.85);
+#endif
+#if defined(BG_GRAD) && !defined(BG_GRASS)
+  diffuseColor.rgb *= mix(0.5, 1.1, vGrad);
+#endif
+#ifdef BG_GRASS
+  // the pack's grass atlas mixes autumn colours; paint our own base->tip gradient instead
+  diffuseColor.rgb = vTint * mix(0.22, 1.15, vGrad) * (0.85 + 0.3 * vSeed) * uGrassTint;
+#endif
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 1.0), uSnow * BG_SNOW);
+`;
+
+// Foliage cards are double sided; without this the back faces flip their normal and go dark.
+const FRAG_SOFT_NORMAL = /* glsl */ `
+float faceDirection = 1.0;
+vec3 normal = normalize(vNormal);
+vec3 nonPerturbedNormal = normal;
+`;
+
+/**
+ * Inject wind / pop-in / tint code into a built-in three.js material.
+ * o: { kind: 'leaf'|'flower'|'grad'|'solid', wind: 'grad'|'height'|'none',
+ *      windH, flex, grass, tinted, evergreen }
+ */
+export function patch(mat, o) {
+  const d = [];
+  if (o.wind === 'none') d.push('BG_NOWIND');
+  if (o.wind === 'grad') d.push('BG_GRADW');
+  if (o.kind === 'leaf') d.push('BG_LEAF', `BG_DECID ${o.evergreen ? '0.12' : '1.0'}`);
+  if (o.kind === 'flower' && o.tinted) d.push('BG_FLOWER');
+  if (o.kind === 'grad') d.push('BG_GRAD');
+  if (o.grass) d.push('BG_GRASS');
+  const soft = o.kind !== 'solid';
+  d.push(`BG_SNOW ${{ leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[o.kind]}`);
+  const defines = d.map((x) => `#define ${x}\n`).join('');
+
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, { uWindH: { value: o.windH }, uFlex: { value: o.flex } });
+    s.vertexShader = defines + VERT_HEAD + s.vertexShader
+      .replace('#include <begin_vertex>', VERT_BEGIN)
+      .replace('#include <project_vertex>', VERT_PROJECT);
+    if (soft) {
+      s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(0.0, 1.2, 0.0));');
+    }
+    s.fragmentShader = defines + FRAG_HEAD + s.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR);
+    if (soft) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', FRAG_SOFT_NORMAL);
+  };
+  // Materials with identical defines share one compiled program.
+  mat.customProgramCacheKey = () => defines;
+  return mat;
+}

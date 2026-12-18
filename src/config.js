@@ -1,0 +1,93 @@
+// Static game data: world sizes, model definitions and tool definitions.
+// Everything tweakable lives here so brushes can be rebalanced without touching logic.
+
+export const ISLAND_R = 9;         // nominal island radius in world units
+export const MASK_HALF = 11;       // paint masks cover [-MASK_HALF, MASK_HALF] on X and Z
+export const MASK_RES = 512;
+export const MODEL_SCALE = 0.3;    // raw pack is in metres; the island is a miniature
+export const TRI_BUDGET = 2_500_000; // hard cap on painted triangles (60 fps guard)
+export const MAX_GLOWS = 6;        // pooled point lights; never changes at runtime (no shader recompiles)
+export const MAX_FIREFLIES = 1500;
+export const SAVE_KEY = 'brush-garden-v1';
+
+// name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint }
+// cat drives what the eraser / path / water brushes are allowed to remove.
+export const MODELS = {};
+const def = (names, o) => names.forEach((n) => (MODELS[n] = { s: 1, wind: 'none', flex: 0, ...o }));
+const seq = (base, n) => Array.from({ length: n }, (_, i) => `${base}_${i + 1}`);
+
+def(['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall'],
+  { cat: 'grass', wind: 'grad', flex: 0.2, s: 1.3, tint: 0x7cc436 });
+def(['Flower_3_Single', 'Flower_3_Group', 'Flower_4_Single', 'Flower_4_Group'],
+  { cat: 'flower', wind: 'grad', flex: 0.12, s: 1.0, tint: 0xffffff });
+def(['Clover_1', 'Clover_2', 'Plant_1', 'Plant_7', 'Plant_7_Big'], { cat: 'plant', wind: 'grad', flex: 0.1 });
+def(['Plant_1_Big'], { cat: 'plant', wind: 'grad', flex: 0.08, s: 0.5, shadow: true });
+def(['Fern_1'], { cat: 'plant', wind: 'grad', flex: 0.06, s: 0.4, shadow: true });
+def(['Bush_Common', 'Bush_Common_Flowers'],
+  { cat: 'plant', wind: 'height', flex: 0.035, s: 1.5, shadow: true, tint: 0x4f8f3a });
+def(['Mushroom_Common'], { cat: 'plant', s: 1.6 });
+def(['Mushroom_Laetiporus'], { cat: 'plant', s: 0.9 });
+def(seq('CommonTree', 5), { cat: 'tree', wind: 'height', flex: 0.03, s: 1.7, shadow: true, tint: 0x5c9a2e });
+def(seq('Pine', 5), { cat: 'tree', wind: 'height', flex: 0.025, s: 1.7, shadow: true, evergreen: true, tint: 0x3f7f45 });
+def(seq('TwistedTree', 5), { cat: 'tree', wind: 'height', flex: 0.02, s: 0.85, shadow: true, tint: 0x5c9a2e });
+def(seq('DeadTree', 5), { cat: 'tree', wind: 'height', flex: 0.012, s: 0.95, shadow: true });
+def(seq('Rock_Medium', 3), { cat: 'rock', s: 0.55, shadow: true });
+def([...seq('Pebble_Round', 5), ...seq('Pebble_Square', 6)], { cat: 'stone', s: 1.2 });
+def([...seq('RockPath_Round_Small', 3), ...seq('RockPath_Square_Small', 3)], { cat: 'stone', s: 1.5 });
+
+// ---- tools -----------------------------------------------------------------
+// Param kinds: slider (min/max/v), dots (opts/v), toggle (v), button (act).
+// `env: true` tools edit the shared environment state instead of brush params
+// and do not replace the active brush.
+const S = (k, label, min, max, v) => ({ type: 'slider', k, label, min, max, v });
+const D = (k, label, opts, v = 0) => ({ type: 'dots', k, label, opts, v });
+
+export const LEAF_COLOURS = [0x5c9a2e, 0x9dc03a, 0x2f7a4a, 0xd9a441];
+export const FLOWER_COLOURS = [0xffffff, 0xf2a6c8, 0x9b7bea, 0xffd84a, 0xf0563c];
+export const GLOW_COLOURS = [0xffb45e, 0xff8fc0, 0x7fe0ff, 0xa8ff8a];
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+
+export const TOOLS = [
+  { id: 'grass', label: 'Grass', hue: '#8bbf3f', radius: (p) => p.size, params: [
+    S('size', 'Brush', 0.3, 2.2, 0.9), S('len', 'Length', 0, 1, 0.4),
+    D('kind', 'Kind', [{ c: '#8bbf3f', t: 'Meadow' }, { c: '#4f9a6a', t: 'Wispy' }])] },
+  { id: 'flower', label: 'Flowers', hue: '#d9c7f2', radius: (p) => p.size, params: [
+    S('size', 'Brush', 0.2, 1.6, 0.6), S('fsize', 'Flower size', 0.5, 1.6, 1),
+    D('col', 'Colour', FLOWER_COLOURS.map((c) => ({ c: hex(c) })))] },
+  { id: 'plant', label: 'Bushes & plants', hue: '#5f9f4a', radius: (p) => 0.5 * p.psize, params: [
+    S('psize', 'Size', 0.5, 1.8, 1),
+    D('kind', 'Kind', [{ c: '#4f8f3a', t: 'Bush' }, { c: '#f2a6c8', t: 'Flowering bush' }, { c: '#2f7a4a', t: 'Fern' },
+      { c: '#9dc03a', t: 'Clover' }, { c: '#6fae5a', t: 'Leafy plant' }, { c: '#e8a33d', t: 'Mushrooms' }])] },
+  { id: 'tree', label: 'Trees', hue: '#e6a14a', radius: (p) => 0.9 * p.tsize, params: [
+    S('tsize', 'Size', 0.5, 1.6, 0.9),
+    D('kind', 'Kind', [{ c: '#6fae3a', t: 'Leafy tree' }, { c: '#2f7a4a', t: 'Pine' }, { c: '#8a6a4a', t: 'Twisted tree' }, { c: '#7a7480', t: 'Bare tree' }]),
+    D('leaf', 'Leaves', LEAF_COLOURS.map((c) => ({ c: hex(c) }))),
+    S('full', 'Fullness', 0.15, 1, 0.85)] },
+  { id: 'rock', label: 'Rocks (close a loop to make a pond)', hue: '#b9a9e6', radius: (p) => 0.35 * p.rsize, params: [
+    S('rsize', 'Size', 0.4, 1.8, 0.8)] },
+  { id: 'path', label: 'Path', hue: '#7fae3f', radius: (p) => p.size, params: [
+    S('size', 'Width', 0.3, 1.4, 0.6),
+    D('kind', 'Kind', [{ c: '#c98f5a', t: 'Dirt' }, { c: '#b0a8a0', t: 'Round stones' }, { c: '#8f8a9a', t: 'Square stones' }])] },
+  { id: 'water', label: 'Water', hue: '#8fd0e6', radius: (p) => p.size, params: [S('size', 'Width', 0.3, 1.6, 0.8)] },
+  { id: 'eraser', label: 'Eraser', hue: '#7fc9a8', radius: (p) => p.size, params: [S('size', 'Size', 0.3, 2.5, 1)] },
+  { id: 'undo', label: 'Undo (Ctrl+Z)', hue: '#f09a4a', action: true },
+  { id: 'glow', label: 'Glow light', hue: '#f08a7a', radius: () => 0.4, params: [
+    S('gsize', 'Size', 0.5, 2, 1), S('bright', 'Brightness', 0.3, 2, 1),
+    D('col', 'Colour', GLOW_COLOURS.map((c) => ({ c: hex(c) })))] },
+  { id: 'fireflies', label: 'Fireflies', hue: '#f2d06a', radius: (p) => p.size, params: [
+    S('size', 'Brush', 0.4, 2.5, 1.2), S('fsize', 'Size', 0.4, 2, 1), S('bright', 'Brightness', 0.3, 1.5, 1)] },
+  { id: 'wind', label: 'Wind', hue: '#6fb08f', env: true, params: [
+    S('wind', 'Strength', 0, 2, 0.5), S('windDir', 'Direction', 0, 360, 30)] },
+  { id: 'sky', label: 'Sky & light', hue: '#f2c14a', env: true, params: [
+    S('time', 'Time of day', 0, 24, 13), S('sunAz', 'Sun direction', 0, 360, 40),
+    { type: 'toggle', k: 'auto', label: 'Day cycle', v: false }] },
+  { id: 'season', label: 'Season & weather', hue: '#e68a5a', env: true, params: [
+    D('season', 'Season', [{ c: '#f2a6c8', t: 'Spring' }, { c: '#6fae3a', t: 'Summer' }, { c: '#e68a2e', t: 'Autumn' }, { c: '#dfe8f5', t: 'Winter' }], 1),
+    D('weather', 'Weather', [{ c: '#ffe08a', t: 'Clear' }, { c: '#6f9fd8', t: 'Rain' }, { c: '#ffffff', t: 'Snow' }, { c: '#a9b0c4', t: 'Mist' }]),
+    S('intensity', 'Intensity', 0.1, 1, 0.6)] },
+  { id: 'daynight', label: 'Day / night (D)', hue: '#4a4f9a', action: true },
+  { id: 'menu', label: 'Island', hue: '#7f7fd0', env: true, params: [
+    S('music', 'Music', 0, 1, 0.5), S('sfx', 'Sounds', 0, 1, 0.6),
+    { type: 'button', k: 'photo', label: 'Take a photo' },
+    { type: 'button', k: 'reset', label: 'New island' }] },
+];

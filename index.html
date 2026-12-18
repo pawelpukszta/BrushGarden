@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brush Garden: Floating Island</title>
+  <link rel="icon" href="data:," />
+  <meta name="description" content="A cozy browser sandbox: paint a tiny floating garden with brushes." />
+  <style>
+    :root {
+      --ink: #1d1b3a; --panel: #2c2a5f; --panel-hi: #3a3878; --text: #f4f1ff; --accent: #ffd84a;
+      --font: "Segoe Print", "Chalkboard SE", "Comic Neue", ui-rounded, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2752; color: var(--text); font-family: var(--font); }
+    canvas { display: block; touch-action: none; }
+    /* soft vignette over the 3D view: free "post-processing" */
+    #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20, 16, 50, 0.45) 100%); }
+
+    #toolbar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: clamp(3px, 0.7vw, 8px); max-width: calc(100vw - 16px); overflow-x: auto; padding: 14px 8px 4px; scrollbar-width: none; }
+    .tool { flex: none; width: clamp(36px, 4.6vw, 54px); height: clamp(36px, 4.6vw, 54px); padding: clamp(4px, 0.7vw, 7px); border: 3px solid var(--ink); border-radius: 16px 18px 15px 19px; background: var(--hue); cursor: pointer; filter: saturate(0.75) brightness(0.8); transition: transform 0.15s, filter 0.15s; }
+    .tool:nth-child(8), .tool:nth-child(9), .tool:nth-child(11) { margin-right: clamp(2px, 1vw, 14px); }
+    .tool svg { width: 100%; height: 100%; display: block; }
+    .tool:hover { filter: none; transform: translateY(-2px); }
+    .tool.active { filter: none; transform: translateY(-9px) scale(1.08); box-shadow: 0 0 0 3px rgba(255, 216, 74, 0.55), 0 8px 18px rgba(0, 0, 0, 0.4); }
+    .tool:focus-visible, .dots button:focus-visible, .wide:focus-visible, .toggle:focus-visible, #start:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+    #panel { position: fixed; bottom: 122px; min-width: 250px; padding: 12px 16px; background: var(--panel); border: 3px solid var(--ink); border-radius: 18px 20px 17px 21px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; font-size: 15px; }
+    .row span { white-space: nowrap; }
+    input[type=range] { appearance: none; -webkit-appearance: none; width: 140px; height: 8px; border-radius: 6px; background: var(--ink); outline-offset: 6px; cursor: pointer; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #f4f1e6; border: 3px solid var(--ink); }
+    input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #f4f1e6; border: 3px solid var(--ink); }
+    .dots { display: flex; gap: 10px; }
+    .dots button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--ink); cursor: pointer; }
+    .dots button.on { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
+    .toggle { width: 46px; height: 24px; border-radius: 14px; border: 3px solid var(--ink); background: var(--ink); cursor: pointer; position: relative; }
+    .toggle::after { content: ""; position: absolute; top: 1px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #f4f1e6; transition: left 0.15s; }
+    .toggle.on { background: #7fc45a; }
+    .toggle.on::after { left: 22px; }
+    .wide { width: 100%; margin: 4px 0; padding: 7px 12px; font: inherit; color: var(--text); background: var(--panel-hi); border: 3px solid var(--ink); border-radius: 12px; cursor: pointer; }
+    .wide:hover { background: #4a4890; }
+
+    #tip, #toast, #hint { position: fixed; left: 50%; transform: translateX(-50%); padding: 5px 14px; background: var(--panel); border: 2px solid var(--ink); border-radius: 12px; font-size: 14px; pointer-events: none; white-space: nowrap; }
+    #tip { bottom: 86px; z-index: 2; }
+    #hint { top: 14px; opacity: 0.9; transition: opacity 1s; max-width: 94vw; white-space: normal; text-align: center; }
+    #toast { top: 60px; opacity: 0; transition: opacity 0.3s; }
+    #toast.show { opacity: 1; }
+    .gone { opacity: 0 !important; pointer-events: none; }
+
+    #intro { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: radial-gradient(circle at 50% 40%, #3b3878, #1d1b3a); transition: opacity 0.8s; }
+    #intro h1 { margin: 0; font-size: clamp(34px, 7vw, 64px); letter-spacing: 1px; }
+    #intro p { margin: 0; opacity: 0.8; }
+    #bar { width: 240px; height: 10px; border: 3px solid var(--ink); border-radius: 8px; background: var(--ink); overflow: hidden; }
+    #progress { width: 0; height: 100%; background: var(--accent); transition: width 0.2s; }
+    #start { margin-top: 8px; padding: 12px 26px; font: inherit; font-size: 19px; color: var(--ink); background: var(--accent); border: 3px solid var(--ink); border-radius: 16px 18px 15px 19px; cursor: pointer; }
+    #start:disabled { background: #6c6a9a; cursor: default; max-width: min(560px, 90vw); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.min.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="vignette"></div>
+  <div id="hint">Drag on the island to paint. Drag the sky or use the right mouse button to look around. Scroll to zoom.</div>
+  <div id="toast" role="status"></div>
+  <div id="tip" hidden></div>
+  <div id="panel" hidden></div>
+  <nav id="toolbar" aria-label="Brushes and settings"></nav>
+
+  <div id="intro">
+    <h1>Brush Garden</h1>
+    <p>Floating Island</p>
+    <div id="bar"><div id="progress"></div></div>
+    <button id="start" disabled>Growing the garden…</button>
+  </div>
+
+  <script>
+    // Never hang silently on the loading screen: say what went wrong.
+    const fail = (msg) => {
+      const b = document.getElementById('start');
+      b.disabled = true;
+      b.textContent = msg;
+    };
+    if (location.protocol === 'file:') fail('Run "npx serve ." in the game folder and open the address it prints.');
+    else addEventListener('error', (e) => fail('Could not start: ' + (e.message || 'a game file failed to load') + '. See the browser console.'), true);
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

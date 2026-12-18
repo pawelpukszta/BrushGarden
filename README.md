@@ -1,0 +1,118 @@
+# Brush Garden: Floating Island
+
+A cozy browser sandbox where building a world feels like painting. Drag a brush across a small
+floating island and a garden grows under the cursor. No goals, no score: a quiet five-minute break.
+
+Built with three.js and plain ES modules. No install, no build step, no CDN: three.js is vendored in `vendor/`.
+
+## What you can do
+
+- **Paint grass and flowers** with brush size, blade length and five flower colours.
+- **Plant trees** with one click and choose their size, kind, leaf colour and crown fullness.
+- **Add bushes, ferns, clover and mushrooms.**
+- **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
+- **Lay paths:** trodden dirt or stepping stones.
+- **Light it up:** glowing orbs with real light, and fireflies with adjustable size and brightness.
+- **Change the mood:** time of day (or an automatic day cycle), four seasons, rain, snow, mist and wind.
+- **Listen:** generative ambient music and weather sounds, all synthesized in the browser.
+- **Relax:** 25-step undo, autosave, and a photo button.
+
+Every tool has at most four controls.
+
+## Run it
+
+The game is a static site, but ES modules and model loading need an HTTP server (opening
+`index.html` from disk will not work).
+
+```bash
+git clone <repository-url>
+cd BrushGarden
+npx serve .            # or: python -m http.server 3000
+```
+
+Open the printed address in a recent Chrome, Edge, Firefox or Safari.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left drag on the island | Paint |
+| Left drag on the sky, or right drag | Look around |
+| Mouse wheel | Zoom |
+| `[` and `]` | Brush size |
+| `D` | Day / night |
+| `Ctrl+Z` | Undo |
+
+## Project layout
+
+```
+index.html            page, styles, import map
+src/
+  config.js           world sizes, model and tool definitions
+  materials.js        shared shader patch: wind, pop-in, tint, snow
+  garden.js           model loading and instanced pools
+  island.js           island shape, ground / water masks, cliff
+  sky.js              time of day, seasons, weather, fireflies, lights
+  audio.js            procedural music and sound
+  ui.js               toolbar and panels (generated from config)
+  main.js             input, brushes, undo, autosave, frame loop
+assets/models/        optimized .glb models and shared .webp textures
+vendor/three/         three.js r170 (only the files the game imports)
+tools/
+  build_assets.py     converts the raw model pack into assets/models
+  smoke_test.mjs      browser smoke test (Playwright)
+docs/
+  GDD.md              game design document, milestones, decision log
+  poc/                the original single-file prototype
+```
+
+## Performance
+
+The target is 60 fps on an ordinary laptop:
+
+- every painted object is an instance, so one model costs one draw call however often it is used;
+- wind, grow-in animation and seasonal colours run in shaders, not in JavaScript;
+- the number of lights is fixed, so painting never triggers a shader recompile;
+- a triangle budget stops the garden from outgrowing the GPU;
+- if frames stay slow, the game lowers its render resolution and, as a last resort, disables shadows.
+
+Details and budgets are in [docs/GDD.md](docs/GDD.md).
+
+## Rebuilding the assets
+
+`assets/models` is committed, so this is only needed when you change or add models.
+
+1. Download the free *Stylized Nature MegaKit* from [quaternius.com](https://quaternius.com) and
+   unpack it into `models/` (the folder is git-ignored).
+2. Run:
+
+   ```bash
+   pip install pillow
+   python tools/build_assets.py
+   ```
+
+The script packs each glTF model into a `.glb`, converts textures to WebP (max 1024 px) and keeps
+them as shared files so each one is downloaded once. To use a new model in the game, add one line
+to `MODELS` in `src/config.js`.
+
+## Tests
+
+```bash
+npm i --no-save playwright && npx playwright install chromium
+npx serve . -l 3000
+node tools/smoke_test.mjs http://localhost:3000
+```
+
+The test paints a tree, undoes it, draws a rock loop into a pond, erases, reloads the page and
+checks that the garden was restored.
+
+## Roadmap
+
+Planned next: bloom and clouds, more plants, terrain, and importing your own models in
+**glTF / GLB**, **FBX** and **OBJ**. The full plan is in [docs/GDD.md](docs/GDD.md#8-milestones).
+
+## Credits
+
+- 3D models: [Quaternius](https://quaternius.com), *Stylized Nature MegaKit*, CC0 1.0.
+- Rendering: [three.js](https://threejs.org), MIT.
+- Code written with help from Claude.

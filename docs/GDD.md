@@ -1,0 +1,296 @@
+# Brush Garden: Floating Island: Game Design Document
+
+Version 0.1 (December 2026). Living document: update it together with the code.
+
+## 1. Vision
+
+A cozy browser toy where building a world feels like painting. The player drags a brush over
+a small floating island and a garden grows under the cursor: grass, flowers, trees, rocks,
+ponds, paths and lights. There is no goal, no score and no failure. It is a five-minute break
+that looks and sounds pleasant from the first second.
+
+### Design pillars
+
+1. **Toy, not tool.** Every tool has 2 to 4 controls. No menus inside menus, no numbers on screen.
+2. **Instant delight.** Every stroke gives feedback at once: objects pop in, a soft note plays.
+3. **Nothing can go wrong.** Undo is always there, the garden saves itself, no brush destroys
+   more than the eraser would.
+4. **Smooth always.** 60 fps on an ordinary laptop is a feature. Looks are cut before frame rate.
+5. **One island, many moods.** Day, night, season, weather and wind repaint the same garden.
+
+### Audience and platform
+
+Casual players on desktop browsers (mouse or trackpad). Touch works but is not tuned yet.
+No install, no account, static files only.
+
+## 2. Core loop
+
+Pick a brush → adjust one or two sliders → paint → look at it from another angle →
+change the mood (time, season, weather) → keep painting or take a photo.
+
+## 3. Controls
+
+| Input | Action |
+| --- | --- |
+| Left drag on the island | Paint with the active brush |
+| Left drag on the sky, right drag | Orbit the camera |
+| Mouse wheel / pinch | Zoom |
+| Middle drag | Pan |
+| `[` / `]` | Smaller / larger brush |
+| `D` | Toggle day and night |
+| `Ctrl+Z` | Undo the last stroke (25 steps) |
+
+## 4. Tools
+
+Brushes place objects; settings panels change the world and keep the current brush active.
+
+| Tool | Controls | Behaviour |
+| --- | --- | --- |
+| Grass | Brush, Length, Kind | Scatters grass clumps. Skips water. Sways strongly in the wind. |
+| Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of five colours. |
+| Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant, mushrooms. |
+| Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, four leaf colours, crown density from sparse to full. |
+| Rocks | Size | Drops boulders along the stroke. **A closed loop fills with water and becomes a pond.** |
+| Path | Width, Kind | Dirt path painted into the ground, or round / square stepping stones. Clears grass. |
+| Water | Width | Paints water directly; use it to widen or reshape a pond. |
+| Eraser | Size | Removes everything under the cursor, including water, paths and lights. |
+| Undo | none | Reverts the last stroke. |
+| Glow light | Size, Brightness, Colour | Places a glowing orb with a real point light (up to 6; the oldest is recycled). |
+| Fireflies | Brush, Size, Brightness | Scatters drifting fireflies. Brightest at night. |
+| Wind | Strength, Direction | Drives plant sway, falling particles and the wind ambience. |
+| Sky & light | Time of day, Sun direction, Day cycle | Continuous 24 h lighting; optional automatic cycle (4 minutes per day). |
+| Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist. |
+| Day / night | none | One-click jump between noon and night with a short transition. |
+| Island | Music, Sounds, Photo, New island | Volumes, PNG screenshot, reset (asks first). |
+
+## 5. Systems
+
+### 5.1 Island
+
+A flat top with a wobbly outline (`edgeR()`), a low-poly cliff underneath and a ring of boulders.
+Flat on purpose: painting uses a ray against the plane `y = 0`, which is exact and free.
+
+### 5.2 Placed objects
+
+Every painted object is an *item* (`model, x, z, rotation, scale, tint, fullness`) stored in a
+`Pool` for its model. A pool is one `InstancedMesh` per model part, so a thousand grass clumps
+cost one draw call. Wind, pop-in animation, leaf thinning and season tint are computed in the
+vertex and fragment shaders (`materials.js`); the CPU only touches instance buffers while painting.
+
+### 5.3 Ground and water masks
+
+Dirt and water are two 512 px canvases covering the island. Brushes draw soft dots into them and
+the ground and water shaders threshold the result. That gives smooth, blobby outlines, makes
+"widen the pond" the same operation as "paint water", and makes undo a pixel copy.
+
+### 5.4 Atmosphere
+
+- **Time of day:** keyframed sky gradient, sun and hemisphere light over 24 h. Below the horizon
+  the same directional light becomes the moon. Stars fade in at night.
+- **Seasons:** grass and ground tint, autumn leaf colours, leaf drop, snow cover, and a few drifting
+  petals (spring), leaves (autumn) or snowflakes (winter). Evergreens ignore most of it.
+- **Weather:** rain, snow or mist with an intensity slider. Changes light, fog, particles and ambience.
+- **Wind:** one strength and direction shared by plants, particles and sound.
+- **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
+
+### 5.5 Audio
+
+All sound is synthesized with Web Audio: a slow generative pad and bell melody, wind and rain
+noise that follow the weather, crickets at night and a soft pluck for every brush step.
+
+### 5.6 Persistence
+
+The garden autosaves to `localStorage` about a second after each change (items, both masks,
+lights, environment, brush settings). The first visit gets a small ready-made garden.
+
+## 6. Art direction
+
+Stylized and soft: saturated greens, lavender rock, navy UI with thick dark outlines and rounded,
+slightly uneven shapes. Lighting is Lambert with softened foliage normals, so leaves never go
+black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC0).
+
+## 7. Technical design
+
+| Area | Choice |
+| --- | --- |
+| Rendering | three.js r170, WebGL 2, `MeshLambertMaterial` + shader patches |
+| Modules | Plain ES modules, import map to `vendor/three`, no bundler |
+| Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
+| State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, erase, reload |
+
+### Performance budget (target: 60 fps, 1080p, integrated GPU)
+
+| Budget | Limit | Enforced by |
+| --- | --- | --- |
+| Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
+| Draw calls | about 2 per model part in use (colour + shadow) | instancing |
+| Point lights | 6, fixed | `MAX_GLOWS` pool |
+| Fireflies | 1500 | `MAX_FIREFLIES` |
+| Shadow map | 2048 px, updated every other frame | `main.js` loop |
+| Per-frame CPU | independent of object count | GPU animation only |
+| Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
+
+If frames stay slow for a few seconds the game lowers the render resolution step by step and
+finally turns shadows off (`adaptQuality`).
+
+## 8. Milestones
+
+Each milestone ends in a playable build. Order inside a milestone is a suggestion.
+
+### M0: Proof of concept (done)
+
+Single-file prototype with primitive shapes: grass, path, stones, pond detection, lanterns, undo.
+Kept in `docs/poc/index.html`.
+
+### M1: Foundation (done, this version)
+
+- Asset pipeline: raw glTF pack → GLB + shared WebP.
+- Instanced pools with GPU wind, pop-in, tint and fullness.
+- Ten brushes with 1 to 4 controls each, brush cursor, keyboard brush size.
+- Ground / water masks, pond from a rock loop, water brush, eraser, 25-step undo.
+- Sky, time of day, auto day cycle, seasons, weather, wind.
+- Glow lights and fireflies.
+- Procedural music, ambience and brush sounds.
+- Autosave, starter garden, photo, adaptive quality, smoke test.
+
+### M2: Look and feel
+
+- Bloom on glows, fireflies and the sun (selective, half resolution).
+- Drifting clouds and soft light shafts; moon disc.
+- Grass that hangs over the island rim; tufts around rocks.
+- Water: shoreline blend with the ground, simple reflections of the sky colour, ripples in rain.
+- Small bursts of particles when planting; leaves shaking loose in strong wind.
+- Brush preview: a faint ghost of what the next click will place.
+- Ambient life: butterflies by day, moths near glows at night.
+- Hand-drawn icon set and a proper logo.
+
+### M3: More to paint
+
+- Use the rest of the pack (petals, wide path stones) and add variants per brush.
+- Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
+- Bigger islands or a choice of island shapes.
+- Lanterns, fences, benches (needs new models).
+
+### M4: Custom models (roadmap item)
+
+- Drag and drop a `.glb` / `.gltf` onto the page to create a custom brush.
+- Then FBX and OBJ through three.js loaders, normalised to the same internal form.
+- Per-model settings: scale, sway, casts shadow. Stored in IndexedDB with the garden.
+- Triangle and texture limits with a clear message when a model is too heavy.
+
+### M5: Sharing
+
+- Export / import a garden as a file; shareable link for small gardens.
+- Photo mode: hidden UI, depth of field, aspect ratio frames, short turntable video.
+
+### M6: Touch, accessibility, languages
+
+- Touch gestures tuned for phones and tablets, larger hit targets, portrait layout.
+- Full keyboard control, visible focus everywhere, reduced-motion mode, colour-blind safe palettes.
+- Polish and English UI.
+
+### M7: Release
+
+- GitHub Pages deployment workflow, social preview image.
+- Offline support (service worker).
+- Optional frame-time overlay; level of detail for trees if gardens grow larger.
+
+## 9. Decision log
+
+Each entry: what was chosen, why, what it costs, and what it means long term.
+
+### D1: Model format: GLB with shared external WebP textures
+
+- **Pros:** glTF is the format three.js is built around (fastest to parse, materials map one to one).
+  One request per model; each texture is downloaded and uploaded to the GPU once even though
+  dozens of models use it. Pack shrank from about 50 MB (glTF + PNG) to about 12 MB.
+- **Cons:** A `.glb` that points at external images is less portable than a fully embedded one.
+  WebP is referenced by plain URI rather than through `EXT_texture_webp`, which strict validators flag.
+- **Rejected:** FBX and OBJ (slower loaders, larger files, weaker material support); fully embedded
+  GLB (the bark textures would be duplicated in 20 files).
+- **Long term:** M4 imports FBX / OBJ by converting them to the same internal form at load time,
+  so the runtime keeps a single code path. Move to KTX2 / Basis textures if GPU memory becomes a limit.
+
+### D2: No build step, three.js vendored in the repository
+
+- **Pros:** Clone, serve, play. Works offline and behind firewalls that block CDNs (the first
+  build used a CDN and hung on the loading screen where it was unreachable). GitHub Pages can host the repo as is.
+- **Cons:** About 0.8 MB of third-party code in the repo; upgrading three.js means copying four
+  files by hand; no minification of game code, tree shaking or type checking.
+- **Long term:** Fine while the code stays around 1,500 lines. If TypeScript, tests with imports of
+  game modules, or frequent three.js upgrades become priorities, move to Vite and npm. The module
+  layout already matches what Vite expects, so the switch is mostly configuration.
+
+### D3: Built-in Lambert material with shader patches
+
+- **Pros:** Lights, shadows, fog and tone mapping keep working for free; one small patch adds wind,
+  pop-in, tint and snow to every model; cheaper per pixel than the PBR material the pack ships with.
+- **Cons:** `onBeforeCompile` depends on three.js shader chunk names, so a three.js upgrade can break
+  it. Normal maps from the pack are not used.
+- **Long term:** Check `materials.js` first after every three.js upgrade. A move to WebGPU / TSL
+  would mean rewriting this one file.
+
+### D4: Canvas masks for dirt and water
+
+- **Pros:** Any shape, soft edges, trivial undo and save, one extra texture read per pixel.
+- **Cons:** Resolution is fixed (512 px, about 4 cm per pixel); water has no depth or real shoreline
+  geometry; mask undo snapshots cost about 1 MB each.
+- **Long term:** Enough for a flat island. Terrain (M3) would add a height mask with the same class.
+
+### D5: Six pooled point lights
+
+- **Pros:** Real light on the grass with a constant shader cost; adding or erasing a light never
+  recompiles materials, so there is no hitch.
+- **Cons:** A hard limit the player can hit; the seventh light replaces the oldest.
+- **Long term:** For many lights, bake glow into a light mask texture (same idea as D4) or use
+  clustered lighting when moving to WebGPU.
+
+### D6: Procedural audio
+
+- **Pros:** Zero bytes to download, no licences, never loops audibly, reacts to weather and time.
+- **Cons:** Sounds simple; no recorded instruments or nature recordings.
+- **Long term:** The `GardenAudio` buses (music, sounds) stay if recorded tracks replace the synth.
+
+### D7: Autosave to localStorage
+
+- **Pros:** Works everywhere with a few lines; no permissions.
+- **Cons:** About 5 MB per site, one garden per browser, cleared with site data.
+- **Long term:** M4 needs IndexedDB for imported models; move the save there at the same time and
+  add export to a file (M5).
+
+### D8: Flat island top
+
+- **Pros:** Exact, free picking; every brush places at `y = 0`; masks map directly to the surface.
+- **Cons:** No hills, valleys or cliffs on top.
+- **Long term:** Terrain needs a height lookup in `place()` and in the ground, water and mask
+  shaders. Doable, but it touches every brush: treat it as its own milestone.
+
+### D9: Raw pack ignored, optimized assets committed
+
+- **Pros:** The repository stays small (about 12 MB of assets instead of about 150 MB of FBX, OBJ, glTF and PNG).
+- **Cons:** A fresh clone cannot rebuild assets without downloading the pack again.
+- **Long term:** Document the pack source in the README (done). Consider Git LFS only if assets
+  pass about 100 MB.
+
+### Open decisions for the developer
+
+| Decision | Option A | Option B | Long-term effect |
+| --- | --- | --- | --- |
+| Licence for the code | MIT: simplest, anyone can reuse | GPL: forks must stay open | Hard to change once others contribute. Models stay CC0 either way. |
+| Bloom (M2) default | On: prettier nights | Off, opt-in: safer frame rate on weak GPUs | Sets the baseline hardware; adaptive quality can still switch it off. |
+| TypeScript | Stay with JS + JSDoc: no tooling | Migrate with Vite: safer refactors | Worth it once the codebase doubles or a second contributor joins. |
+| PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
+
+## 10. Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Slow integrated GPUs | Triangle budget, adaptive resolution, shadows off as last resort |
+| three.js upgrade breaks shader patches | Pinned version; patches isolated in `materials.js`; smoke test |
+| Scope creep ("one more slider") | Pillar 1: 2 to 4 controls per tool, otherwise cut |
+| Save data lost with browser data | Export to file in M5 |
+
+## 11. Out of scope
+
+Characters, quests, economy, multiplayer, accounts, a general-purpose 3D editor.

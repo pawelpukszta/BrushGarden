@@ -1,0 +1,74 @@
+// Browser smoke test: paints, undoes, makes a pond, erases, reloads and checks the autosave.
+//
+//   npm i --no-save playwright && npx playwright install chromium
+//   npx serve .            (or: python -m http.server 3000)
+//   node tools/smoke_test.mjs http://localhost:3000
+//
+// Optional env: CHROME=/path/to/chrome.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const url = (process.argv[2] || 'http://localhost:3000') + '/index.html?paused';
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || undefined,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const ready = () => page.waitForFunction(() => window.brushGarden, null, { timeout: 60000 });
+const count = () => page.evaluate(() => brushGarden.garden.all().length);
+const frame = () => page.evaluate(() => brushGarden.frame(performance.now()));
+const tool = (label) => page.click(`button[aria-label^="${label}"]`);
+const [cx, cy] = [500, 330]; // the island centre sits near the middle of the view
+
+await page.goto(url);
+await ready();
+await page.click('#start');
+await frame();
+const n0 = await count();
+assert.ok(n0 > 100, 'starter garden is planted');
+
+await tool('Trees');
+await page.mouse.click(cx + 120, cy + 40);
+assert.equal(await count(), n0 + 1, 'tree brush plants exactly one tree');
+await page.keyboard.press('Control+z');
+assert.equal(await count(), n0, 'undo removes it');
+
+await tool('Rocks');
+await page.mouse.move(cx + 200, cy + 60);
+await page.mouse.down();
+for (let i = 1; i <= 24; i++) await page.mouse.move(cx + 140 + 60 * Math.cos(i * 0.2618), cy + 60 + 40 * Math.sin(i * 0.2618));
+await page.mouse.up();
+const wet = await page.evaluate(() => {
+  const img = brushGarden.island.water.snapshot().data;
+  let n = 0;
+  for (let i = 0; i < img.length; i += 4) n += img[i] > 128;
+  return n;
+});
+await page.keyboard.press('Control+z');
+const dry = await page.evaluate(() => {
+  const img = brushGarden.island.water.snapshot().data;
+  let n = 0;
+  for (let i = 0; i < img.length; i += 4) n += img[i] > 128;
+  return n;
+});
+assert.ok(wet > dry, 'closing a rock loop adds water, undo takes it away');
+
+await tool('Eraser');
+await page.mouse.move(cx - 200, cy);
+await page.mouse.down();
+await page.mouse.move(cx + 200, cy, { steps: 20 });
+await page.mouse.up();
+const n1 = await count();
+assert.ok(n1 < n0, 'eraser removes plants');
+
+await frame();
+await page.waitForTimeout(1600); // autosave debounce
+await page.reload();
+await ready();
+assert.equal(await count(), n1, 'garden survives a reload');
+assert.deepEqual(errors, [], 'no console errors');
+console.log('smoke test passed');
+await browser.close();
