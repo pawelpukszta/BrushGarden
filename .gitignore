@@ -1,6 +1,6 @@
 # Raw third-party asset pack (FBX / OBJ / glTF sources, ~150 MB).
 # Only the optimized output in assets/ is committed; rebuild it with tools/build_assets.py.
-models/
+/models/
 
 # AI assistant context and tooling (local only)
 AGENTS.md

@@ -10,6 +10,24 @@ export const MAX_GLOWS = 6;        // pooled point lights; never changes at runt
 export const MAX_FIREFLIES = 1500;
 export const SAVE_KEY = 'brush-garden-v1';
 
+// Pointer trail (src/breeze.js): the cursor presses the plants under it down; they rise again slowly.
+// Tunable live in the developer panel. Each entry: [default, min, max, what it does]
+export const BREEZE_TUNING = {
+  radius: [0.9, 0.3, 3, 'Size of the pressed area around the cursor (world units).'],
+  strength: [5.0, 0, 8, 'How far plants lean. Around 5 lays grass almost flat; trees get a fraction through their stiffness.'],
+  idle: [0.8, 0, 1, 'Press under a cursor that is not moving. 0 = only movement flattens the grass.'],
+  speed: [0.6, 0, 3, 'Extra press per unit of cursor speed: fast sweeps flatten more.'],
+  along: [0.8, 0, 1, '0 = blades fall away from the cursor, 1 = they fall in the direction it moves.'],
+  bend: [1.0, 0, 1, '1 = a leaning blade keeps its length and lies down, 0 = it only slides sideways.'],
+  jitter: [1.2, 0, 3, 'Per-blade spread of the fall direction (radians). 0 = all lean in unison like a comb.'],
+  flutter: [0.1, 0, 1, 'Fast shiver of the tips while they are pressed.'],
+  attack: [30, 1, 60, 'How fast grass goes down under the cursor (per second).'],
+  release: [0.9, 0.1, 8, 'How fast grass stands back up. Low = a long visible trail behind the cursor.'],
+  treeAttack: [2.5, 0.3, 20, 'How fast trees and bushes lean. Low = they ease into the motion.'],
+  treeRelease: [1.2, 0.1, 8, 'How fast trees and bushes straighten again.'],
+};
+export const BREEZE = Object.fromEntries(Object.entries(BREEZE_TUNING).map(([k, v]) => [k, v[0]]));
+
 // name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint }
 // cat drives what the eraser / path / water brushes are allowed to remove.
 export const MODELS = {};

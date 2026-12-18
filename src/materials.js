@@ -2,6 +2,7 @@
 // All animation (wind sway, pop-in, leaf thinning, season tint) runs on the GPU:
 // the CPU only writes instance buffers when something is painted or erased.
 import * as THREE from 'three';
+import { MASK_HALF } from './config.js';
 
 export const U = {
   uTime: { value: 0 },
@@ -11,11 +12,17 @@ export const U = {
   uAutumn: { value: 0 },
   uLeafDrop: { value: 0 },
   uGrassTint: { value: new THREE.Color(1, 1, 1) },
+  // pointer trail (breeze.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
+  uField: { value: null },
+  uBreeze: { value: new THREE.Vector4(0, 2, 1, 0.2) },
 };
 
 const VERT_HEAD = /* glsl */ `
+#define FIELD_SPAN ${(2 * MASK_HALF).toFixed(1)}
 uniform float uTime, uWind, uLeafDrop, uWindH, uFlex;
 uniform vec2 uWindDir;
+uniform sampler2D uField;
+uniform vec4 uBreeze;
 attribute vec4 aInst; // x: birth time, y: fullness, z: random seed
 attribute vec3 aTint;
 #if defined(BG_GRADW) || defined(BG_GRAD)
@@ -27,6 +34,7 @@ attribute float aCluster;
 varying vec3 vTint;
 varying float vGrad, vSeed;
 vec2 bgWind = vec2(0.0);
+float bgHeight = 1.0;
 `;
 
 const VERT_BEGIN = /* glsl */ `
@@ -57,13 +65,33 @@ vTint = aTint; vSeed = aInst.z; vGrad = 1.0;
   bgWind = (uWindDir * ((0.3 + bgGust) * 0.6 + 0.4 * bgSway)
           + vec2(-uWindDir.y, uWindDir.x) * 0.25 * sin(uTime * 1.1 + bgPh))
           * uWind * uFlex * bgW * uWindH * length(instanceMatrix[1].xyz) * bgPop;
+  bgHeight = uWindH * length(instanceMatrix[1].xyz);
+  // pointer trail: sample the lean field at the plant's root. Grass reads the fast channel (rg),
+  // trees and bushes the slow one (ba). Each plant turns the fall direction by its own random
+  // angle so a pressed patch looks tousled, not combed.
+  vec4 bgField = (texture2D(uField, bgIp.xz / FIELD_SPAN + 0.5) * 255.0 - 128.0) / 63.5;
+  #ifdef BG_GRADW
+    vec2 bgLean = bgField.rg;
+  #else
+    vec2 bgLean = bgField.ba;
+  #endif
+  float bgTurn = (aInst.z - 0.5) * uBreeze.x, bgAmt = length(bgLean);
+  bgLean = mat2(cos(bgTurn), sin(bgTurn), -sin(bgTurn), cos(bgTurn)) * bgLean * smoothstep(0.02, 0.5, bgAmt);
+  bgWind += bgLean * uBreeze.y * (1.0 + uBreeze.w * min(1.0, bgAmt * 3.0) * sin(uTime * 11.0 + bgPh * 3.0))
+          * uFlex * bgW * bgW * bgHeight * bgPop;
 #endif
 `;
 
 // Wind is applied after the instance transform so every plant leans the same world direction.
 const VERT_PROJECT = /* glsl */ `
 vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
+// Bend, don't slide: a point at height h that leans sideways by d ends at height sqrt(h*h - d*d),
+// so a blade keeps its length and can lie almost flat without stretching.
+float bgH = max(transformed.y, 0.0) * length(instanceMatrix[1].xyz);
+float bgLen = length(bgWind);
+if (bgLen > bgH * 0.97) bgWind *= bgH * 0.97 / max(bgLen, 1e-5);
 mvPosition.xz += bgWind;
+mvPosition.y -= uBreeze.z * (bgH - sqrt(max(bgH * bgH - dot(bgWind, bgWind), 0.0)));
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;

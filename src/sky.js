@@ -7,14 +7,14 @@ import { U } from './materials.js';
 const C = (h) => new THREE.Color(h);
 // Keyframes over 24 h. top/bot: sky gradient, sun: key light, hs/hg: hemisphere sky/ground.
 const KEYS = [
-  { t: 0, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
-  { t: 4.5, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
+  { t: 0, top: C(0x1d1a40), bot: C(0x33295e), sun: C(0x9aa8ff), si: 0.9, hs: C(0x6a60b4), hg: C(0x261d45), hi: 1.2 },
+  { t: 4.5, top: C(0x1d1a40), bot: C(0x33295e), sun: C(0x9aa8ff), si: 0.9, hs: C(0x6a60b4), hg: C(0x261d45), hi: 1.2 },
   { t: 6.5, top: C(0x6f6aa8), bot: C(0xf2b79a), sun: C(0xffb98a), si: 1.6, hs: C(0xa99ad0), hg: C(0x5a4a5a), hi: 1.7 },
   { t: 9, top: C(0x7f8cd0), bot: C(0xb4b6e0), sun: C(0xfff0d0), si: 2.8, hs: C(0xc4d4ff), hg: C(0x8f8ab8), hi: 1.3 },
   { t: 16, top: C(0x7f8cd0), bot: C(0xb4b6e0), sun: C(0xfff0d0), si: 2.8, hs: C(0xc4d4ff), hg: C(0x8f8ab8), hi: 1.3 },
   { t: 18.5, top: C(0x5a4f9a), bot: C(0xf09a7a), sun: C(0xff9060), si: 1.7, hs: C(0xa890c8), hg: C(0x5a4050), hi: 1.7 },
-  { t: 20.5, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
-  { t: 24, top: C(0x1b1a40), bot: C(0x2d2a5e), sun: C(0x8fa8ff), si: 0.9, hs: C(0x5a5cb8), hg: C(0x231d45), hi: 1.2 },
+  { t: 20.5, top: C(0x1d1a40), bot: C(0x33295e), sun: C(0x9aa8ff), si: 0.9, hs: C(0x6a60b4), hg: C(0x261d45), hi: 1.2 },
+  { t: 24, top: C(0x1d1a40), bot: C(0x33295e), sun: C(0x9aa8ff), si: 0.9, hs: C(0x6a60b4), hg: C(0x261d45), hi: 1.2 },
 ];
 
 // spring, summer, autumn, winter
@@ -62,20 +62,21 @@ export class Sky {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { uTop: { value: C(0) }, uBot: { value: C(0) }, uSun: { value: this.sunDir }, uSunCol: { value: C(0) },
-        uNight: { value: 0 }, uTime: U.uTime },
+        uNight: { value: 0 }, uMoon: { value: 0 }, uTime: U.uTime },
       vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform vec3 uTop, uBot, uSun, uSunCol; uniform float uNight, uTime; varying vec3 vDir;
+        uniform vec3 uTop, uBot, uSun, uSunCol; uniform float uNight, uMoon, uTime; varying vec3 vDir;
         float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
         void main() {
           vec3 d = normalize(vDir);
           vec3 c = mix(uBot, uTop, smoothstep(-0.35, 0.6, d.y));
           float s = max(dot(d, normalize(uSun)), 0.0);
-          c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18);
+          c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18 + uMoon * smoothstep(0.9988, 0.9992, s) * 1.5);
           vec3 g = floor(d * 110.0);
           float star = step(0.9965, h(g)) * (0.6 + 0.4 * sin(uTime * 2.0 + h(g + 1.0) * 40.0));
           c += star * uNight * smoothstep(-0.2, 0.3, d.y);
           gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     }));
@@ -116,6 +117,7 @@ export class Sky {
           float a = uStreak > 0.5 ? smoothstep(0.06, 0.0, abs(q.x)) * smoothstep(0.5, 0.2, abs(q.y))
                                   : smoothstep(0.5, 0.15, length(q));
           gl_FragColor = vec4(uCol * (0.85 + 0.3 * vS), a * uAlpha);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
@@ -150,7 +152,8 @@ export class Sky {
         uniform sampler2D uMap; uniform float uGlow; varying float vB; varying vec3 vC;
         void main() {
           float a = texture2D(uMap, gl_PointCoord).a;
-          gl_FragColor = vec4(mix(vC, vec3(1.0), a * a * 0.7) * a * vB * uGlow, 1.0);
+          gl_FragColor = vec4(mix(vC, vec3(1.0), a * a * 0.7) * a * vB * uGlow * 1.8, 1.0); // > 1 so bloom picks it up
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
@@ -229,10 +232,14 @@ export class Sky {
     this.hemi.intensity = THREE.MathUtils.lerp(a.hi, b.hi, f) * (0.6 + 0.4 * dim);
     u.uSunCol.value.copy(this.sun.color).multiplyScalar(dim * dim);
     u.uSun.value = key;
+    u.uMoon.value = y < 0 ? 1 : 0;
     u.uNight.value = this.night * (w ? 1 - wi : 1);
     this.scene.fog.color.copy(u.uBot.value);
     this.scene.fog.density = 0.006 + (w === 3 ? 0.06 : w ? 0.015 : 0) * wi;
-    this.island.waterMat.uniforms.uLight.value.copy(this.hemi.color).multiplyScalar(0.45 * this.hemi.intensity).addScalar(0.12 + 0.3 * (1 - this.night) * dim);
+    const wu = this.island.waterMat.uniforms;
+    wu.uSky.value.copy(u.uTop.value);
+    wu.uRain.value = w === 1 ? wi : 0;
+    wu.uLight.value.copy(this.hemi.color).multiplyScalar(0.45 * this.hemi.intensity).addScalar(0.12 + 0.3 * (1 - this.night) * dim);
 
     // seasons ease towards their target so switching feels like a slow dissolve
     const s = SEASONS[e.season], t = snap ? 1 : 1 - Math.exp(-dt * 1.8);

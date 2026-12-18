@@ -100,7 +100,9 @@ export class Island {
         vec3 c = uGround * (0.85 + 0.3 * n);
         c = mix(c, vec3(0.86, 0.9, 1.0), uSnow * 0.9);
         c = mix(c, soil, smoothstep(0.3, 0.6, texture2D(uDirt, muv).r + (n - 0.5) * 0.25));
-        c = mix(c, vec3(0.2, 0.3, 0.28), smoothstep(0.25, 0.5, texture2D(uWater, muv).r)); // pond bed
+        float wet = texture2D(uWater, muv).r;
+        c = mix(c, vec3(0.5, 0.42, 0.27), smoothstep(0.1, 0.3, wet) * 0.75); // sandy shore
+        c = mix(c, vec3(0.2, 0.3, 0.28), smoothstep(0.3, 0.5, wet)); // pond bed
         diffuseColor.rgb = c;`);
     };
     const top = new THREE.Mesh(outlineFan(0), ground);
@@ -110,10 +112,16 @@ export class Island {
     // --- water surface: only drawn where the water mask is set
     this.waterMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { ...maskUniforms, uTime: U.uTime, uLight: { value: new THREE.Color(1, 1, 1) } },
+      uniforms: { ...maskUniforms, uTime: U.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
+        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 } },
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uWater; uniform float uTime; uniform vec3 uLight; varying vec2 vXZ;${NOISE}
+        uniform sampler2D uWater; uniform float uTime, uRain; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}
+        float rings(vec2 p) { // raindrop circles: one expanding ring per grid cell
+          vec2 cell = floor(p), f = fract(p) - 0.5 + (vec2(bgHash(cell + 3.1), bgHash(cell + 7.7)) - 0.5) * 0.5;
+          float ph = fract(uTime * 0.9 + bgHash(cell));
+          return smoothstep(0.05, 0.0, abs(length(f) - ph * 0.45)) * (1.0 - ph);
+        }
         void main() {
           float m = texture2D(uWater, vXZ / ${(2 * MASK_HALF).toFixed(1)} + 0.5).r;
           if (m < 0.46) discard;
@@ -123,7 +131,10 @@ export class Island {
           vec3 c = mix(vec3(0.16, 0.5, 0.46), vec3(0.3, 0.68, 0.6), n);
           c += rip * 0.16;
           c = mix(c, vec3(0.8, 0.95, 0.92), smoothstep(0.6, 0.5, m) * 0.55); // shore foam
-          gl_FragColor = vec4(c * uLight, smoothstep(0.46, 0.52, m) * 0.9);
+          c = mix(c * uLight, uSky, 0.28); // the pond mirrors a little of the sky
+          c += (rings(vXZ * 1.6) + rings(vXZ * 2.3 + 5.0)) * uRain * 0.3;
+          gl_FragColor = vec4(c, smoothstep(0.46, 0.54, m) * 0.9);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
@@ -161,6 +172,13 @@ export class Island {
       const row = i % 2, a = (i / 96) * Math.PI * 2;
       const s = 1.5 + 1.1 * Math.abs(Math.sin(i * 5.3)), r = edgeR(a) * (row ? 0.94 : 1) - 0.12 * s;
       pools[i % 3].add({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: -0.36 * s - 0.08 - row * 0.8, r: i * 2.4, sx: s, sy: s }, false);
+    }
+
+    // --- grass fringe hanging over the rim, so the island edge is never a hard line
+    const fringe = ['Grass_Common_Tall', 'Grass_Common_Short'].map((n) => new Pool(n, scene));
+    for (let i = 0; i < 170; i++) {
+      const a = (i / 170) * Math.PI * 2, r = edgeR(a) * (0.97 + 0.025 * Math.sin(i * 9.1));
+      fringe[i % 2].add({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: i * 1.7, sx: 1.5 + 0.5 * Math.sin(i * 3.7), sy: 0.6 + 0.3 * Math.abs(Math.sin(i * 2.3)) }, false);
     }
   }
 }

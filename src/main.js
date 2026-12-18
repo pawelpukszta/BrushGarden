@@ -1,13 +1,20 @@
 // Entry point: renderer, input, brushes, undo, autosave and the frame loop.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { BREEZE, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
 import { U } from './materials.js';
-import { loadModels, Garden } from './garden.js';
+import { loadModels, models, Garden } from './garden.js';
 import { Island, inside } from './island.js';
 import { Sky } from './sky.js';
+import { Fx } from './fx.js';
+import { Breeze } from './breeze.js';
 import { GardenAudio } from './audio.js';
 import { buildUI } from './ui.js';
+import { createDevPanel } from './devpanel.js';
 
 // ---- state --------------------------------------------------------------------
 const params = {}; // brush settings per tool
@@ -29,8 +36,8 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // refreshed every other frame in the loop
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NeutralToneMapping; // keeps the pastel sky and UI-matching hues that ACES washes out
+renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -44,8 +51,28 @@ controls.target.set(0, 0.3, 0);
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
+// Bloom: the scene renders into an HDR, multisampled target; only values above 1 (fireflies,
+// glow orbs, sun and moon) bleed light. Tone mapping then happens once, in the output pass.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.55, 1.0));
+composer.addPass(new OutputPass());
+let bloom = true;
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setPixelRatio(pixelRatio);
+  composer.setSize(innerWidth, innerHeight);
+  sky?.resize(renderer);
+  fx?.resize(renderer, camera);
+}
+const render = () => (bloom ? composer.render() : renderer.render(scene, camera));
+
 const audio = new GardenAudio();
-let island, garden, sky, ui;
+const breeze = new Breeze();
+let island, garden, sky, fx, ui, dev;
 
 // ---- brush helpers --------------------------------------------------------------
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -59,8 +86,13 @@ const undoStack = [];
 function place(m, x, z, s = 1, extra) {
   if (garden.tris > TRI_BUDGET) return ui.toast('The garden is full. Erase something to plant more.');
   const it = garden.add({ m, x, z, r: rnd(0, 6.283), sx: s, sy: s, ...extra });
-  action?.add.push(it);
+  if (!action) return; // starter garden / restore: no undo record, no sparkle
+  action.add.push(it);
+  const b = BURSTS[MODELS[m].cat];
+  if (b) fx.burst(x, 0.2, z, b[0], { col: b[1] ?? it.c ?? 0x9fd06a, speed: 1.1, up: 1.9, life: 0.7, grav: 6, size: b[2] });
 }
+// particles per placed item, colour (default: the item's tint), size
+const BURSTS = { tree: [14, null, 1], plant: [7, 0x9fd06a, 0.8], rock: [5, 0xd8d0f0, 0.8], flower: [2, null, 0.6] };
 const canGrow = (x, z) => inside(x, z, 0.25) && island.water.sample(x, z) < 0.4;
 function scatter(p, radius, n, fn) {
   for (let i = 0; i < n; i++) {
@@ -97,6 +129,49 @@ function tryPond(stroke) {
   return true;
 }
 
+// ---- brush preview ----------------------------------------------------------------
+// Single-placement brushes roll their next model in advance so a ghost of it can follow the cursor.
+let next = null;
+function roll(id, P) {
+  const m = id === 'tree' ? seq(['CommonTree', 'Pine', 'TwistedTree', 'DeadTree'][P.kind], 5)
+    : ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', null, pick(['Plant_1', 'Plant_1_Big', 'Plant_7_Big']), null][P.kind];
+  return m && { key: id + P.kind, m, r: rnd(0, 6.283), k: rnd(0.9, 1.1) };
+}
+function takeNext(id, P) {
+  const n = next?.key === id + P.kind ? next : roll(id, P);
+  next = null;
+  return n;
+}
+
+const ghost = new THREE.Group();
+ghost.visible = false;
+scene.add(ghost);
+const WHITE_TEX = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+WHITE_TEX.needsUpdate = true;
+function buildGhost(m) {
+  ghost.clear();
+  ghost.userData.m = m;
+  for (const p of models[m].parts) {
+    const mesh = new THREE.Mesh(p.geo, new THREE.ShaderMaterial({ // flat silhouette cut out by the texture's alpha
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { map: { value: p.map || WHITE_TEX } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { if (texture2D(map, vUv).a < 0.2) discard; gl_FragColor = vec4(0.9, 0.9, 0.9, 0.1); }',
+    }));
+    mesh.renderOrder = 9;
+    ghost.add(mesh);
+  }
+}
+function updateGhost() {
+  const P = params[tool.id], previewable = tool.id === 'tree' || tool.id === 'plant';
+  if (previewable && next?.key !== tool.id + P.kind) next = roll(tool.id, P);
+  ghost.visible = !!(previewable && next && ring.visible && !painting);
+  if (!ghost.visible) return;
+  if (ghost.userData.m !== next.m) buildGhost(next.m);
+  ghost.position.copy(ring.position).setY(0);
+  ghost.rotation.y = next.r;
+  ghost.scale.setScalar((tool.id === 'tree' ? P.tsize : P.psize) * next.k);
+}
+
 // ---- brushes --------------------------------------------------------------------
 // gap: minimum pointer travel between two steps. masks: what the stroke may change (for undo).
 const BRUSH = {
@@ -122,11 +197,12 @@ const BRUSH = {
     gap: (P) => 0.45 + 0.5 * P.psize,
     step(p, P) {
       if (!canGrow(p.x, p.z)) return;
-      const s = P.psize * rnd(0.85, 1.15), one = (m) => place(m, p.x, p.z, s);
-      [() => one('Bush_Common'), () => one('Bush_Common_Flowers'), () => one('Fern_1'),
+      const n = takeNext('plant', P), s = P.psize * (n ? n.k : rnd(0.85, 1.15));
+      const one = () => place(n.m, p.x, p.z, s, { r: n.r });
+      [one, one, one,
         () => scatter(p, 0.4 * P.psize, 4, (x, z) => place(seq('Clover', 2), x, z, s)),
-        () => one(pick(['Plant_1', 'Plant_1_Big', 'Plant_7_Big'])),
-        () => (Math.random() < 0.3 ? one('Mushroom_Laetiporus')
+        one,
+        () => (Math.random() < 0.3 ? place('Mushroom_Laetiporus', p.x, p.z, s)
           : scatter(p, 0.3 * P.psize, 3, (x, z) => place('Mushroom_Common', x, z, s * rnd(0.7, 1.2)))),
       ][P.kind]();
       audio.pluck(-2, 0.5, 0.05);
@@ -137,7 +213,8 @@ const BRUSH = {
     step(p, P) {
       if (!canGrow(p.x, p.z)) return;
       const c = new THREE.Color(LEAF_COLOURS[P.leaf]).multiplyScalar(P.kind === 1 ? 0.7 : 1).getHex();
-      place(seq(['CommonTree', 'Pine', 'TwistedTree', 'DeadTree'][P.kind], 5), p.x, p.z, P.tsize * rnd(0.9, 1.1), { c, f: P.full });
+      const n = takeNext('tree', P);
+      place(n.m, p.x, p.z, P.tsize * n.k, { c, f: P.full, r: n.r });
       audio.pluck(-5, 0.8, 0.07);
     },
   },
@@ -145,6 +222,10 @@ const BRUSH = {
     gap: (P) => 0.22 + 0.28 * P.rsize, masks: ['water'],
     step(p, P) {
       place(seq('Rock_Medium', 3), p.x, p.z, P.rsize * rnd(0.7, 1.15), { sy: P.rsize * rnd(0.75, 1.1) });
+      if (Math.random() < 0.5) { // a tuft of grass settles against the rock
+        const a = rnd(0, 6.283), x = p.x + Math.cos(a) * 0.4 * P.rsize, z = p.z + Math.sin(a) * 0.4 * P.rsize;
+        if (canGrow(x, z)) place('Grass_Common_Short', x, z, rnd(0.9, 1.3), { sy: rnd(0.4, 0.7) });
+      }
       audio.pluck(-7, 0.4, 0.07);
     },
     end(stroke) { if (!tryPond(stroke)) action.water = null; }, // no pond: nothing to undo on the mask
@@ -361,12 +442,7 @@ addEventListener('keydown', (e) => {
   }
 });
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  sky.resize(renderer);
-});
+addEventListener('resize', resize);
 
 // ---- UI wiring -----------------------------------------------------------------------------
 function initUI() {
@@ -382,8 +458,8 @@ function initUI() {
     },
     onButton(k) {
       if (k === 'photo') {
-        ring.visible = false;
-        renderer.render(scene, camera); // the drawing buffer is only readable right after a render
+        ring.visible = ghost.visible = false;
+        render(); // the drawing buffer is only readable right after a render
         Object.assign(document.createElement('a'), { href: canvas.toDataURL('image/png'), download: 'brush-garden.png' }).click();
       } else if (confirm('Start a new, empty island? Your current garden will be lost.')) {
         garden.clear();
@@ -405,21 +481,48 @@ function initUI() {
 // ---- frame loop ---------------------------------------------------------------------------------
 let last = performance.now(), frameNo = 0, slow = 0, wasNight = null;
 
-/** 60 fps guard: when frames stay slow, first lower the resolution, then drop shadows. */
+/** 60 fps guard: when frames stay slow, lower the resolution, then drop bloom, then shadows. */
 function adaptQuality(dt) {
   slow = dt > 1 / 48 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow < 2.5) return;
   slow = 0;
   if (pixelRatio > 0.8) {
     pixelRatio = Math.max(0.8, pixelRatio * 0.8);
-    renderer.setPixelRatio(pixelRatio);
-    sky.resize(renderer);
-  } else sky.sun.castShadow = false;
+    resize();
+  } else if (bloom) bloom = false;
+  else sky.sun.castShadow = false;
+}
+
+/** Pointer trail: feed the lean field (breeze.js) with the cursor position and its smoothed speed. */
+const cursor = { x: 0, z: 0, vx: 0, vz: 0, on: false };
+function updateBreeze(dt) {
+  const x = ring.position.x, z = ring.position.z, on = ring.visible && dt > 0;
+  if (on && cursor.on) {
+    cursor.vx += ((x - cursor.x) / dt - cursor.vx) * 0.25;
+    cursor.vz += ((z - cursor.z) / dt - cursor.vz) * 0.25;
+  } else cursor.vx = cursor.vz = 0; // pointer just arrived or left: no phantom fling
+  Object.assign(cursor, { x, z, on });
+  breeze.update(dt, on, x, z, cursor.vx, cursor.vz);
+  U.uBreeze.value.set(BREEZE.jitter, BREEZE.strength, BREEZE.bend, BREEZE.flutter);
+}
+
+/** In strong wind the trees shed a leaf now and then. */
+let leafTimer = 0;
+function looseLeaves(dt) {
+  if (U.uWind.value < 1 || (leafTimer += dt) < 0.22) return;
+  leafTimer = 0;
+  const trees = Object.keys(garden.pools).filter((n) => MODELS[n].tint && MODELS[n].cat === 'tree' && garden.pools[n].items.length);
+  if (!trees.length) return;
+  const it = pick(garden.pools[pick(trees)].items), w = U.uWindDir.value, v = U.uWind.value * 1.6;
+  fx.burst(it.x + rnd(-0.6, 0.6), models[it.m].height * it.sy * rnd(0.45, 0.9), it.z + rnd(-0.6, 0.6), 1, {
+    col: U.uAutumn.value > 0.5 && !MODELS[it.m].evergreen ? 0xe8842a : it.c ?? MODELS[it.m].tint,
+    speed: 0.3, up: 0.2, life: 3.2, grav: 0.5, size: 0.9, drift: { x: w.x * v, y: w.y * v } });
 }
 
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(raw, 0.1);
   last = now;
+  dev.begin();
   U.uTime.value += dt;
 
   if (timeTween) {
@@ -429,15 +532,20 @@ function frame(now) {
   }
   controls.update();
   sky.update(dt);
+  fx.update(sky);
+  looseLeaves(dt);
+  updateGhost();
   audio.update(env, sky.night);
   if (sky.night > 0.5 !== wasNight) ui.setNight((wasNight = sky.night > 0.5));
   if (env.auto || timeTween) ui.refresh();
 
+  updateBreeze(dt);
   const target = tool.radius ? tool.radius(params[tool.id]) : 0.5;
   ring.scale.setScalar(THREE.MathUtils.lerp(ring.scale.x, target * (painting ? 0.94 : 1), 0.25));
 
   renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
-  renderer.render(scene, camera);
+  render();
+  dev.end(raw);
   if (raw < 0.1 && !document.hidden) adaptQuality(raw);
 }
 
@@ -449,11 +557,14 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   island = new Island(scene);
   garden = new Garden(scene);
   sky = new Sky(scene, renderer, island, env);
+  fx = new Fx(scene);
+  resize();
   initUI();
+  dev = createDevPanel({ renderer, garden, sky, state: () => ({ pixelRatio, bloom }) });
   if (saved) restore(saved); else starter();
   startBtn.disabled = false;
   startBtn.textContent = 'Enter the garden';
-  window.brushGarden = { frame, garden, island, sky, env, renderer, BRUSH, undo }; // console / test access
+  window.brushGarden = { frame, garden, island, sky, fx, env, renderer, BRUSH, undo }; // console / test access
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);

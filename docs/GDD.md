@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.1 (December 2026). Living document: update it together with the code.
+Version 0.2 (December 2026). Living document: update it together with the code.
 
 ## 1. Vision
 
@@ -39,6 +39,7 @@ change the mood (time, season, weather) → keep painting or take a photo.
 | `[` / `]` | Smaller / larger brush |
 | `D` | Toggle day and night |
 | `Ctrl+Z` | Undo the last stroke (25 steps) |
+| `` ` `` | Developer panel (also `?dev`) |
 
 ## 4. Tools
 
@@ -109,11 +110,20 @@ Stylized and soft: saturated greens, lavender rock, navy UI with thick dark outl
 slightly uneven shapes. Lighting is Lambert with softened foliage normals, so leaves never go
 black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC0).
 
+### Inspirations
+
+| What | Source | What we took from it |
+| --- | --- | --- |
+| The whole game: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
+| Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`breeze.js`), written from scratch. |
+
+Add a row here whenever a feature is modelled on someone else's work.
+
 ## 7. Technical design
 
 | Area | Choice |
 | --- | --- |
-| Rendering | three.js r170, WebGL 2, `MeshLambertMaterial` + shader patches |
+| Rendering | three.js r170, WebGL 2, `MeshLambertMaterial` + shader patches, bloom via `EffectComposer` |
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
@@ -126,13 +136,14 @@ black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC
 | Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
 | Point lights | 6, fixed | `MAX_GLOWS` pool |
+| Effect particles | 72 clouds, 384 burst particles, 24 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
 | Shadow map | 2048 px, updated every other frame | `main.js` loop |
 | Per-frame CPU | independent of object count | GPU animation only |
 | Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
 
-If frames stay slow for a few seconds the game lowers the render resolution step by step and
-finally turns shadows off (`adaptQuality`).
+If frames stay slow for a few seconds the game lowers the render resolution step by step, then
+turns bloom off and finally shadows (`adaptQuality`).
 
 ## 8. Milestones
 
@@ -154,19 +165,37 @@ Kept in `docs/poc/index.html`.
 - Procedural music, ambience and brush sounds.
 - Autosave, starter garden, photo, adaptive quality, smoke test.
 
-### M2: Look and feel
+### M2: Look and feel (done, except two items moved to M3)
 
-- Bloom on glows, fireflies and the sun (selective, half resolution).
-- Drifting clouds and soft light shafts; moon disc.
-- Grass that hangs over the island rim; tufts around rocks.
-- Water: shoreline blend with the ground, simple reflections of the sky colour, ripples in rain.
-- Small bursts of particles when planting; leaves shaking loose in strong wind.
-- Brush preview: a faint ghost of what the next click will place.
-- Ambient life: butterflies by day, moths near glows at night.
-- Hand-drawn icon set and a proper logo.
+- Bloom on glows, fireflies, sun and moon (HDR target, threshold 1.0, half-resolution blur).
+- Clouds drifting below the island; moon disc.
+- Grass fringe over the island rim; grass tufts settle against painted rocks.
+- Water: sandy shoreline, a little sky reflection, raindrop rings in rain.
+- Particle bursts when planting; trees shed leaves in strong wind.
+- Brush preview: a faint ghost of the tree or plant the next click will place.
+- Ambient life: butterflies by day, moths around glow lights at night.
+- Pointer trail: the cursor paints a 128 x 128 lean field like a brush. Grass under it lies down
+  fast in the direction of travel, each blade at its own angle, then rises slowly, leaving a fading
+  trail; trees and bushes only ease into a nod. Blades bend along an arc and keep their length.
+  All twelve parameters are live sliders in the developer panel.
+- Logo and favicon (`assets/logo.svg`).
+- Tone mapping switched from ACES to Khronos Neutral so pastel colours survive bloom.
+- Developer panel (backquote key or `?dev`): FPS, frame time, draw calls, triangles, budget use,
+  lights, resolution, effects, GPU resources and JS memory, each with a one-line explanation.
 
 ### M3: More to paint
 
+- Soft light shafts at dawn and dusk (moved from M2: needs a screen-space pass to look right).
+- Hand-drawn icon set (moved from M2: needs an illustrator or a dedicated pass).
+- Waterfalls: where painted water reaches the island rim, it spills over the edge.
+  - Detection: sample the water mask along the rim (`edgeR()`); each contiguous wet stretch becomes
+    one fall whose width follows the stretch. Recomputed when water is painted, erased or undone.
+  - Look: a falling sheet with scrolling streaks that thins and breaks up on the way down, foam at
+    the lip and along the sheet edges, fine droplets and mist that drift with the wind and fade
+    into the clouds below. It has to read as natural water, not a flat blue strip.
+  - Extras: day / night and weather tint from the pond shader, a soft waterfall sound that grows
+    with the total width, rim boulders and grass fringe parted where the water leaves.
+  - Budget: one draw call for all sheets, one point cloud for droplets and mist, no per-frame CPU.
 - Use the rest of the pack (petals, wide path stones) and add variants per brush.
 - Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
 - Bigger islands or a choice of island shapes.
@@ -194,7 +223,7 @@ Kept in `docs/poc/index.html`.
 
 - GitHub Pages deployment workflow, social preview image.
 - Offline support (service worker).
-- Optional frame-time overlay; level of detail for trees if gardens grow larger.
+- Level of detail for trees if gardens grow larger.
 
 ## 9. Decision log
 
@@ -273,12 +302,20 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** Document the pack source in the README (done). Consider Git LFS only if assets
   pass about 100 MB.
 
+### D10: Bloom on by default, switched off automatically
+
+- **Pros:** Nights look the way the game is meant to look without the player finding a setting;
+  no fifth control in the Island panel (pillar 1).
+- **Cons:** Costs an HDR multisampled render target plus the blur passes on every frame; weak GPUs
+  pay for it for the first few seconds until adaptive quality turns it off; no manual override.
+- **Long term:** If players ask for control, a single "Effects" toggle would have to replace one of
+  the four Island controls. Any new custom shader must include the tone mapping chunk (see AGENTS.md).
+
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
 | Licence for the code | MIT: simplest, anyone can reuse | GPL: forks must stay open | Hard to change once others contribute. Models stay CC0 either way. |
-| Bloom (M2) default | On: prettier nights | Off, opt-in: safer frame rate on weak GPUs | Sets the baseline hardware; adaptive quality can still switch it off. |
 | TypeScript | Stay with JS + JSDoc: no tooling | Migrate with Vite: safer refactors | Worth it once the codebase doubles or a second contributor joins. |
 | PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
 

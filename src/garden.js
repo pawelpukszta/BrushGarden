@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MODELS, MODEL_SCALE } from './config.js';
 import { U, patch } from './materials.js';
 
-export const models = {}; // name -> { def, parts: [{ geo, mat, depth }], tris }
+export const models = {}; // name -> { def, parts: [{ geo, mat, depth }], tris, height }
 
 THREE.Cache.enabled = true; // every model references the same few textures: fetch and decode each once
 
@@ -62,7 +62,7 @@ export async function loadModels(onProgress) {
       if (def.cat === 'rock') p.mat.color.setRGB(2.1, 1.9, 2.9); // lavender boulders
       p.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...tex }), o);
     }
-    models[name] = { def, parts, tris };
+    models[name] = { def, parts, tris, height };
     onProgress(++done / names.length);
   }));
 }

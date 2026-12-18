@@ -12,8 +12,11 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Add bushes, ferns, clover and mushrooms.**
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
 - **Lay paths:** trodden dirt or stepping stones.
-- **Light it up:** glowing orbs with real light, and fireflies with adjustable size and brightness.
+- **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
 - **Change the mood:** time of day (or an automatic day cycle), four seasons, rain, snow, mist and wind.
+- **Touch it:** grass lies down under your cursor and slowly stands back up, leaving a fading trail.
+- **Watch it live:** clouds drift below the island, butterflies visit by day, moths circle the lights at night,
+  leaves fly off in strong wind and rain draws rings on the ponds.
 - **Listen:** generative ambient music and weather sounds, all synthesized in the browser.
 - **Relax:** 25-step undo, autosave, and a photo button.
 
@@ -42,6 +45,7 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 | `[` and `]` | Brush size |
 | `D` | Day / night |
 | `Ctrl+Z` | Undo |
+| `` ` `` (backquote) | Developer panel: FPS, frame time, draw calls, triangles and more, each with a short explanation, plus live tuning sliders for the pointer breeze. Also `?dev` in the address. |
 
 ## Project layout
 
@@ -53,11 +57,15 @@ src/
   garden.js           model loading and instanced pools
   island.js           island shape, ground / water masks, cliff
   sky.js              time of day, seasons, weather, fireflies, lights
+  fx.js               clouds, planting bursts, loose leaves, butterflies and moths
+  breeze.js           pointer trail: lean field that presses plants down under the cursor
+  devpanel.js         developer panel with live performance meters and tuning sliders
   audio.js            procedural music and sound
   ui.js               toolbar and panels (generated from config)
   main.js             input, brushes, undo, autosave, frame loop
 assets/models/        optimized .glb models and shared .webp textures
 vendor/three/         three.js r170 (only the files the game imports)
+assets/logo.svg       logo and favicon
 tools/
   build_assets.py     converts the raw model pack into assets/models
   smoke_test.mjs      browser smoke test (Playwright)
@@ -74,7 +82,7 @@ The target is 60 fps on an ordinary laptop:
 - wind, grow-in animation and seasonal colours run in shaders, not in JavaScript;
 - the number of lights is fixed, so painting never triggers a shader recompile;
 - a triangle budget stops the garden from outgrowing the GPU;
-- if frames stay slow, the game lowers its render resolution and, as a last resort, disables shadows.
+- if frames stay slow, the game lowers its render resolution, then switches bloom off and, as a last resort, shadows.
 
 Details and budgets are in [docs/GDD.md](docs/GDD.md).
 
@@ -104,15 +112,21 @@ node tools/smoke_test.mjs http://localhost:3000
 ```
 
 The test paints a tree, undoes it, draws a rock loop into a pond, erases, reloads the page and
-checks that the garden was restored.
+checks that the garden was restored and that the developer panel reports live numbers.
 
 ## Roadmap
 
-Planned next: bloom and clouds, more plants, terrain, and importing your own models in
+Planned next: more plants, terrain, and importing your own models in
 **glTF / GLB**, **FBX** and **OBJ**. The full plan is in [docs/GDD.md](docs/GDD.md#8-milestones).
 
 ## Credits
 
 - 3D models: [Quaternius](https://quaternius.com), *Stylized Nature MegaKit*, CC0 1.0.
 - Rendering: [three.js](https://threejs.org), MIT.
+- Inspiration for the game as a whole (look, toolbar, brush idea): a video by developer PEEP on X,
+  <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden is a hobby re-creation of that concept.
+- Inspiration for the pointer trail (grass that lies down under the cursor and slowly rises):
+  the *Interactive Trail System* in the [procedural grass lab by penev.tech](https://penev.tech/labs/grass),
+  described in [Revisiting interaction systems: procedural grass](https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with).
+  No code was taken from it; the effect here is an independent implementation.
 - Code written with help from Claude.
