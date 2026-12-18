@@ -87,6 +87,7 @@ for (let i = 0; i < 8; i++) { await page.waitForTimeout(100); await frame(); }
 assert.match(await page.innerText('#dev'), /Triangles drawn\s+[\d,]+/, 'developer panel shows live meters');
 await page.fill('#dev input[aria-label="radius"]', '2.5');
 assert.equal(await page.evaluate(() => brushGarden.sky && JSON.parse(document.querySelector('#dev textarea').value).radius), 2.5, 'tuning sliders drive the trail values');
+assert.match(await page.innerText('#dev'), /tilt-shift on/, 'tilt-shift pass is running');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

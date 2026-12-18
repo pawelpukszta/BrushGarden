@@ -5,7 +5,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { BREEZE, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { BREEZE, TILT, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
 import { U } from './materials.js';
 import { loadModels, models, Garden } from './garden.js';
 import { Island, inside } from './island.js';
@@ -57,6 +58,27 @@ controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.55, 1.0));
+// Tilt-shift: one pass that blurs towards the top and bottom of the screen (miniature look).
+// 16 taps on a golden-angle spiral; pixels inside the sharp band exit early and cost one read.
+const tilt = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTilt: { value: new THREE.Vector4() }, uAspect: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; uniform vec4 uTilt; uniform float uAspect; varying vec2 vUv; // uTilt = blur, focus, band, falloff
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      float r = smoothstep(uTilt.z, uTilt.z + uTilt.w, abs(vUv.y - uTilt.y)) * uTilt.x * 0.01;
+      if (r > 0.0004) {
+        for (int i = 0; i < 16; i++) {
+          float a = float(i) * 2.39996, d = sqrt((float(i) + 0.5) / 16.0) * r;
+          c += texture2D(tDiffuse, vUv + vec2(cos(a) / uAspect, sin(a)) * d);
+        }
+        c /= 17.0;
+      }
+      gl_FragColor = c;
+    }`,
+});
+composer.addPass(tilt);
 composer.addPass(new OutputPass());
 let bloom = true;
 function resize() {
@@ -66,6 +88,7 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
   composer.setPixelRatio(pixelRatio);
   composer.setSize(innerWidth, innerHeight);
+  tilt.uniforms.uAspect.value = camera.aspect;
   sky?.resize(renderer);
   fx?.resize(renderer, camera);
 }
@@ -482,7 +505,7 @@ function initUI() {
 // ---- frame loop ---------------------------------------------------------------------------------
 let last = performance.now(), frameNo = 0, slow = 0, wasNight = null;
 
-/** 60 fps guard: when frames stay slow, lower the resolution, then drop bloom, then shadows. */
+/** 60 fps guard: when frames stay slow, lower the resolution, then drop tilt-shift, then bloom, then shadows. */
 function adaptQuality(dt) {
   slow = dt > 1 / 48 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow < 2.5) return;
@@ -490,7 +513,8 @@ function adaptQuality(dt) {
   if (pixelRatio > 0.8) {
     pixelRatio = Math.max(0.8, pixelRatio * 0.8);
     resize();
-  } else if (bloom) bloom = false;
+  } else if (tilt.enabled) tilt.enabled = false;
+  else if (bloom) bloom = false; // shortcut: without bloom the composer is skipped, so tilt-shift needs bloom's render path
   else sky.sun.castShadow = false;
 }
 
@@ -545,6 +569,7 @@ function frame(now) {
   const target = tool.radius ? tool.radius(params[tool.id]) : 0.5;
   ring.scale.setScalar(THREE.MathUtils.lerp(ring.scale.x, target * (painting ? 0.94 : 1), 0.25));
 
+  tilt.uniforms.uTilt.value.set(TILT.blur, TILT.focus, TILT.band, TILT.falloff);
   renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
   render();
   dev.end(raw);
@@ -563,11 +588,11 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   falls = new Waterfalls(scene, island, fx.scale);
   resize();
   initUI();
-  dev = createDevPanel({ renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom }) });
+  dev = createDevPanel({ renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom, tilt: tilt.enabled && bloom }) });
   if (saved) restore(saved); else starter();
   startBtn.disabled = false;
   startBtn.textContent = 'Enter the garden';
-  window.brushGarden = { frame, garden, island, sky, fx, falls, env, renderer, BRUSH, undo }; // console / test access
+  window.brushGarden = { frame, garden, island, sky, fx, falls, tilt, env, renderer, BRUSH, undo }; // console / test access
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);

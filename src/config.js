@@ -13,17 +13,17 @@ export const SAVE_KEY = 'brush-garden-v1';
 // Pointer trail (src/breeze.js): the cursor presses the plants under it down; they rise again slowly.
 // Tunable live in the developer panel. Each entry: [default, min, max, what it does]
 export const BREEZE_TUNING = {
-  radius: [0.9, 0.3, 3, 'Size of the pressed area around the cursor (world units).'],
-  strength: [5.0, 0, 8, 'How far plants lean. Around 5 lays grass almost flat; trees get a fraction through their stiffness.'],
+  radius: [1.29, 0.3, 3, 'Size of the pressed area around the cursor (world units).'],
+  strength: [3.75, 0, 8, 'How far plants lean. Around 5 lays grass almost flat; trees get a fraction through their stiffness.'],
   idle: [0.8, 0, 1, 'Press under a cursor that is not moving. 0 = only movement flattens the grass.'],
   speed: [0.6, 0, 3, 'Extra press per unit of cursor speed: fast sweeps flatten more.'],
   along: [0.8, 0, 1, '0 = blades fall away from the cursor, 1 = they fall in the direction it moves.'],
-  bend: [1.0, 0, 1, '1 = a leaning blade keeps its length and lies down, 0 = it only slides sideways.'],
-  jitter: [1.2, 0, 3, 'Per-blade spread of the fall direction (radians). 0 = all lean in unison like a comb.'],
-  flutter: [0.1, 0, 1, 'Fast shiver of the tips while they are pressed.'],
-  attack: [30, 1, 60, 'How fast grass goes down under the cursor (per second).'],
-  release: [0.9, 0.1, 8, 'How fast grass stands back up. Low = a long visible trail behind the cursor.'],
-  treeAttack: [2.5, 0.3, 20, 'How fast trees and bushes lean. Low = they ease into the motion.'],
+  bend: [0.55, 0, 1, '1 = a leaning blade keeps its length and lies down, 0 = it only slides sideways.'],
+  jitter: [2.61, 0, 3, 'Per-blade spread of the fall direction (radians). 0 = all lean in unison like a comb.'],
+  flutter: [0.31, 0, 1, 'Fast shiver of the tips while they are pressed.'],
+  attack: [8.9, 1, 60, 'How fast grass goes down under the cursor (per second).'],
+  release: [5.32, 0.1, 8, 'How fast grass stands back up. Low = a long visible trail behind the cursor.'],
+  treeAttack: [20, 0.3, 40, 'How fast trees and bushes lean. Low = they ease into the motion.'],
   treeRelease: [1.2, 0.1, 8, 'How fast trees and bushes straighten again.'],
 };
 export const BREEZE = Object.fromEntries(Object.entries(BREEZE_TUNING).map(([k, v]) => [k, v[0]]));
@@ -38,6 +38,15 @@ export const FALL_TUNING = {
   mist: [2, 0, 3, 'Opacity of the mist puffs around the lower half of the fall.'],
 };
 export const FALL = Object.fromEntries(Object.entries(FALL_TUNING).map(([k, v]) => [k, v[0]]));
+
+// Tilt-shift (main.js): blur at the top and bottom of the screen so the island reads as a miniature.
+export const TILT_TUNING = {
+  blur: [0.98, 0, 3, 'Blur radius at the very top and bottom, in percent of the screen height. 0 = off.'],
+  focus: [0.5, 0.2, 0.8, 'Height of the sharp band on screen: 0.5 = the middle, where the camera looks.'],
+  band: [0.05, 0, 0.4, 'Half-height of the band that stays fully sharp, as a fraction of the screen.'],
+  falloff: [0.6, 0.05, 1, 'How gradually the blur grows outside the sharp band.'],
+};
+export const TILT = Object.fromEntries(Object.entries(TILT_TUNING).map(([k, v]) => [k, v[0]]));
 
 // name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint }
 // cat drives what the eraser / path / water brushes are allowed to remove.

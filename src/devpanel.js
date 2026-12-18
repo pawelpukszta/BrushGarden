@@ -1,13 +1,13 @@
 // Developer panel: live performance meters with a one-line note on what each one means.
 // It also hosts live tuning sliders for effects that need a human eye (pointer breeze).
 // Hidden by default. Toggle with the ` (backquote) key, or open the game with ?dev.
-import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING } from './config.js';
+import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING } from './config.js';
 
 const TUNING_KEY = 'brush-garden-tuning-3'; // bump when the set of tunables changes
 
 const n = (v) => Math.round(v).toLocaleString('en-US');
 
-/** ctx: { renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom }) } */
+/** ctx: { renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom, tilt }) } */
 export function createDevPanel({ renderer, garden, sky, falls, state }) {
   const info = renderer.info;
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
@@ -33,8 +33,8 @@ export function createDevPanel({ renderer, garden, sky, falls, state }) {
       'Stretches of the rim where painted water spills over. All falls share two draw calls; the rim is rescanned only when water changes.'],
     ['Resolution', () => `${renderer.domElement.width} x ${renderer.domElement.height} (pixel ratio ${state().pixelRatio.toFixed(2)})`,
       'Size of the rendered image. The game lowers the pixel ratio by itself when frames stay slow.'],
-    ['Effects', () => `bloom ${state().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}`,
-      'Bloom and shadows are the two most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
+    ['Effects', () => `tilt-shift ${state().tilt ? 'on' : 'off'}, bloom ${state().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}`,
+      'The three most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
     ['GPU resources', () => `${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs.length} shaders`,
       'Objects kept in GPU memory. These should stay flat while you paint; steady growth means a leak.'],
     ['JS memory', () => (performance.memory ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : 'not available in this browser'),
@@ -74,6 +74,7 @@ export function createDevPanel({ renderer, garden, sky, falls, state }) {
   };
   tuning('Pointer trail', TUNING_KEY, BREEZE_TUNING, BREEZE);
   tuning('Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
+  tuning('Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT);
 
   document.body.append(el);
   const outputs = [...el.querySelectorAll('output:not(.tune)')];

@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.4 (18 December 2026). Living document: update it together with the code.
+Version 0.5 (18 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,10 +9,10 @@ Version 0.4 (18 December 2026). Living document: update it together with the cod
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Waterfalls done; the atmosphere pass is next. |
+| M3 More to paint | In progress. Waterfalls done; atmosphere pass started (tilt-shift built, travelling wind next). |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the atmosphere pass (tilt-shift and travelling wind first), then new
+Remaining order for M3: the rest of the atmosphere pass (travelling wind first), then new
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
@@ -162,12 +162,13 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Effect particles | 72 clouds, 384 burst particles, 24 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
+| Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `main.js` |
 | Shadow map | 2048 px, updated every other frame | `main.js` loop |
 | Per-frame CPU | independent of object count | GPU animation only |
 | Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
 
 If frames stay slow for a few seconds the game lowers the render resolution step by step, then
-turns bloom off and finally shadows (`adaptQuality`).
+turns tilt-shift off, then bloom and finally shadows (`adaptQuality`).
 
 ## 8. Milestones
 
@@ -226,8 +227,11 @@ Kept in `docs/poc/index.html`.
     water mask changes. Height, reach, speed, breakup, foam and mist are live sliders in the
     developer panel (`FALL_TUNING`).
 - Atmosphere pass, ideas from Bruno Simon's folio-2025 (see Inspirations), in suggested order:
-  - Tilt-shift: soft blur at the top and bottom of the screen so the island reads as a miniature.
-    One extra full-screen pass: measure it with the developer panel and tie it to adaptive quality.
+  - Tilt-shift (done, tuned by the author): soft blur at the top and
+    bottom of the screen so the island reads as a miniature. One extra full-screen pass in `main.js`
+    between bloom and output, 16 taps, early exit inside the sharp band. Blur, focus, band and
+    falloff are live sliders in the developer panel (`TILT_TUNING`). Adaptive quality drops it
+    first, before bloom (see D11).
   - Travelling wind: drive plant sway from a scrolling noise map so gusts roll across the grass
     as visible waves instead of every clump swaying on its own.
   - Tracks in snow: in winter the pointer trail presses into the snow cover (reuses the lean field).
@@ -351,6 +355,18 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   pay for it for the first few seconds until adaptive quality turns it off; no manual override.
 - **Long term:** If players ask for control, a single "Effects" toggle would have to replace one of
   the four Island controls. Any new custom shader must include the tone mapping chunk (see AGENTS.md).
+
+### D11: Tilt-shift as a screen-space pass, on by default, tied to bloom
+
+- **Pros:** One cheap pass gives the miniature look everywhere, with no depth buffer read and no
+  change to any material. It runs before tone mapping, so bright glows blur correctly. No new
+  control in the UI (pillar 1); it is the first effect adaptive quality removes.
+- **Cons:** The blur follows screen height, not real distance: a tall tree in the foreground blurs
+  at its top even though it is "in focus". It lives in the bloom composer, so once adaptive quality
+  turns bloom off, tilt-shift is gone too. No manual override for players who dislike blur.
+- **Long term:** Photo mode (M5) plans real depth of field; that would replace this pass with a
+  depth-based one. If bloom and tilt-shift must be switchable separately, always render through the
+  composer and toggle the passes instead of bypassing it.
 
 ### Open decisions for the developer
 
