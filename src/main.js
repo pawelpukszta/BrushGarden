@@ -13,6 +13,7 @@ import { Island, inside } from './island.js';
 import { Sky } from './sky.js';
 import { Fx } from './fx.js';
 import { Waterfalls } from './waterfall.js';
+import { Snowdrifts } from './snow.js';
 import { Breeze } from './breeze.js';
 import { GardenAudio } from './audio.js';
 import { buildUI } from './ui.js';
@@ -96,7 +97,7 @@ const render = () => (bloom ? composer.render() : renderer.render(scene, camera)
 
 const audio = new GardenAudio();
 const breeze = new Breeze();
-let island, garden, sky, fx, falls, ui, dev;
+let island, garden, sky, fx, falls, drifts, ui, dev;
 
 // ---- brush helpers --------------------------------------------------------------
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -534,7 +535,7 @@ function updateBreeze(dt) {
 /** In strong wind the trees shed a leaf now and then. */
 let leafTimer = 0;
 function looseLeaves(dt) {
-  if (U.uWind.value < 1 || (leafTimer += dt) < 0.22) return;
+  if (U.uWind.value < 1 || U.uLeafDrop.value > 0.9 || (leafTimer += dt) < 0.22) return; // bare winter trees have nothing to shed
   leafTimer = 0;
   const trees = Object.keys(garden.pools).filter((n) => MODELS[n].tint && MODELS[n].cat === 'tree' && garden.pools[n].items.length);
   if (!trees.length) return;
@@ -561,9 +562,10 @@ function frame(now) {
   U.uGustPos.value.addScaledVector(U.uWindDir.value, U.uWind.value * WIND.speed * dt); // accumulated, so changing the wind never makes the gusts jump
   fx.update(sky);
   falls.update();
+  drifts.update();
   looseLeaves(dt);
   updateGhost();
-  audio.update(env, sky.night, falls.width);
+  audio.update(env, sky.night, falls.width * (1 - U.uIce.value)); // a frozen fall is silent
   if (sky.night > 0.5 !== wasNight) ui.setNight((wasNight = sky.night > 0.5));
   if (env.auto || timeTween) ui.refresh();
 
@@ -588,13 +590,14 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   sky = new Sky(scene, renderer, island, env);
   fx = new Fx(scene);
   falls = new Waterfalls(scene, island, fx.scale);
+  drifts = new Snowdrifts(scene, island, garden);
   resize();
   initUI();
   dev = createDevPanel({ renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom, tilt: tilt.enabled && bloom }) });
   if (saved) restore(saved); else starter();
   startBtn.disabled = false;
   startBtn.textContent = 'Enter the garden';
-  window.brushGarden = { frame, garden, island, sky, fx, falls, tilt, env, renderer, BRUSH, undo }; // console / test access
+  window.brushGarden = { frame, garden, island, sky, fx, falls, drifts, tilt, breeze, env, renderer, BRUSH, undo }; // console / test access
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);

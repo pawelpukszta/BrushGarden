@@ -15,12 +15,21 @@ export const U = {
   uWind: { value: 0.5 },
   uWindDir: { value: new THREE.Vector2(1, 0) },
   uSnow: { value: 0 },
+  // living things follow the season and the weather (eased in sky.js):
+  uBloom: { value: new THREE.Vector2(1, 1) }, // flowers shown: x = late bloomers (gone in winter), y = the rest (gone from autumn)
+  uFly: { value: new THREE.Vector2(1, 1) },   // x = butterflies and moths (spring, summer), y = fireflies (summer); 0 in rain, snow or wind
+  uGrow: { value: 1 },                        // height of grass and small plants: young in spring, full in summer
+  uIce: { value: 0 }, // 0 = open water, 1 = ponds and waterfalls frozen (winter only; eased in sky.js)
   uAutumn: { value: 0 },
   uLeafDrop: { value: 0 },
   uGrassTint: { value: new THREE.Color(1, 1, 1) },
   // pointer trail (breeze.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
   uField: { value: null },
   uBreeze: { value: new THREE.Vector4(0, 2, 1, 0.2) },
+  // tracks in snow (breeze.js): how deep each spot is pressed, and how strongly that shows
+  uTrack: { value: null },
+  uTrackDepth: { value: 0.8 },
+  uSnowLook: { value: new THREE.Vector2(1, 1) }, // (caps, drifts) from SNOW
   // travelling wind: uGust = (gust, size, stretch, sway) from WIND; uGustPos = how far the gusts have travelled
   uGustMap: { value: gustMap },
   uGust: { value: new THREE.Vector4() },
@@ -31,8 +40,10 @@ const VERT_HEAD = /* glsl */ `
 #define FIELD_SPAN ${(2 * MASK_HALF).toFixed(1)}
 uniform float uTime, uWind, uLeafDrop, uWindH, uFlex;
 uniform vec2 uWindDir, uGustPos;
-uniform sampler2D uField, uGustMap;
+uniform sampler2D uField, uGustMap, uTrack;
 uniform vec4 uBreeze, uGust;
+uniform float uTrackDepth, uGrow;
+uniform vec2 uBloom;
 attribute vec4 aInst; // x: birth time, y: fullness, z: random seed
 attribute vec3 aTint;
 #if defined(BG_GRADW) || defined(BG_GRAD)
@@ -42,7 +53,7 @@ attribute vec4 color; // pack stores a base->tip gradient in vertex colour
 attribute float aCluster;
 #endif
 varying vec3 vTint;
-varying float vGrad, vSeed;
+varying float vGrad, vSeed, vTrack;
 vec2 bgWind = vec2(0.0);
 float bgHeight = 1.0;
 `;
@@ -53,7 +64,13 @@ const VERT_BEGIN = /* glsl */ `
 float bgQ = clamp((uTime - aInst.x) / 0.45, 0.0, 1.0) - 1.0;
 float bgPop = 1.0 + 2.70158 * bgQ * bgQ * bgQ + 1.70158 * bgQ * bgQ;
 transformed *= bgPop;
-vTint = aTint; vSeed = aInst.z; vGrad = 1.0;
+#ifdef BG_GRADW
+  transformed.y *= uGrow; // grass and small plants are still short in spring
+#endif
+#ifdef BG_BLOOM
+  transformed *= BG_BLOOM; // flowers out of season shrink away to nothing
+#endif
+vTint = aTint; vSeed = aInst.z; vGrad = 1.0; vTrack = 0.0;
 #ifdef BG_GRAD
   vGrad = color.r;
 #endif
@@ -69,6 +86,11 @@ vTint = aTint; vSeed = aInst.z; vGrad = 1.0;
     float bgW = clamp(position.y / uWindH, 0.0, 1.0); bgW *= bgW;
   #endif
   vec3 bgIp = instanceMatrix[3].xyz;
+  #ifdef BG_GRADW
+    // tracks in snow: grass and small plants stay trampled, and lose their snow, until the track fills in
+    vTrack = texture2D(uTrack, bgIp.xz / FIELD_SPAN + 0.5).r * uTrackDepth;
+    transformed.y *= 1.0 - 0.5 * vTrack;
+  #endif
   float bgPh = dot(bgIp.xz, vec2(0.37, 0.29)) + aInst.z * 6.283;
   // travelling wind: the plant's root reads a noise map that scrolls downwind, in a frame aligned
   // with the wind and squeezed across it, so gusts arrive as wave fronts rolling over the grass
@@ -111,29 +133,45 @@ gl_Position = projectionMatrix * mvPosition;
 `;
 
 const FRAG_HEAD = /* glsl */ `
-uniform float uSnow, uAutumn;
+uniform float uSnow, uAutumn, uIce;
 uniform vec3 uGrassTint;
+uniform vec2 uSnowLook;
+// autumn palette: yellow -> orange -> brown
+vec3 bgAutumn(float t) {
+  return t < 0.4 ? mix(vec3(0.93, 0.74, 0.15), vec3(0.93, 0.5, 0.1), t / 0.4) : mix(vec3(0.93, 0.5, 0.1), vec3(0.5, 0.3, 0.12), (t - 0.4) / 0.6);
+}
 varying vec3 vTint;
-varying float vGrad, vSeed;
+varying float vGrad, vSeed, vTrack;
 `;
 
 const FRAG_COLOR = /* glsl */ `
 #include <color_fragment>
 #ifdef BG_LEAF
-  vec3 bgAu = mix(vec3(0.95, 0.55, 0.08), vec3(0.72, 0.16, 0.05), fract(vSeed * 7.3 + vGrad * 0.5));
+  vec3 bgAu = bgAutumn(fract(vSeed * 7.3 + vGrad * 0.5));
   diffuseColor.rgb = mix(vTint, bgAu, uAutumn * BG_DECID) * (0.78 + 0.44 * vGrad);
+  #ifdef BG_EVERGREEN
+    // conifers keep their needles in winter, in a darker, more muted green
+    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 0.8, 0.72), uIce * 0.65) * (1.0 - 0.18 * uIce);
+  #endif
 #endif
 #ifdef BG_FLOWER
   diffuseColor.rgb = mix(diffuseColor.rgb, vTint * (0.45 + dot(diffuseColor.rgb, vec3(0.45))), 0.85);
 #endif
 #if defined(BG_GRAD) && !defined(BG_GRASS)
   diffuseColor.rgb *= mix(0.5, 1.1, vGrad);
+  // bushes, ferns and stems turn with the season too
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 3.7 + 0.2)) * mix(0.4, 1.0, vGrad), uAutumn * 0.7);
 #endif
 #ifdef BG_GRASS
   // the pack's grass atlas mixes autumn colours; paint our own base->tip gradient instead
   diffuseColor.rgb = vTint * mix(0.22, 1.15, vGrad) * (0.85 + 0.3 * vSeed) * uGrassTint;
+  // autumn: every clump dries to its own straw yellow, orange or brown
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 5.1)) * mix(0.3, 1.05, vGrad), uAutumn * 0.8);
 #endif
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 1.0), uSnow * BG_SNOW);
+// snow settles on whatever faces the sky: caps on rocks and branches, clumps on leaves, more towards the tips of grass
+float bgUp = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+float bgSnow = BG_SNOW * (1.0 + uSnowLook.x * BG_CAP * (1.6 * smoothstep(0.15, 0.85, bgUp) - 0.4)) * (0.6 + 0.4 * vGrad);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 1.0), uSnow * clamp(bgSnow, 0.0, 0.92) * (1.0 - 0.7 * vTrack));
 `;
 
 // Foliage cards are double sided; without this the back faces flip their normal and go dark.
@@ -146,18 +184,21 @@ vec3 nonPerturbedNormal = normal;
 /**
  * Inject wind / pop-in / tint code into a built-in three.js material.
  * o: { kind: 'leaf'|'flower'|'grad'|'solid', wind: 'grad'|'height'|'none',
- *      windH, flex, grass, tinted, evergreen }
+ *      windH, flex, grass, tinted, evergreen, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
  */
 export function patch(mat, o) {
   const d = [];
   if (o.wind === 'none') d.push('BG_NOWIND');
   if (o.wind === 'grad') d.push('BG_GRADW');
   if (o.kind === 'leaf') d.push('BG_LEAF', `BG_DECID ${o.evergreen ? '0.12' : '1.0'}`);
+  if (o.kind === 'leaf' && o.evergreen) d.push('BG_EVERGREEN');
   if (o.kind === 'flower' && o.tinted) d.push('BG_FLOWER');
   if (o.kind === 'grad') d.push('BG_GRAD');
   if (o.grass) d.push('BG_GRASS');
+  if (o.bloom) d.push(`BG_BLOOM uBloom.${o.bloom === 1 ? 'x' : 'y'}`);
   const soft = o.kind !== 'solid';
   d.push(`BG_SNOW ${{ leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[o.kind]}`);
+  d.push(`BG_CAP ${{ leaf: '0.4', flower: '0.4', grad: '0.5', solid: '2.2' }[o.kind]}`); // how much the snow prefers upward faces
   const defines = d.map((x) => `#define ${x}\n`).join('');
 
   mat.onBeforeCompile = (s) => {

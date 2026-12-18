@@ -19,10 +19,11 @@ const KEYS = [
 
 // spring, summer, autumn, winter
 const SEASONS = [
-  { grass: C(0xf0ffd0), ground: C(0x5f9a3a), autumn: 0, drop: 0, snow: 0, fall: { n: 90, col: C(0xffc4dc) } },
-  { grass: C(0xffffff), ground: C(0x4f8f34), autumn: 0, drop: 0, snow: 0, fall: { n: 0, col: C(0xffffff) } },
-  { grass: C(0xffd890), ground: C(0x8a8438), autumn: 1, drop: 0.22, snow: 0, fall: { n: 110, col: C(0xf09030) } },
-  { grass: C(0xc8dce8), ground: C(0x7f9a8a), autumn: 0.4, drop: 0.8, snow: 0.8, fall: { n: 60, col: C(0xffffff) } },
+  // grow: height of grass and small plants; drop: share of deciduous leaf clumps missing
+  { grass: C(0xf0ffd0), ground: C(0x5f9a3a), autumn: 0, drop: 0.15, snow: 0, grow: 0.7, fall: { n: 90, col: C(0xffc4dc) } },
+  { grass: C(0xffffff), ground: C(0x4f8f34), autumn: 0, drop: 0, snow: 0, grow: 1, fall: { n: 0, col: C(0xffffff) } },
+  { grass: C(0xffd890), ground: C(0x8f6f38), autumn: 1, drop: 0.22, snow: 0, grow: 0.95, fall: { n: 110, col: C(0xf09030) } },
+  { grass: C(0xc8dce8), ground: C(0x7f9a8a), autumn: 0.4, drop: 1, snow: 0.8, grow: 0.8, fall: { n: 60, col: C(0xffffff) } },
 ];
 
 const glowSprite = () => {
@@ -135,14 +136,14 @@ export class Sky {
     fg.setDrawRange(0, 0);
     this.ffMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uTime: U.uTime, uMap: { value: glowSprite() }, uGlow: { value: 1 }, uScale: { value: 500 } },
+      uniforms: { uTime: U.uTime, uMap: { value: glowSprite() }, uGlow: { value: 1 }, uScale: { value: 500 }, uFly: U.uFly },
       vertexShader: /* glsl */ `
-        uniform float uTime, uScale; attribute vec4 aData; varying float vB; varying vec3 vC;
+        uniform float uTime, uScale; uniform vec2 uFly; attribute vec4 aData; varying float vB; varying vec3 vC;
         void main() {
           vec3 p = position; float t = uTime * (0.5 + aData.z) + aData.z * 60.0;
           float orb = step(1.5, aData.w); // glow orbs stay put, fireflies wander
           p += (1.0 - orb) * vec3(sin(t) * 0.45, sin(t * 1.7) * 0.25, cos(t * 0.9) * 0.45);
-          vB = aData.y * mix(0.55 + 0.45 * sin(t * 2.3), 0.9 + 0.1 * sin(t * 5.0), orb);
+          vB = aData.y * mix((0.55 + 0.45 * sin(t * 2.3)) * uFly.y, 0.9 + 0.1 * sin(t * 5.0), orb); // fireflies hide out of season and in bad weather
           vC = orb > 0.5 ? vec3(fract(aData.w), fract(aData.w * 16.0), fract(aData.w * 256.0)) * 1.07 : vec3(1.0, 0.86, 0.42);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = aData.x * uScale * 0.32 / -mv.z;
@@ -250,6 +251,17 @@ export class Sky {
     U.uGrassTint.value.copy(c.grass);
     this.island.groundColor.copy(c.ground);
     U.uAutumn.value = c.autumn; U.uLeafDrop.value = c.drop; U.uSnow.value = c.snow;
+    U.uGrow.value = c.grow = L(c.grow, s.grow, t);
+    // living things: flowers bloom in spring and summer (a few kinds last through autumn), none in winter;
+    // butterflies and moths are out in spring and summer, fireflies in summer only; none fly in rain, snow or wind
+    const fair = +(w !== 1 && w !== 2) * (1 - THREE.MathUtils.smoothstep(e.wind, 0.8, 1.2));
+    const fly = +(e.season < 2) * fair, fireflies = +(e.season === 1) * fair;
+    c.late = L(c.late ?? +(e.season < 3), +(e.season < 3), t);
+    c.bloom = L(c.bloom ?? +(e.season < 2), +(e.season < 2), t);
+    U.uBloom.value.set(c.late, c.bloom);
+    U.uFly.value.set(c.fly = L(c.fly ?? fly, fly, t), c.ff = L(c.ff ?? fireflies, fireflies, t));
+    // water freezes in winter only: snowfall in other seasons whitens the ground but leaves ponds open
+    U.uIce.value = c.ice = L(c.ice ?? +(e.season === 3), +(e.season === 3), t * 0.5);
 
     // wind
     const wd = e.windDir * Math.PI / 180;

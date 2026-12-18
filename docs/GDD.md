@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.6 (18 December 2026). Living document: update it together with the code.
+Version 0.9 (18 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,10 +9,10 @@ Version 0.6 (18 December 2026). Living document: update it together with the cod
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Waterfalls done; atmosphere pass under way (tilt-shift and travelling wind done, tracks in snow next). |
+| M3 More to paint | In progress. Waterfalls done; atmosphere pass under way (tilt-shift, travelling wind and tracks in snow done, winter water built, wind streaks next). |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the rest of the atmosphere pass (tracks in snow first), then new
+Remaining order for M3: the rest of the atmosphere pass (wind streaks first), then new
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
@@ -112,6 +112,17 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
   the same directional light becomes the moon. Stars fade in at night.
 - **Seasons:** grass and ground tint, autumn leaf colours, leaf drop, snow cover, and a few drifting
   petals (spring), leaves (autumn) or snowflakes (winter). Evergreens ignore most of it.
+- **Seasonal character (author's rules):** every season has its own mood.
+  - Spring: everything wakes up. Fresh green grass and small plants are still short, tree crowns are
+    not quite full, flowers bloom, butterflies appear.
+  - Summer: full bloom, everything fully grown. Fireflies join in, on calm evenings only.
+  - Autumn: grass, bushes and deciduous trees turn straw yellow, orange and brown, each clump its own
+    shade. Fewer flowers: only the late bloomers (`late: true` in `MODELS`) remain. No butterflies,
+    no fireflies.
+  - Winter: snow and drifts first of all. Deciduous trees are bare; conifers keep their needles in a
+    darker, more muted green. No flowers, butterflies or fireflies.
+  - In any season butterflies, moths and fireflies hide in rain, snow or wind above about half
+    strength. Out-of-season flowers stay in the garden, shrunk to nothing, and return in spring.
 - **Weather:** rain, snow or mist with an intensity slider. Changes light, fog, particles and ambience.
 - **Wind:** one strength and direction shared by plants, particles and sound.
 - **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
@@ -150,7 +161,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, erase, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, erase, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -159,9 +170,10 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
 | Point lights | 6, fixed | `MAX_GLOWS` pool |
-| Effect particles | 72 clouds, 384 burst particles, 24 butterflies and moths | constants in `fx.js` |
+| Effect particles | 72 clouds, 384 burst particles, 16 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
+| Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `snow.js` |
 | Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `main.js` |
 | Shadow map | 2048 px, updated every other frame | `main.js` loop |
 | Per-frame CPU | independent of object count | GPU animation only |
@@ -238,13 +250,37 @@ Kept in `docs/poc/index.html`.
     with the wind; the scroll offset is accumulated on the CPU so changing wind strength or
     direction never makes the gusts jump. Gust, size, stretch, speed and sway are live sliders in
     the developer panel (`WIND_TUNING`).
-  - Tracks in snow: in winter the pointer trail presses into the snow cover (reuses the lean field).
-  - Winter water: ponds freeze over in winter; ripple bands follow the shoreline.
+  - Tracks in snow (done, tuned by the author): while snow lies on the ground (winter, or
+    snowfall in any season) the cursor presses a track into it. A second, slow 128 x 128 field in
+    `breeze.js`, updated in the same pass as the lean field: pressed at once, filled in again over
+    `fill` seconds. The ground shader draws packed, shadowed snow with a pale ridge; grass and small
+    plants in a track stay flattened and lose their snow. Width, depth and fill time are live
+    sliders in the developer panel (`SNOW_TUNING`). Not done: tracks do not fill faster in snowfall.
+  - Winter water (built, waiting for the author's eye): in winter ponds freeze into a still sheet of
+    ice with frosted patches, cracks and snow along the shore, and waterfalls freeze into a shelf of
+    ice with icicles: their clock stops, the spray and the sound fade out. Driven by one eased
+    uniform (`uIce`, winter only: snowfall in other seasons leaves water open). All year, a few
+    ripple bands now follow the shoreline. Icicle length, thickness and shelf height are live sliders
+    in the developer panel (`ICE_TUNING`).
+  - Deep winter (built, waiting for the author's eye; decision D12): snow caps on whatever faces the
+    sky (rock tops, branches, leaf clumps, grass tips), light and shade over the ground cover, and
+    snowdrifts (`src/snow.js`) that swell in winter: 20 wide, lumpy mounds on open ground plus one
+    wind-blown drift against every tree, bush and rock, short on the windward side with a long tail
+    downwind, deep enough to bury the foot of the obstacle. Every drift starts and ends with zero
+    slope. All drifts are summed into one 128 x 128 height map, so neighbours melt into a single
+    surface with a smooth saddle between their crests; the map displaces one polar grid whose outer
+    ring is the island outline, so the snow ends exactly at the rim. It stays off water and the
+    pointer track carves a groove in it.
+    `caps` and `drifts` sliders sit with the track sliders (`SNOW_TUNING`).
   - Wind streaks: a small pool of white ribbons that sweep past in strong wind.
   - Living weather: rain and snow come and go on their own, derived from slowly drifting
     temperature, humidity and cloud values. Needs one "Auto" toggle in Season & weather, which
     takes that panel's last free control slot (pillar 1): nothing else can be added there later.
   - Thunderstorms: a lightning flash and delayed thunder in heavy rain.
+- Glow light preview (author's idea): with the Glow light brush selected, the cursor carries a live
+  light as soon as it leaves the panel, using the current size, brightness and colour, so the result
+  is visible before the click. Needs a light slot: either a seventh pooled light kept for the preview
+  (one more light in every lit pixel's shader) or borrowing the slot the next click would recycle.
 - Use the rest of the pack (petals, wide path stones) and add variants per brush.
 - Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
 - Bigger islands or a choice of island shapes.
@@ -371,6 +407,20 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** Photo mode (M5) plans real depth of field; that would replace this pass with a
   depth-based one. If bloom and tilt-shift must be switchable separately, always render through the
   composer and toggle the passes instead of bypassing it.
+
+### D12: Winter depth: shader snow caps plus decorative drift mounds
+
+- **Chosen by the author** over caps only or mounds only.
+- **Pros:** Caps cost nothing and work on every model, present and future. The mounds give real
+  volume for one draw call. Neither touches painting: the island top stays flat for picking (D8).
+- **Cons:** Grass and flowers poke through the drifts instead of being buried. Only the first 200
+  trees, bushes and rocks get a blown drift. Two more sliders' worth of look to keep balanced with
+  the season tint. (The first version used dome-shaped mounds in a fixed layout; the author
+  rejected it as "pancakes": drifts must slope gently and pile up against obstacles. The second
+  used one mesh per drift: they intersected instead of merging and their flat skirts stuck out past
+  the rim, hence the single height map.)
+- **Long term:** A terrain brush (D8) must lift the snow sheet to the terrain height: one more
+  height lookup in its vertex shader.
 
 ### Open decisions for the developer
 

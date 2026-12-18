@@ -1,7 +1,7 @@
 // Developer panel: live performance meters with a one-line note on what each one means.
 // It also hosts live tuning sliders for effects that need a human eye (pointer breeze).
 // Hidden by default. Toggle with the ` (backquote) key, or open the game with ?dev.
-import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, WIND, WIND_TUNING } from './config.js';
+import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING } from './config.js';
 
 const TUNING_KEY = 'brush-garden-tuning-3'; // bump when the set of tunables changes
 
@@ -76,6 +76,8 @@ export function createDevPanel({ renderer, garden, sky, falls, state }) {
   tuning('Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
   tuning('Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT);
   tuning('Travelling wind', 'brush-garden-wind-1', WIND_TUNING, WIND);
+  tuning('Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
+  tuning('Frozen waterfall', 'brush-garden-ice-1', ICE_TUNING, ICE);
 
   document.body.append(el);
   const outputs = [...el.querySelectorAll('output:not(.tune)')];

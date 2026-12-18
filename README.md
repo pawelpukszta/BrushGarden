@@ -12,12 +12,14 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Add bushes, ferns, clover and mushrooms.**
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
 - **Let it spill:** paint water up to the island rim and it pours over the edge as a waterfall.
+  In winter ponds freeze over and the falls turn into icicles.
 - **Feel the wind:** gusts roll across the grass in waves.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
 - **Lay paths:** trodden dirt or stepping stones.
 - **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
 - **Change the mood:** time of day (or an automatic day cycle), four seasons, rain, snow, mist and wind.
 - **Touch it:** grass lies down under your cursor and slowly stands back up, leaving a fading trail.
+  In the snow the cursor leaves tracks that slowly fill in again.
 - **Watch it live:** clouds drift below the island, butterflies visit by day, moths circle the lights at night,
   leaves fly off in strong wind and rain draws rings on the ponds.
 - **Listen:** generative ambient music and weather sounds, all synthesized in the browser.
@@ -121,7 +123,7 @@ checks that the garden was restored and that the developer panel reports live nu
 
 Done so far: the foundation (M1), the look-and-feel pass (M2) and waterfalls (first part of M3).
 Planned next in M3:
-freezing ponds and tracks in snow, more plants and terrain. Later: importing your own models in
+wind streaks, living weather, more plants and terrain. Later: importing your own models in
 **glTF / GLB**, **FBX** and **OBJ**. Current status and the full plan are in [docs/GDD.md](docs/GDD.md#status).
 
 ## Credits

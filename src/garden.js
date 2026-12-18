@@ -54,7 +54,9 @@ export async function loadModels(onProgress) {
     });
     for (const p of parts) {
       const o = { kind: p.kind, wind: def.wind, windH: height, flex: def.flex,
-        grass: def.cat === 'grass', tinted: def.cat === 'flower', evergreen: def.evergreen };
+        grass: def.cat === 'grass', tinted: def.cat === 'flower', evergreen: def.evergreen,
+        // whole flower plants follow the bloom calendar; on other plants (flowering bush) only the blossoms do
+        bloom: def.cat === 'flower' ? (def.late ? 1 : 2) : p.kind === 'flower' ? 2 : 0 };
       const tex = p.map ? { map: p.map, alphaTest: p.alphaTest } : {};
       p.mat = patch(new THREE.MeshLambertMaterial({
         ...tex, side: THREE.DoubleSide, vertexColors: p.kind === 'solid' && !!p.geo.attributes.color,
@@ -157,12 +159,14 @@ export class Garden {
     this.scene = scene;
     this.pools = {};
     this.tris = 0;
+    this.version = 0; // bumped on every add / remove, so observers (snowdrifts) know when to rebuild
   }
 
   /** it: { m: model name, x, z, r, sx, sy, c?: tint, f?: fullness, y? } */
   add(it, pop = true) {
     (this.pools[it.m] ??= new Pool(it.m, this.scene)).add(it, pop);
     this.tris += models[it.m].tris;
+    this.version++;
     return it;
   }
 
@@ -170,6 +174,7 @@ export class Garden {
     if (!it._pool) return false; // already gone (e.g. erased, then undone twice)
     it._pool.remove(it);
     this.tris -= models[it.m].tris;
+    this.version++;
     return true;
   }
 

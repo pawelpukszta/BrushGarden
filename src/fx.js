@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MAX_GLOWS } from './config.js';
 import { U } from './materials.js';
 
-const N_CLOUD = 72, N_BURST = 384, N_BUTTERFLY = 14, N_MOTH = 10;
+const N_CLOUD = 72, N_BURST = 384, N_BUTTERFLY = 6, N_MOTH = 10;
 const TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 export class Fx {
@@ -79,10 +79,10 @@ export class Fx {
     kg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4)); // 3 randoms, w: 0 = butterfly, else moth id
     this.critterMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uTime: U.uTime, uScale: this.scale, uDay: { value: 1 }, uGlowCount: { value: 0 },
+      uniforms: { uTime: U.uTime, uScale: this.scale, uFly: U.uFly, uDay: { value: 1 }, uGlowCount: { value: 0 },
         uGlows: { value: Array.from({ length: MAX_GLOWS }, () => new THREE.Vector3()) } },
       vertexShader: /* glsl */ `
-        uniform float uTime, uScale, uDay; uniform int uGlowCount; uniform vec3 uGlows[${MAX_GLOWS}];
+        uniform float uTime, uScale, uDay; uniform vec2 uFly; uniform int uGlowCount; uniform vec3 uGlows[${MAX_GLOWS}];
         attribute vec4 aSeed; varying vec3 vC; varying float vFlap, vA;
         void main() {
           float t = uTime * (0.25 + 0.2 * aSeed.x) + aSeed.y * 50.0;
@@ -90,18 +90,18 @@ export class Fx {
           if (aSeed.w < 0.5) { // butterfly: lazy loops over the meadow with little hops
             p = vec3(sin(t * 0.9 + aSeed.z * 6.0) * (2.0 + 4.5 * aSeed.x), 0.7 + 0.5 * sin(t * 3.1) + 0.25 * sin(t * 11.0),
                      cos(t * 0.7 + aSeed.x * 9.0) * (2.0 + 4.5 * aSeed.y));
-            vA = uDay;
+            vA = uDay * uFly.x;
             vC = aSeed.z < 0.33 ? vec3(1.0, 0.95, 0.8) : aSeed.z < 0.66 ? vec3(1.0, 0.75, 0.2) : vec3(0.55, 0.7, 1.0);
           } else { // moth: tight, jittery orbit around one glow light
             vec3 g = uGlows[int(mod(aSeed.w, float(max(uGlowCount, 1))))];
             float r = 0.3 + 0.5 * aSeed.x;
             p = g + vec3(sin(t * 7.0) * r, 0.25 * sin(t * 9.0 + aSeed.z * 6.0), cos(t * 6.0 + aSeed.y) * r);
-            vA = uGlowCount > 0 ? 1.0 - uDay : 0.0;
+            vA = uGlowCount > 0 ? (1.0 - uDay) * uFly.x : 0.0;
             vC = vec3(0.9, 0.85, 0.7);
           }
           vFlap = abs(sin(uTime * (14.0 + 8.0 * aSeed.y) + aSeed.x * 6.0));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = (aSeed.w < 0.5 ? 0.3 : 0.16) * uScale / -mv.z;
+          gl_PointSize = (aSeed.w < 0.5 ? 0.2 : 0.16) * uScale / -mv.z;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `

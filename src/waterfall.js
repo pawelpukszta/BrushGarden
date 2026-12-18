@@ -3,7 +3,7 @@
 // per-vertex wetness value; one point cloud adds droplets and mist. Both animate on the GPU:
 // the CPU only rescans the rim when the water mask changes.
 import * as THREE from 'three';
-import { FALL } from './config.js';
+import { FALL, ICE } from './config.js';
 import { U } from './materials.js';
 import { edgeR, NOISE } from './island.js';
 
@@ -14,11 +14,12 @@ const WET = 0.46;           // same threshold as the pond shader
 const TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 const HEAD = /* glsl */ `
-uniform vec4 uFall; uniform vec2 uFall2, uWindDir; uniform float uWind, uTime;
+uniform vec4 uFall; uniform vec2 uFall2, uWindDir; uniform float uWind, uTime, uIce;
 // Point on a falling sheet: v = 0 at the lip, 1 at the bottom. Out is linear and down is
 // quadratic in v, so anything moving through v at constant speed accelerates like falling water.
 vec3 fallPos(vec2 lip, float v) {
-  vec2 p = lip + normalize(lip) * (uFall.y * v) + uWindDir * (uWind * 0.3 * v * v);
+  // frozen (uIce = 1): ice hangs almost straight down and ignores the wind
+  vec2 p = lip + normalize(lip) * (uFall.y * v * (1.0 - 0.75 * uIce)) + uWindDir * (uWind * 0.3 * v * v * (1.0 - uIce));
   return vec3(p.x, 0.03 - uFall.x * v * v, p.y);
 }`;
 
@@ -31,8 +32,11 @@ export class Waterfalls {
     this.seen = -1;  // water mask texture version at the last scan
     this.cool = 0;
     const wu = island.waterMat.uniforms; // day / night and weather tint come from the pond
-    const uniforms = { uTime: U.uTime, uWind: U.uWind, uWindDir: U.uWindDir, uLight: wu.uLight, uSky: wu.uSky,
-      uFall: { value: new THREE.Vector4() }, uFall2: { value: new THREE.Vector2() }, uScale: scale };
+    this.flow = { value: 0 }; // the falls' own clock: it stops when the water freezes, so the sheet stands still as ice
+    this.last = U.uTime.value;
+    const uniforms = { uIce: U.uIce, uTime: this.flow, uWind: U.uWind, uWindDir: U.uWindDir, uLight: wu.uLight, uSky: wu.uSky,
+      uFall: { value: new THREE.Vector4() }, uFall2: { value: new THREE.Vector2() }, uScale: scale,
+      uIcicle: { value: new THREE.Vector3() } }; // longest icicle and shelf height (both in v), spikes around the rim
     this.uniforms = uniforms;
 
     // --- curtain: a strip of N columns around the rim, shaped in the vertex shader
@@ -62,13 +66,19 @@ export class Waterfalls {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(fallPos(position.xz, uv.y), 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec4 uFall; uniform vec2 uFall2; uniform float uTime; uniform vec3 uLight, uSky;
+        uniform vec4 uFall; uniform vec2 uFall2; uniform float uTime, uIce; uniform vec3 uLight, uSky, uIcicle;
         varying vec2 vUv; varying float vWet;${NOISE}
         // value noise that wraps around the rim, so a fall across the seam at angle 0 shows no cut
         float ringNoise(vec2 p, float period) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           float x1 = mod(i.x + 1.0, period);
           return mix(mix(bgHash(i), bgHash(vec2(x1, i.y)), f.x), mix(bgHash(i + vec2(0, 1)), bgHash(vec2(x1, i.y + 1.0)), f.x), f.y);
+        }
+        // one row of icicles: tapered spikes of random length hanging from the lip (wraps around the rim like ringNoise)
+        float icicles(float x, float v, float cells, float maxLen) {
+          float f = abs(fract(x * cells) - 0.5) * 2.0; // 0 on the axis of a spike, 1 between two spikes
+          float len = maxLen * (0.25 + 0.75 * bgHash(vec2(floor(x * cells), cells)));
+          return smoothstep(0.0, 0.15, 1.0 - v / len - f);
         }
         void main() {
           float e = smoothstep(${WET}, 0.8, vWet); // 0 at the sides of a fall, 1 in its middle
@@ -82,6 +92,11 @@ export class Waterfalls {
           float a = smoothstep(hole - 0.15, hole + 0.15, n + 0.35) * smoothstep(0.0, 0.25, e) * smoothstep(1.0, 0.7, v);
           float foam = smoothstep(0.07, 0.0, v) + (1.0 - e) * 0.8 + smoothstep(0.55, 0.9, n) * 0.7 + v * 0.6;
           vec3 c = mix(mix(vec3(0.16, 0.5, 0.46), vec3(0.3, 0.68, 0.6), n), vec3(0.84, 0.96, 0.94), clamp(foam * uFall2.x, 0.0, 1.0));
+          // winter: the sheet is replaced by a shelf of ice at the lip with two rows of icicles, shorter towards the sides of the fall
+          float ice = max(icicles(vUv.x, v / e, uIcicle.z, uIcicle.x), icicles(vUv.x + 0.0017, v / e, floor(uIcicle.z * 0.57), uIcicle.x * 0.7));
+          float iceA = max(ice, smoothstep(uIcicle.y, uIcicle.y * 0.5, v)) * smoothstep(0.0, 0.25, e);
+          c = mix(c, mix(vec3(0.6, 0.8, 0.93), vec3(0.95, 0.98, 1.0), n * 0.5 + 0.5 * smoothstep(0.1, 0.7, ice)), uIce);
+          a = mix(a, iceA, uIce);
           c = mix(c * uLight, uSky, 0.22);
           gl_FragColor = vec4(c, a * 0.92);
           ${TAIL}
@@ -121,7 +136,7 @@ export class Waterfalls {
             alpha = smoothstep(0.0, 0.08, ph) * smoothstep(1.0, 0.6, ph) * 0.85;
             vC.rgb = mix(vec3(0.9, 1.0, 1.0) * uLight, uSky, 0.2);
           }
-          vC.a = alpha * position.y;
+          vC.a = alpha * position.y * (1.0 - uIce); // no spray from a frozen fall
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = position.y * size * uScale / -mv.z;
           gl_Position = projectionMatrix * mv;
@@ -172,8 +187,13 @@ export class Waterfalls {
 
   /** Call every frame: rescans only when the water mask changed, at most every 6th frame. */
   update() {
+    this.flow.value += (U.uTime.value - this.last) * (1 - U.uIce.value);
+    this.last = U.uTime.value;
     this.uniforms.uFall.value.set(FALL.height, FALL.reach, FALL.speed, FALL.breakup);
     this.uniforms.uFall2.value.set(FALL.foam, FALL.mist);
+    // world units -> v (height falls with v squared); a whole number of spikes keeps the pattern seamless around the rim
+    const toV = (len) => Math.min(0.95, Math.sqrt(len / FALL.height));
+    this.uniforms.uIcicle.value.set(toV(ICE.length), toV(Math.max(ICE.shelf, 0.01)), Math.round(2 * Math.PI * edgeR(0) / ICE.thickness));
     this.cool = Math.max(0, this.cool - 1);
     const v = this.island.water.texture.version;
     if (v === this.seen || this.cool) return;

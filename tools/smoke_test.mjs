@@ -69,6 +69,19 @@ await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.6, false); 
 assert.equal(await page.evaluate(() => brushGarden.falls.count), 0, 'erasing the water removes the fall');
 assert.equal(await rimItems(), rim0, 'the rim decoration comes back');
 
+// tracks in snow: only once snow lies on the ground does the cursor leave a track
+const tracked = () => page.evaluate(() => brushGarden.breeze.track.some((v) => v > 0.5));
+await page.mouse.move(cx, cy);
+await frame();
+assert.equal(await tracked(), false, 'no track without snow');
+await page.evaluate(() => { brushGarden.env.season = 3; });
+for (let i = 0; i < 4; i++) { await page.waitForTimeout(100); await frame(); }
+await page.mouse.move(cx + 30, cy);
+await frame();
+assert.equal(await tracked(), true, 'the cursor presses a track into the snow');
+assert.ok(await page.evaluate(() => brushGarden.drifts.mesh.visible && Math.max(...brushGarden.drifts.sum)) > 0.2, 'winter piles drifts onto the island');
+await page.evaluate(() => { brushGarden.env.season = 1; });
+
 await tool('Eraser');
 await page.mouse.move(cx - 200, cy);
 await page.mouse.down();

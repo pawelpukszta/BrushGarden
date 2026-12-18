@@ -39,6 +39,14 @@ export const FALL_TUNING = {
 };
 export const FALL = Object.fromEntries(Object.entries(FALL_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Frozen waterfalls (waterfall.js): the icicles that replace the falling sheet in winter.
+export const ICE_TUNING = {
+  length: [5, 1, 14, 'Length of the longest icicles (world units). Capped by the waterfall height.'],
+  thickness: [0.27, 0.1, 0.8, 'Width of one icicle at its root (world units).'],
+  shelf: [0.2, 0, 1, 'Height of the solid ice shelf along the lip (world units).'],
+};
+export const ICE = Object.fromEntries(Object.entries(ICE_TUNING).map(([k, v]) => [k, v[0]]));
+
 // Tilt-shift (main.js): blur at the top and bottom of the screen so the island reads as a miniature.
 export const TILT_TUNING = {
   blur: [0.98, 0, 3, 'Blur radius at the very top and bottom, in percent of the screen height. 0 = off.'],
@@ -58,7 +66,17 @@ export const WIND_TUNING = {
 };
 export const WIND = Object.fromEntries(Object.entries(WIND_TUNING).map(([k, v]) => [k, v[0]]));
 
-// name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint }
+// Tracks in snow (breeze.js): while there is snow on the ground the cursor presses a track into it.
+export const SNOW_TUNING = {
+  width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],
+  depth: [1, 0, 1, 'How strongly a track shows: packed, shadowed snow and flattened grass. 0 = no tracks.'],
+  fill: [20.9, 3, 120, 'Seconds until a fresh track has filled in with snow again.'],
+  caps: [1, 0, 1.5, 'How much extra snow sits on whatever faces the sky: rock tops, branches, leaf clumps, grass tips. 0 = an even dusting.'],
+  drifts: [1, 0, 2.5, 'Height of the snowdrifts: open mounds and the ones blown against trees, bushes and rocks. 0 = none.'],
+};
+export const SNOW = Object.fromEntries(Object.entries(SNOW_TUNING).map(([k, v]) => [k, v[0]]));
+
+// name -> { cat, s (extra scale), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint, late }
 // cat drives what the eraser / path / water brushes are allowed to remove.
 export const MODELS = {};
 const def = (names, o) => names.forEach((n) => (MODELS[n] = { s: 1, wind: 'none', flex: 0, ...o }));
@@ -66,8 +84,8 @@ const seq = (base, n) => Array.from({ length: n }, (_, i) => `${base}_${i + 1}`)
 
 def(['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall'],
   { cat: 'grass', wind: 'grad', flex: 0.2, s: 1.3, tint: 0x7cc436 });
-def(['Flower_3_Single', 'Flower_3_Group', 'Flower_4_Single', 'Flower_4_Group'],
-  { cat: 'flower', wind: 'grad', flex: 0.12, s: 1.0, tint: 0xffffff });
+def(['Flower_3_Single', 'Flower_3_Group'], { cat: 'flower', wind: 'grad', flex: 0.12, s: 1.0, tint: 0xffffff, late: true }); // still in bloom in autumn
+def(['Flower_4_Single', 'Flower_4_Group'], { cat: 'flower', wind: 'grad', flex: 0.12, s: 1.0, tint: 0xffffff });
 def(['Clover_1', 'Clover_2', 'Plant_1', 'Plant_7', 'Plant_7_Big'], { cat: 'plant', wind: 'grad', flex: 0.1 });
 def(['Plant_1_Big'], { cat: 'plant', wind: 'grad', flex: 0.08, s: 0.5, shadow: true });
 def(['Fern_1'], { cat: 'plant', wind: 'grad', flex: 0.06, s: 0.4, shadow: true });

@@ -89,16 +89,21 @@ export class Island {
     // --- ground: grass / soil blend driven by the masks
     const ground = new THREE.MeshLambertMaterial();
     ground.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, maskUniforms, { uSnow: U.uSnow, uGround: { value: this.groundColor } });
+      Object.assign(s.uniforms, maskUniforms, { uSnow: U.uSnow, uTrack: U.uTrack, uTrackDepth: U.uTrackDepth, uGround: { value: this.groundColor } });
       s.vertexShader = 'varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvXZ = position.xz;');
-      s.fragmentShader = `uniform sampler2D uDirt, uWater; uniform float uSnow; uniform vec3 uGround; varying vec2 vXZ;${NOISE}\n`
+      s.fragmentShader = `uniform sampler2D uDirt, uWater, uTrack; uniform float uSnow, uTrackDepth; uniform vec3 uGround; varying vec2 vXZ;${NOISE}\n`
         + s.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
         vec2 muv = vXZ / ${(2 * MASK_HALF).toFixed(1)} + 0.5;
         float n = bgNoise(vXZ * 1.6) * 0.6 + bgNoise(vXZ * 6.0) * 0.4;
         vec3 soil = vec3(0.56, 0.34, 0.19) * (0.85 + 0.3 * n);
         vec3 c = uGround * (0.85 + 0.3 * n);
-        c = mix(c, vec3(0.86, 0.9, 1.0), uSnow * 0.9);
+        // tracks in snow: pressed snow is packed and shadowed, with a paler ridge pushed up along its edge
+        float tr = texture2D(uTrack, muv).r * uTrackDepth;
+        // soft light and shade over the snow cover, so it reads as uneven drifts instead of flat paint
+        vec3 cover = mix(vec3(0.72, 0.79, 0.95), vec3(0.9, 0.93, 1.0), smoothstep(0.3, 0.7, bgNoise(vXZ * 0.8 + 11.0) * 0.65 + bgNoise(vXZ * 2.6) * 0.35));
+        vec3 snow = mix(cover, vec3(0.58, 0.66, 0.86), tr) + vec3(0.07, 0.06, 0.0) * smoothstep(0.05, 0.2, tr) * smoothstep(0.5, 0.2, tr);
+        c = mix(c, snow, min(uSnow * 1.15, 1.0) * (1.0 - 0.25 * tr));
         c = mix(c, soil, smoothstep(0.3, 0.6, texture2D(uDirt, muv).r + (n - 0.5) * 0.25));
         float wet = texture2D(uWater, muv).r;
         c = mix(c, vec3(0.5, 0.42, 0.27), smoothstep(0.1, 0.3, wet) * 0.75); // sandy shore
@@ -113,10 +118,10 @@ export class Island {
     this.waterMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { ...maskUniforms, uTime: U.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
-        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 } },
+        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: U.uIce },
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uWater; uniform float uTime, uRain; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}
+        uniform sampler2D uWater; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}
         float rings(vec2 p) { // raindrop circles: one expanding ring per grid cell
           vec2 cell = floor(p), f = fract(p) - 0.5 + (vec2(bgHash(cell + 3.1), bgHash(cell + 7.7)) - 0.5) * 0.5;
           float ph = fract(uTime * 0.9 + bgHash(cell));
@@ -128,12 +133,21 @@ export class Island {
           float n = bgNoise(vXZ * 2.2 + uTime * 0.15);
           // painterly ripple bands drifting across the pond
           float rip = smoothstep(0.82, 1.0, sin((vXZ.x * 0.8 + vXZ.y) * 7.0 + n * 6.0 + uTime * 1.2));
+          // a few bands that follow the shoreline and lap towards it (the mask value is a distance to shore)
+          rip += smoothstep(0.75, 1.0, sin(m * 38.0 + uTime * 1.4)) * smoothstep(0.95, 0.6, m) * 0.6;
           vec3 c = mix(vec3(0.16, 0.5, 0.46), vec3(0.3, 0.68, 0.6), n);
           c += rip * 0.16;
           c = mix(c, vec3(0.8, 0.95, 0.92), smoothstep(0.6, 0.5, m) * 0.55); // shore foam
           c = mix(c * uLight, uSky, 0.28); // the pond mirrors a little of the sky
           c += (rings(vXZ * 1.6) + rings(vXZ * 2.3 + 5.0)) * uRain * 0.3;
-          gl_FragColor = vec4(c, smoothstep(0.46, 0.54, m) * 0.9);
+          // winter: a still sheet of ice with frosted patches, thin dark cracks and snow blown in from the shore
+          float frost = bgNoise(vXZ * 1.3) * 0.6 + bgNoise(vXZ * 5.0) * 0.4;
+          float crack = smoothstep(0.035, 0.0, abs(bgNoise(vXZ * 0.9 + 7.0) - 0.5)) * 0.6 + smoothstep(0.02, 0.0, abs(bgNoise(vXZ * 2.1 + 3.0) - 0.5)) * 0.35;
+          vec3 ice = mix(vec3(0.6, 0.79, 0.9), vec3(0.9, 0.95, 1.0), smoothstep(0.35, 0.8, frost));
+          ice = mix(ice, vec3(0.36, 0.56, 0.74), crack);
+          ice = mix(ice, vec3(0.92, 0.95, 1.0), smoothstep(0.66, 0.5, m));
+          c = mix(c, mix(ice * uLight, uSky, 0.3), uIce);
+          gl_FragColor = vec4(c, smoothstep(0.46, 0.54, m) * mix(0.9, 0.98, uIce));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
