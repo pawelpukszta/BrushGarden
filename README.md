@@ -25,7 +25,7 @@ The game is a static site, but ES modules and model loading need an HTTP server 
 `index.html` from disk will not work).
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/pawelpukszta/BrushGarden.git
 cd BrushGarden
 npx serve .            # or: python -m http.server 3000
 ```
