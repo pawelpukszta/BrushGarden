@@ -125,6 +125,7 @@ Planned next: more plants, terrain, and importing your own models in
 - Rendering: [three.js](https://threejs.org), MIT.
 - Inspiration for the game as a whole (look, toolbar, brush idea): a video by developer PEEP on X,
   <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden is a hobby re-creation of that concept.
+- Ideas for upcoming atmosphere effects: [folio-2025 by Bruno Simon](https://github.com/brunosimon/folio-2025) (MIT).
 - Inspiration for the pointer trail (grass that lies down under the cursor and slowly rises):
   the *Interactive Trail System* in the [procedural grass lab by penev.tech](https://penev.tech/labs/grass),
   described in [Revisiting interaction systems: procedural grass](https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with).

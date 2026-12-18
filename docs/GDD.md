@@ -116,6 +116,7 @@ black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC
 | --- | --- | --- |
 | The whole game: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
 | Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`breeze.js`), written from scratch. |
+| Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL on r170, so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
 
 Add a row here whenever a feature is modelled on someone else's work.
 
@@ -196,6 +197,18 @@ Kept in `docs/poc/index.html`.
   - Extras: day / night and weather tint from the pond shader, a soft waterfall sound that grows
     with the total width, rim boulders and grass fringe parted where the water leaves.
   - Budget: one draw call for all sheets, one point cloud for droplets and mist, no per-frame CPU.
+- Atmosphere pass, ideas from Bruno Simon's folio-2025 (see Inspirations), in suggested order:
+  - Tilt-shift: soft blur at the top and bottom of the screen so the island reads as a miniature.
+    One extra full-screen pass: measure it with the developer panel and tie it to adaptive quality.
+  - Travelling wind: drive plant sway from a scrolling noise map so gusts roll across the grass
+    as visible waves instead of every clump swaying on its own.
+  - Tracks in snow: in winter the pointer trail presses into the snow cover (reuses the lean field).
+  - Winter water: ponds freeze over in winter; ripple bands follow the shoreline.
+  - Wind streaks: a small pool of white ribbons that sweep past in strong wind.
+  - Living weather: rain and snow come and go on their own, derived from slowly drifting
+    temperature, humidity and cloud values. Needs one "Auto" toggle in Season & weather, which
+    takes that panel's last free control slot (pillar 1): nothing else can be added there later.
+  - Thunderstorms: a lightning flash and delayed thunder in heavy rain.
 - Use the rest of the pack (petals, wide path stones) and add variants per brush.
 - Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
 - Bigger islands or a choice of island shapes.
