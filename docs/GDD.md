@@ -16,7 +16,8 @@ Remaining order for M3: the atmosphere pass (tilt-shift and travelling wind firs
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
-at 1912 x 1068 with six glow lights, bloom and shadows on.
+at 1912 x 1068 with six glow lights, bloom and shadows on. Waterfalls at the tuned
+defaults (`FALL_TUNING`) do not pull it below 60 fps there.
 
 Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
 
