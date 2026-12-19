@@ -120,7 +120,13 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
     shade. Fewer flowers: only the late bloomers (`late: true` in `MODELS`) remain. No butterflies,
     no fireflies.
   - Winter: snow and drifts first of all. Deciduous trees are bare; conifers keep their needles in a
-    darker, more muted green. No flowers, butterflies or fireflies.
+    darker, more muted green. No flowers, butterflies or fireflies. When winter arrives the trees
+    and bushes drop their leaves in a short flurry that sails off downwind, and a lighter one plays
+    when autumn arrives. The leaves are small tumbling squares that start large and shrink; they
+    start in the colour of the season being left (green from spring or summer; orange, brown and
+    red from autumn) and turn to autumn colours as they fade. Bushes thin out, each
+    by its own amount (20 to 60 percent of its leaf clumps), but never vanish: the pack's bush
+    models are leaf clumps with no branch geometry, so a fully bare bush would be invisible.
   - In any season butterflies, moths and fireflies hide in rain, snow or wind above about half
     strength. Out-of-season flowers stay in the garden, shrunk to nothing, and return in spring.
 - **Weather:** rain, snow or mist with an intensity slider. Changes light, fog, particles and ambience.
@@ -170,7 +176,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
 | Point lights | 6, fixed | `MAX_GLOWS` pool |
-| Effect particles | 72 clouds, 384 burst particles, 16 butterflies and moths | constants in `fx.js` |
+| Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
 | Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `snow.js` |

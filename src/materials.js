@@ -77,7 +77,7 @@ vTint = aTint; vSeed = aInst.z; vGrad = 1.0; vTrack = 0.0;
 #ifdef BG_LEAF
   vGrad = aCluster;
   // crown fullness: whole leaf clusters collapse to a point (free on the GPU)
-  if (aCluster > aInst.y * (1.0 - uLeafDrop * BG_DECID)) transformed = vec3(0.0);
+  if (aCluster > aInst.y * (1.0 - uLeafDrop * BG_DECID * BG_SHED)) transformed = vec3(0.0);
 #endif
 #ifndef BG_NOWIND
   #ifdef BG_GRADW
@@ -184,7 +184,7 @@ vec3 nonPerturbedNormal = normal;
 /**
  * Inject wind / pop-in / tint code into a built-in three.js material.
  * o: { kind: 'leaf'|'flower'|'grad'|'solid', wind: 'grad'|'height'|'none',
- *      windH, flex, grass, tinted, evergreen, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
+ *      windH, flex, grass, tinted, evergreen, bush, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
  */
 export function patch(mat, o) {
   const d = [];
@@ -192,6 +192,8 @@ export function patch(mat, o) {
   if (o.wind === 'grad') d.push('BG_GRADW');
   if (o.kind === 'leaf') d.push('BG_LEAF', `BG_DECID ${o.evergreen ? '0.12' : '1.0'}`);
   if (o.kind === 'leaf' && o.evergreen) d.push('BG_EVERGREEN');
+  // bushes are leaf clumps with no branches underneath: each keeps its own share of leaves, so none vanishes in winter
+  if (o.kind === 'leaf') d.push(`BG_SHED ${o.bush ? '(0.2 + 0.4 * aInst.z)' : '1.0'}`);
   if (o.kind === 'flower' && o.tinted) d.push('BG_FLOWER');
   if (o.kind === 'grad') d.push('BG_GRAD');
   if (o.grass) d.push('BG_GRASS');

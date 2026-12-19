@@ -54,7 +54,7 @@ export async function loadModels(onProgress) {
     });
     for (const p of parts) {
       const o = { kind: p.kind, wind: def.wind, windH: height, flex: def.flex,
-        grass: def.cat === 'grass', tinted: def.cat === 'flower', evergreen: def.evergreen,
+        grass: def.cat === 'grass', tinted: def.cat === 'flower', evergreen: def.evergreen, bush: def.cat === 'plant',
         // whole flower plants follow the bloom calendar; on other plants (flowering bush) only the blossoms do
         bloom: def.cat === 'flower' ? (def.late ? 1 : 2) : p.kind === 'flower' ? 2 : 0 };
       const tex = p.map ? { map: p.map, alphaTest: p.alphaTest } : {};

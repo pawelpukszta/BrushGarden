@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MAX_GLOWS } from './config.js';
 import { U } from './materials.js';
 
-const N_CLOUD = 72, N_BURST = 384, N_BUTTERFLY = 6, N_MOTH = 10;
+const N_CLOUD = 72, N_BURST = 1024, N_BUTTERFLY = 6, N_MOTH = 10;
 const TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 export class Fx {
@@ -48,25 +48,34 @@ export class Fx {
     this.bPos = new THREE.BufferAttribute(new Float32Array(N_BURST * 3), 3);
     this.bVel = new THREE.BufferAttribute(new Float32Array(N_BURST * 3), 3);
     this.bCol = new THREE.BufferAttribute(new Float32Array(N_BURST * 3), 3);
-    this.bInfo = new THREE.BufferAttribute(new Float32Array(N_BURST * 4).fill(-100), 4); // born, life, gravity, size
-    bg.setAttribute('position', this.bPos).setAttribute('aVel', this.bVel).setAttribute('aCol', this.bCol).setAttribute('aInfo', this.bInfo);
+    this.bCol2 = new THREE.BufferAttribute(new Float32Array(N_BURST * 3), 3); // colour at the end of life
+    this.bInfo = new THREE.BufferAttribute(new Float32Array(N_BURST * 4).fill(-100), 4); // born, life, gravity, size (negative = leaf)
+    bg.setAttribute('position', this.bPos).setAttribute('aVel', this.bVel).setAttribute('aCol', this.bCol).setAttribute('aCol2', this.bCol2).setAttribute('aInfo', this.bInfo);
     this.add(scene, bg, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { uTime: U.uTime, uScale: this.scale },
       vertexShader: /* glsl */ `
-        uniform float uTime, uScale; attribute vec3 aVel, aCol; attribute vec4 aInfo; varying vec4 vC;
+        uniform float uTime, uScale; attribute vec3 aVel, aCol, aCol2; attribute vec4 aInfo; varying vec4 vC; varying vec2 vLeaf;
         void main() {
           float t = uTime - aInfo.x, k = t / aInfo.y;
           vec3 p = position + aVel * t + vec3(sin(t * 5.0 + aInfo.x * 40.0) * 0.15 * aInfo.y, -0.5 * aInfo.z * t * t, 0.0);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          vC = vec4(aCol, k < 1.0 ? smoothstep(1.0, 0.6, k) : 0.0);
-          gl_PointSize = k < 1.0 ? aInfo.w * 0.12 * uScale / -mv.z : 0.0;
+          vC = vec4(mix(aCol, aCol2, clamp(k, 0.0, 1.0)), k < 1.0 ? smoothstep(1.0, 0.6, k) : 0.0);
+          // level of detail: a particle never shrinks below 2 px (it would flicker); it fades out instead
+          // leaves (negative size) are tumbling squares that start large and shrink as they fly off
+          float leaf = step(aInfo.w, 0.0);
+          vLeaf = vec2(leaf, t * (3.0 + 4.0 * fract(position.x * 13.7 + position.z * 7.1)) + position.x * 40.0);
+          float px = abs(aInfo.w) * mix(1.0, mix(2.0, 0.5, clamp(k, 0.0, 1.0)), leaf) * 0.12 * uScale / -mv.z;
+          vC.a *= clamp(px / 2.0, 0.35, 1.0);
+          gl_PointSize = k < 1.0 ? max(px, 2.0) : 0.0;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec4 vC;
+        varying vec4 vC; varying vec2 vLeaf; // vLeaf = (1 for a leaf, spin angle)
         void main() {
-          gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(0.5, 0.3, length(gl_PointCoord - 0.5)));
+          vec2 q = gl_PointCoord - 0.5, r = vec2(cos(vLeaf.y) * q.x - sin(vLeaf.y) * q.y, sin(vLeaf.y) * q.x + cos(vLeaf.y) * q.y);
+          float shape = mix(smoothstep(0.5, 0.3, length(q)), smoothstep(0.36, 0.3, max(abs(r.x), abs(r.y))), vLeaf.x);
+          gl_FragColor = vec4(vC.rgb, vC.a * shape);
           ${TAIL}
         }`,
     }), 3);
@@ -130,17 +139,18 @@ export class Fx {
     this.scale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   }
 
-  /** Emit n particles at (x, y, z). o: { col, speed, up, life, grav, size, drift: Vector2 } */
+  /** Emit n particles at (x, y, z). o: { col, col2 (colour to fade to, default col), leaf (tumbling square that shrinks), speed, up, life, grav, size, drift: Vector2 } */
   burst(x, y, z, n, o) {
-    const c = new THREE.Color(o.col), now = U.uTime.value;
+    const c = new THREE.Color(o.col), c2 = new THREE.Color(o.col2 ?? o.col), now = U.uTime.value;
     for (let k = 0; k < n; k++) {
       const i = this.head = (this.head + 1) % N_BURST, a = Math.random() * 6.283, s = o.speed * (0.4 + Math.random());
       this.bPos.setXYZ(i, x, y, z);
       this.bVel.setXYZ(i, Math.cos(a) * s + (o.drift?.x || 0), o.up * (0.5 + Math.random()), Math.sin(a) * s + (o.drift?.y || 0));
       this.bCol.setXYZ(i, c.r, c.g, c.b);
-      this.bInfo.setXYZW(i, now, o.life * (0.7 + 0.6 * Math.random()), o.grav, o.size * (0.6 + 0.8 * Math.random()));
+      this.bCol2.setXYZ(i, c2.r, c2.g, c2.b);
+      this.bInfo.setXYZW(i, now, o.life * (0.7 + 0.6 * Math.random()), o.grav, (o.leaf ? -1 : 1) * o.size * (0.6 + 0.8 * Math.random()));
     }
-    this.bPos.needsUpdate = this.bVel.needsUpdate = this.bCol.needsUpdate = this.bInfo.needsUpdate = true;
+    this.bPos.needsUpdate = this.bVel.needsUpdate = this.bCol.needsUpdate = this.bCol2.needsUpdate = this.bInfo.needsUpdate = true;
   }
 
   update(sky) {

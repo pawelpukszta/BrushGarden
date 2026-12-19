@@ -25,6 +25,7 @@ export class Snowdrifts {
     this.seen = -1; // garden version at the last rebuild
     this.wind = new THREE.Vector2(9, 9); // wind direction at the last rebuild
     this.cool = 0;
+    this.warm = 2; // drawn (empty) for the first frames so its shader compiles behind the intro, not on the first winter
     this.sum = new Float32Array(RES * RES);
     this.map = new THREE.DataTexture(new Uint16Array(RES * RES), RES, RES, THREE.RedFormat, THREE.HalfFloatType);
     this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
@@ -120,7 +121,7 @@ export class Snowdrifts {
 
   /** Call every frame: hidden outside winter; rebuilt when the garden or the wind changed, at most every 10th frame. */
   update() {
-    this.mesh.visible = U.uIce.value > 0.01;
+    this.mesh.visible = U.uIce.value > 0.01 || this.warm-- > 0;
     this.cool = Math.max(0, this.cool - 1);
     const w = U.uWindDir.value;
     if (!this.mesh.visible || this.cool || (this.garden.version === this.seen && this.wind.distanceTo(w) < 0.02)) return;
