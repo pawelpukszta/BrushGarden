@@ -1,11 +1,11 @@
-// Small atmospheric effects: a sea of clouds below the island, planting bursts and
-// wind-blown leaves, butterflies by day and moths around glow lights at night.
+// Small atmospheric effects: a sea of clouds below the island, planting bursts,
+// wind-blown leaves and wind streaks, butterflies by day and moths around glow lights at night.
 // Everything is a point sprite animated in its vertex shader; the CPU only writes on emit.
 import * as THREE from 'three';
-import { MAX_GLOWS } from './config.js';
+import { MAX_GLOWS, STREAK } from './config.js';
 import { U } from './materials.js';
 
-const N_CLOUD = 72, N_BURST = 1024, N_BUTTERFLY = 6, N_MOTH = 10;
+const N_CLOUD = 72, N_BURST = 1024, N_BUTTERFLY = 6, N_MOTH = 10, N_STREAK = 12, STREAK_SEG = 24;
 const TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 export class Fx {
@@ -79,6 +79,51 @@ export class Fx {
           ${TAIL}
         }`,
     }), 3);
+
+    // --- wind streaks: a pool of ribbons, each riding its own curved lane along the wind.
+    // Stateless: a ribbon's lane and timing come from its seed and the cycle it is in, so the CPU writes nothing.
+    const sp = [], si = [];
+    for (let r = 0; r < N_STREAK; r++) {
+      for (let j = 0; j <= STREAK_SEG; j++) sp.push(j / STREAK_SEG, -1, (r + 0.5) / N_STREAK, j / STREAK_SEG, 1, (r + 0.5) / N_STREAK);
+      for (let j = 0, o = r * (STREAK_SEG + 1) * 2; j < STREAK_SEG; j++, o += 2) si.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); // distance behind the head (0..1), side (-1 or 1), seed
+    sg.setIndex(si);
+    this.streaks = new THREE.Mesh(sg, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uTime: U.uTime, uWind: U.uWind, uWindDir: U.uWindDir, uCol: { value: new THREE.Color(1, 1, 1) },
+        uStreak: { value: new THREE.Vector4() }, uStreak2: { value: new THREE.Vector3() } },
+      vertexShader: /* glsl */ `
+        uniform float uTime, uWind; uniform vec2 uWindDir; uniform vec4 uStreak; uniform vec3 uStreak2; varying vec2 vA;
+        float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+        vec3 lane(float d, vec3 r) { // d = distance travelled along the wind, 0 above the island centre
+          vec2 xz = uWindDir * d + vec2(-uWindDir.y, uWindDir.x) * ((r.x - 0.5) * 20.0 + sin(d * 0.3 + r.y * 6.283) * 1.3);
+          return vec3(xz.x, 0.5 + r.z * uStreak2.z + sin(d * 0.45 + r.x * 6.283) * 0.35, xz.y);
+        }
+        void main() {
+          float seed = position.z, period = 3.0 + 4.0 * seed;
+          float c = uTime / period + seed * 17.0, cyc = floor(c), k = fract(c);
+          vec3 r = vec3(h1(cyc + seed * 91.0), h1(cyc * 1.7 + seed * 37.0), h1(cyc * 2.3 + seed * 53.0));
+          float d = (k - 0.5) * uStreak.y * period - position.x * uStreak.x;
+          vec4 a = modelViewMatrix * vec4(lane(d, r), 1.0), b = modelViewMatrix * vec4(lane(d + 0.1, r), 1.0);
+          vec2 t = normalize(b.xy - a.xy + 1e-5); // widen across the ribbon's direction on screen, so it always faces the camera
+          float taper = sin(3.14159 * position.x);
+          a.xy += vec2(-t.y, t.x) * position.y * uStreak.z * taper;
+          vA = vec2(position.y, taper * smoothstep(0.0, 0.2, k) * smoothstep(1.0, 0.8, k) * uStreak.w
+            * smoothstep(uStreak2.x, uStreak2.x + 0.3, uWind) * step(h1(cyc * 3.1 + seed * 11.0), uStreak2.y));
+          gl_Position = projectionMatrix * a;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uCol; varying vec2 vA; // vA = (side, alpha)
+        void main() {
+          gl_FragColor = vec4(uCol, vA.y * (1.0 - vA.x * vA.x));
+          ${TAIL}
+        }`,
+    }));
+    this.streaks.frustumCulled = false;
+    this.streaks.renderOrder = 3;
+    scene.add(this.streaks);
 
     // --- butterflies (day) and moths (night, circling the glow lights)
     const n = N_BUTTERFLY + N_MOTH, seed = new Float32Array(n * 4);
@@ -155,6 +200,11 @@ export class Fx {
 
   update(sky) {
     this.cloudMat.uniforms.uCol.value.copy(sky.dome.material.uniforms.uBot.value).lerp(WHITE, 0.55 - 0.45 * sky.night);
+    const su = this.streaks.material.uniforms;
+    this.streaks.visible = U.uWind.value > STREAK.threshold && STREAK.opacity > 0; // costs nothing in calm weather
+    su.uStreak.value.set(STREAK.length, STREAK.speed, STREAK.width, STREAK.opacity);
+    su.uStreak2.value.set(STREAK.threshold, STREAK.amount, STREAK.height);
+    su.uCol.value.setScalar(1 - 0.6 * sky.night);
     const u = this.critterMat.uniforms;
     u.uDay.value = 1 - sky.night;
     u.uGlowCount.value = sky.glows.length;

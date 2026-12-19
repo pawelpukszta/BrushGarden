@@ -66,6 +66,18 @@ export const WIND_TUNING = {
 };
 export const WIND = Object.fromEntries(Object.entries(WIND_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Wind streaks (fx.js): thin white ribbons that drift across the island along the wind. Defaults tuned by the author.
+export const STREAK_TUNING = {
+  threshold: [0, -0.5, 2, 'Wind strength at which the streaks start to appear (the Wind slider goes from 0 to 2). Below 0 = even in still air.'],
+  amount: [0.18, 0, 1, 'Share of the 12 pooled ribbons that are in the air at once.'],
+  length: [5.83, 1, 12, 'Length of one ribbon (world units).'],
+  speed: [1.94, 1, 20, 'How fast a ribbon travels (world units per second).'],
+  width: [0.087, 0.01, 0.3, 'Half-width of a ribbon at its middle (world units).'],
+  opacity: [0.19, 0, 1, 'How visible the ribbons are. 0 = off.'],
+  height: [4.09, 0.5, 8, 'How high above the ground the highest ribbons fly (world units).'],
+};
+export const STREAK = Object.fromEntries(Object.entries(STREAK_TUNING).map(([k, v]) => [k, v[0]]));
+
 // Tracks in snow (breeze.js): while there is snow on the ground the cursor presses a track into it.
 export const SNOW_TUNING = {
   width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],

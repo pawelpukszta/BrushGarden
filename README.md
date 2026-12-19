@@ -13,7 +13,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
 - **Let it spill:** paint water up to the island rim and it pours over the edge as a waterfall.
   In winter ponds freeze over and the falls turn into icicles.
-- **Feel the wind:** gusts roll across the grass in waves.
+- **Feel the wind:** gusts roll across the grass in waves, and faint white streaks drift along with it.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
 - **Lay paths:** trodden dirt or stepping stones.
 - **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
@@ -53,7 +53,7 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 | `[` and `]` | Brush size |
 | `D` | Day / night |
 | `Ctrl+Z` | Undo |
-| `` ` `` (backquote) | Developer panel: FPS, frame time, draw calls, triangles and more, each with a short explanation, plus live tuning sliders for the pointer trail, waterfalls, tilt-shift, wind, snow and icicles. Also `?dev` in the address. |
+| `` ` `` (backquote) | Developer panel: FPS, frame time, draw calls, triangles and more, each with a short explanation, plus live tuning sliders for the pointer trail, waterfalls, tilt-shift, wind, wind streaks, snow and icicles. Also `?dev` in the address. |
 
 ## Project layout
 
@@ -127,7 +127,7 @@ checks that the garden was restored and that the developer panel reports live nu
 ## Roadmap
 
 Done so far: the foundation (M1), the look-and-feel pass (M2) and, from M3, waterfalls, the tilt-shift look,
-travelling wind and the winter and seasons pass. Planned next in M3: wind streaks, living weather, more plants and terrain. Later: importing your own models in
+travelling wind, wind streaks and the winter and seasons pass. Planned next in M3: living weather, more plants and terrain. Later: importing your own models in
 **glTF / GLB**, **FBX** and **OBJ**. Current status and the full plan are in [docs/GDD.md](docs/GDD.md#status).
 
 ## Credits

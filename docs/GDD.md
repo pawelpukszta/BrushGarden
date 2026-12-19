@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.11 (19 December 2026). Living document: update it together with the code.
+Version 0.12 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,17 +9,17 @@ Version 0.11 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Next: wind streaks. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Done, tuned by the author, not yet published: wind streaks. Next: living weather. |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the rest of the atmosphere pass (wind streaks first), then new
+Remaining order for M3: the rest of the atmosphere pass (living weather first), then new
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
 at 1912 x 1068 with six glow lights, bloom and shadows on. Waterfalls at the tuned
 defaults (`FALL_TUNING`) do not pull it below 60 fps there; with tilt-shift and travelling wind on it still holds 60 fps almost all the time.
 The first switch to winter in a session dipped to about 50 fps for a second (worst frame 33 ms); the
-first-use work behind it now runs at boot, not yet re-measured.
+first-use work behind it now runs at boot, and the author confirmed the dip is gone.
 
 Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
 
@@ -180,6 +180,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Point lights | 6, fixed | `MAX_GLOWS` pool |
 | Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
+| Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `fx.js` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
 | Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `snow.js` |
 | Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `main.js` |
@@ -283,7 +284,12 @@ Kept in `docs/poc/index.html`.
     pointer track carves a groove in it. Thin parts of the sheet fade in, so a drift has no outline
     and a pressed track has no hard edge.
     `caps` and `drifts` sliders sit with the track sliders (`SNOW_TUNING`).
-  - Wind streaks: a small pool of white ribbons that sweep past in strong wind.
+  - Wind streaks (done, tuned by the author): a pool of 12 thin white ribbons (`src/fx.js`)
+    that drift across the island along the wind. The author tuned them to be few, slow and faint,
+    and visible in any wind (threshold 0), fading out only as the wind drops to nothing.
+    Each ribbon rides its own gently curved lane, tapers at both ends and always faces the camera.
+    The pool is stateless (lane and timing come from a seed in the vertex shader) and is not drawn
+    at all with the wind at zero. Sliders in the developer panel (`STREAK_TUNING`).
   - Living weather: rain and snow come and go on their own, derived from slowly drifting
     temperature, humidity and cloud values. Needs one "Auto" toggle in Season & weather, which
     takes that panel's last free control slot (pillar 1): nothing else can be added there later.
