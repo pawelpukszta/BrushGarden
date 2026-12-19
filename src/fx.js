@@ -65,7 +65,7 @@ export class Fx {
           // leaves (negative size) are tumbling squares that start large and shrink as they fly off
           float leaf = step(aInfo.w, 0.0);
           vLeaf = vec2(leaf, t * (3.0 + 4.0 * fract(position.x * 13.7 + position.z * 7.1)) + position.x * 40.0);
-          float px = abs(aInfo.w) * mix(1.0, mix(2.0, 0.5, clamp(k, 0.0, 1.0)), leaf) * 0.12 * uScale / -mv.z;
+          float px = abs(aInfo.w) * mix(1.0, mix(6.0, 0.5, clamp(k, 0.0, 1.0)), leaf) * 0.12 * uScale / -mv.z;
           vC.a *= clamp(px / 2.0, 0.35, 1.0);
           gl_PointSize = k < 1.0 ? max(px, 2.0) : 0.0;
           gl_Position = projectionMatrix * mv;
