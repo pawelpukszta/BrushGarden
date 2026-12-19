@@ -9,11 +9,11 @@ Version 0.17 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Built, waiting for the author's verdict: the rest of the model pack. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Next: light shafts, hand-drawn icons, terrain brush, bigger islands, props. |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the atmosphere pass is done, then new
-content (pack leftovers, terrain, props).
+Left in M3: light shafts, hand-drawn icons, terrain brush, bigger islands, props (lanterns, fences,
+benches). Done: the atmosphere pass, the glow light preview and the rest of the pack.
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
 at 1912 x 1068 with six glow lights, bloom and shadows on. Waterfalls at the tuned
