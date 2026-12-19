@@ -9,6 +9,7 @@ const ICONS = {
   rock: I('<path fill="#cfc4f2" d="M3 19l2-7 5-4 6 1 5 6-1 4z"/><path fill="#9fd06a" stroke="none" d="M9 9l4-.5 3 1.5-3 1.5-4-1z"/><path d="M10 8l1 5-3 6M11 13l6 2"/>'),
   path: I('<path stroke="#2b2646" stroke-width="7" d="M7 21c8-4-4-9 9-18"/><path stroke="#e0a56a" stroke-width="4.5" d="M7 21c8-4-4-9 9-18"/>'),
   water: I('<path fill="#8fd8f0" d="M12 3c3 4.5 6 7.5 6 11a6 6 0 01-12 0c0-3.5 3-6.5 6-11z"/><path d="M9.5 14.500a2.5 2.5 0 002 2.5"/>'),
+  terrain: I('<path fill="#c9b07a" d="M2 19c3-1 4-8 7-8s3 4 5 4 3-7 5-7 2 9 3 11z"/><path fill="#9fd06a" stroke="none" d="M6.3 13.5c1-2 1.7-2.500 2.7-2.500s1.800 1 2.500 2.200c-1.500-.5-3.500-.4-5.200.3z"/><path d="M2 19h20"/>'),
   eraser: I('<path fill="#f7a8b8" d="M4 15l9-9 6 6-9 9H7z"/><path fill="#fff" d="M4 15l4-4 6 6-4 4H7z"/>'),
   undo: I('<path d="M8 5L4 9l4 4"/><path d="M4 9h9a6 6 0 010 12h-3"/>'),
   glow: I('<path d="M9 5a3 3 0 016 0"/><path fill="#5a4a6a" d="M8 6h8l1 2H7z"/><path fill="#ffe08a" d="M8 8h8v10H8z"/><path fill="#5a4a6a" d="M7 18h10v2H7z"/><path d="M12 8v10"/>'),

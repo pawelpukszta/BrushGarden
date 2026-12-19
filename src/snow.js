@@ -5,15 +5,14 @@
 // All drifts are summed into a single 128 x 128 height map on the CPU, so neighbours melt into one
 // surface with a smooth saddle between their crests instead of intersecting. The map displaces one
 // polar grid whose outer ring is the island outline, so the snow ends exactly at the rim.
-// Purely visual: painting still hits the flat island top. The map is rebuilt only in winter, when the
+// Purely visual: painting hits the ground under the snow. The map is rebuilt only in winter, when the
 // garden or the wind direction changes.
 import * as THREE from 'three';
 import { MASK_HALF, MODELS } from './config.js';
 import { U } from './materials.js';
-import { NOISE, edgeR } from './island.js';
+import { NOISE, edgeR, polarGrid } from './island.js';
 
 const RES = 128, CELL = (2 * MASK_HALF) / RES;
-const SEG = 160, RINGS = 56; // grid over the island top
 const FREE = 20, MAX = 220;  // shortcut: at most 200 obstacles get a drift, raise MAX if big gardens look bare
 const H_MAX = 0.75;          // overlapping drifts saturate softly towards this height
 // drift radius and height per unit of item scale
@@ -36,28 +35,14 @@ export class Snowdrifts {
       return [Math.cos(a) * r, Math.sin(a) * r, 1.3 + 1.1 * h(i + 1, 2.3), 0.16 + 0.14 * h(i + 1, 6.1), 0, h(i + 1, 4.4)];
     });
 
-    // polar grid: ring 0 is the centre, the last ring is the island outline; uv.y = 0..1 from centre to rim
-    const pos = [], uv = [], idx = [], W = SEG + 1;
-    for (let k = 0; k <= RINGS; k++) {
-      for (let i = 0; i <= SEG; i++) {
-        const a = (i / SEG) * Math.PI * 2, r = edgeR(a) * (k / RINGS);
-        pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
-        uv.push(i / SEG, k / RINGS);
-        if (k < RINGS && i < SEG) { const p = k * W + i; idx.push(p, p + W + 1, p + W, p, p + 1, p + W + 1); }
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    g.computeVertexNormals();
+    const g = polarGrid(); // the same grid as the ground, so the sheet follows the terrain point for point
 
     const mat = new THREE.MeshLambertMaterial({ transparent: true }); // transparent: thin edges fade out, see below
     mat.color.setRGB(0.89, 0.92, 1.0); // linear, matching the ground's snow cover in island.js so sheet and ground read as one surface
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uDrift: { value: this.map }, uWater: { value: island.water.texture }, uTrack: U.uTrack, uIce: U.uIce, uSnowLook: U.uSnowLook });
+      Object.assign(s.uniforms, { uDrift: { value: this.map }, uHeight: { value: island.heightMap }, uWater: { value: island.water.texture }, uTrack: U.uTrack, uIce: U.uIce, uSnowLook: U.uSnowLook });
       s.vertexShader = /* glsl */ `
-        uniform sampler2D uDrift, uWater, uTrack; uniform float uIce; uniform vec2 uSnowLook;
+        uniform sampler2D uDrift, uHeight, uWater, uTrack; uniform float uIce; uniform vec2 uSnowLook;
         varying float vDriftH;${NOISE}
         float driftH(vec2 w) { return texture2D(uDrift, w / ${(2 * MASK_HALF).toFixed(1)} + 0.5).r; }
       ` + s.vertexShader.replace('#include <beginnormal_vertex>', /* glsl */ `
@@ -70,7 +55,7 @@ export class Snowdrifts {
         vec3 objectNormal = normalize(vec3((driftH(dW - vec2(0.25, 0.0)) - driftH(dW + vec2(0.25, 0.0))) * dGrow, 0.5,
                                            (driftH(dW - vec2(0.0, 0.25)) - driftH(dW + vec2(0.0, 0.25))) * dGrow));`)
         // sunk a hair so the sheet never z-fights with the ground where it is thin
-        .replace('#include <begin_vertex>', 'vec3 transformed = vec3(dW.x, vDriftH - 0.01, dW.y);');
+        .replace('#include <begin_vertex>', 'vec3 transformed = vec3(dW.x, vDriftH - 0.01 + texture2D(uHeight, dUv).r, dW.y);');
       // where there is no drift the sheet is not drawn at all (the ground, with its own snow and tracks, shows),
       // and a thin sheet fades in instead of starting at a hard line: no outline around a drift, and no
       // jagged cut where the pointer track or the eraser has pressed it down

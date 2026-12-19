@@ -124,6 +124,12 @@ export class Pool {
     col.set(it.c ?? this.model.def.tint ?? 0xffffff).toArray(this.tint.array, i * 3);
   }
 
+  /** The ground under an item moved (terrain brush): only its height changes. */
+  lift(it) {
+    this.matrix.array[it._i * 16 + 13] = it.y;
+    this.matrix.needsUpdate = true;
+  }
+
   sync() {
     this.matrix.needsUpdate = this.inst.needsUpdate = this.tint.needsUpdate = true;
     for (const m of this.meshes) m.count = this.items.length;

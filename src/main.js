@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { BREEZE, TILT, SHAFT, WIND, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
 import { U } from './materials.js';
 import { loadModels, models, Garden } from './garden.js';
-import { Island, inside } from './island.js';
+import { Island, inside, H_UP, H_DOWN } from './island.js';
 import { Sky } from './sky.js';
 import { Fx } from './fx.js';
 import { Waterfalls } from './waterfall.js';
@@ -135,11 +135,11 @@ const undoStack = [];
 
 function place(m, x, z, s = 1, extra) {
   if (garden.tris > TRI_BUDGET) return ui.toast('The garden is full. Erase something to plant more.');
-  const it = garden.add({ m, x, z, r: rnd(0, 6.283), sx: s, sy: s, ...extra });
+  const it = garden.add({ m, x, z, y: island.height(x, z), r: rnd(0, 6.283), sx: s, sy: s, ...extra });
   if (!action) return; // starter garden / restore: no undo record, no sparkle
   action.add.push(it);
   const b = BURSTS[MODELS[m].cat];
-  if (b) fx.burst(x, 0.2, z, b[0], { col: b[1] ?? it.c ?? 0x9fd06a, speed: 1.1, up: 1.9, life: 0.7, grav: 6, size: b[2] });
+  if (b) fx.burst(x, 0.2 + it.y, z, b[0], { col: b[1] ?? it.c ?? 0x9fd06a, speed: 1.1, up: 1.9, life: 0.7, grav: 6, size: b[2] });
 }
 // particles per placed item, colour (default: the item's tint), size
 const BURSTS = { tree: [14, null, 1], plant: [7, 0x9fd06a, 0.8], rock: [5, 0xd8d0f0, 0.8], flower: [2, null, 0.6] };
@@ -150,6 +150,22 @@ function scatter(p, radius, n, fn) {
     const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
     if (canGrow(x, z)) fn(x, z);
   }
+}
+/** The terrain changed (a dab can reshape slopes well beyond the brush): whatever stands on it follows the ground. */
+function reseat() {
+  for (const it of garden.all()) {
+    const y = island.height(it.x, it.z);
+    if (y === it.y) continue;
+    it.y = y;
+    it._pool.lift(it);
+  }
+  sky.syncLights(); // fireflies and glow orbs ride on the ground height too
+}
+/** Water was painted: on a hilly island the ground under it drops to the water level, with gentle banks around. */
+function levelWater() {
+  if (!island.hilly) return;
+  island.settle();
+  reseat();
 }
 function removeNear(x, z, r, cats) {
   for (const it of garden.query(x, z, r, cats && ((c) => cats.includes(c)))) {
@@ -164,6 +180,7 @@ function tryPond(stroke) {
   stroke.forEach((p, i) => { const q = stroke[(i + 1) % stroke.length]; area += p.x * q.z - q.x * p.z; });
   if (Math.abs(area) / 2 < 1.2) return false;
   island.water.fillPolygon(stroke);
+  levelWater();
   const inPoly = (it) => { // even-odd rule
     let hit = false;
     for (let i = 0, j = stroke.length - 1; i < stroke.length; j = i++) {
@@ -224,7 +241,7 @@ function updateGhost() {
   if (sky.preview !== was) sky.syncLights();
   if (!ghost.visible) return;
   if (ghost.userData.m !== next.m) buildGhost(next.m);
-  ghost.position.copy(ring.position).setY(0);
+  ghost.position.copy(ring.position).setY(island.height(ring.position.x, ring.position.z));
   ghost.rotation.y = next.r;
   ghost.scale.setScalar((tool.id === 'tree' ? P.tsize : P.psize) * next.k);
 }
@@ -279,7 +296,7 @@ const BRUSH = {
     },
   },
   rock: {
-    gap: (P) => 0.22 + 0.28 * P.rsize, masks: ['water'],
+    gap: (P) => 0.22 + 0.28 * P.rsize, masks: ['water', 'height'],
     step(p, P) {
       place(seq('Rock_Medium', 3), p.x, p.z, P.rsize * rnd(0.7, 1.15), { sy: P.rsize * rnd(0.75, 1.1) });
       if (Math.random() < 0.5) { // a tuft of grass settles against the rock
@@ -311,11 +328,20 @@ const BRUSH = {
     },
   },
   water: {
-    gap: (P) => P.size * 0.35, masks: ['water'],
+    gap: (P) => P.size * 0.35, masks: ['water', 'height'],
     step(p, P) {
       island.water.stamp(p.x, p.z, P.size);
+      levelWater();
       removeNear(p.x, p.z, P.size * 0.8, SOFT);
       audio.pluck(0, 0.5, 0.035);
+    },
+  },
+  terrain: {
+    gap: (P) => P.size * 0.2, masks: ['height'],
+    step(p, P) {
+      island.sculpt(p.x, p.z, P.size, 0.03 + 0.12 * P.str, P.mode);
+      reseat();
+      audio.pluck(P.mode === 1 ? -9 : -4, 0.3, 0.03);
     },
   },
   eraser: {
@@ -362,6 +388,7 @@ function beginStroke() {
   action = { add: [], rem: [] };
   if (masks.includes('dirt')) action.dirt = island.dirt.snapshot();
   if (masks.includes('water')) action.water = island.water.snapshot();
+  if (masks.includes('height')) action.height = island.h.slice();
   if (masks.includes('lights')) action.lights = [sky.fireflies.slice(), sky.glows.slice()];
   stroke = [];
   lastPos = null;
@@ -392,6 +419,7 @@ function undo() {
   for (const it of a.rem) garden.add(it);
   if (a.dirt) island.dirt.restore(a.dirt);
   if (a.water) island.water.restore(a.water);
+  if (a.height) { island.setHeights(a.height); reseat(); }
   if (a.lights) { [sky.fireflies, sky.glows] = a.lights; sky.syncLights(); }
   audio.whoosh();
   save();
@@ -405,15 +433,17 @@ function save() {
   saveTimer = setTimeout(() => {
     const items = {};
     for (const it of garden.all()) (items[it.m] ??= []).push([r3(it.x), r3(it.z), r3(it.r), r3(it.sx), r3(it.sy), it.c ?? -1, r3(it.f ?? 1)]);
-    const data = { v: 1, items, dirt: island.dirt.toURL(), water: island.water.toURL(), ff: sky.fireflies, glows: sky.glows, env, params };
+    const height = island.hilly ? Array.from(island.h, (v) => Math.round(v * 500)) : undefined; // 2 mm steps
+    const data = { v: 1, items, dirt: island.dirt.toURL(), water: island.water.toURL(), height, ff: sky.fireflies, glows: sky.glows, env, params };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { console.warn('Autosave failed', e); }
   }, 1200);
 }
 
 function restore(d) {
+  if (d.height) island.setHeights(d.height.map((v) => v / 500));
   for (const m in d.items) {
     if (!MODELS[m]) continue; // model removed from the game since this save
-    for (const a of d.items[m]) garden.add({ m, x: a[0], z: a[1], r: a[2], sx: a[3], sy: a[4], c: a[5] < 0 ? undefined : a[5], f: a[6] }, false);
+    for (const a of d.items[m]) garden.add({ m, x: a[0], z: a[1], y: island.height(a[0], a[1]), r: a[2], sx: a[3], sy: a[4], c: a[5] < 0 ? undefined : a[5], f: a[6] }, false);
   }
   island.dirt.fromURL(d.dirt);
   island.water.fromURL(d.water);
@@ -449,11 +479,24 @@ ring.visible = false;
 scene.add(ring);
 
 const hitV = new THREE.Vector3();
-/** Where the pointer ray meets the island top (y = 0), or null when it misses the island. */
+/** Where the pointer ray first meets the ground, or null when it misses the island. The result has y = 0: brushes work in x and z. */
 function islandHit(e) {
-  hitV.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(camera.position);
+  const c = camera.position;
+  hitV.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1, 0.5).unproject(camera).sub(c);
   if (hitV.y >= 0) return null;
-  hitV.multiplyScalar(-camera.position.y / hitV.y).add(camera.position);
+  let t = -c.y / hitV.y; // flat island: the plane y = 0
+  if (island.hilly) {
+    // walk down the ray from the height of the tallest hill to the depth of the deepest hollow until it goes
+    // underground, then halve that last step a few times: the first ground the ray meets, whatever the slope
+    const above = (s) => c.y + hitV.y * s > island.height(c.x + hitV.x * s, c.z + hitV.z * s);
+    let a = Math.max(0, (H_UP - c.y) / hitV.y);
+    const ds = ((-H_DOWN - c.y) / hitV.y - a) / 48;
+    for (let i = 0; i < 48 && above(a + ds); i++) a += ds;
+    let b = a + ds;
+    for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (above(m)) a = m; else b = m; }
+    t = b;
+  }
+  hitV.multiplyScalar(t).add(c).setY(0);
   return inside(hitV.x, hitV.z) ? hitV : null;
 }
 
@@ -471,12 +514,12 @@ canvas.addEventListener('pointerdown', (e) => {
     controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
     controls.touches.ONE = THREE.TOUCH.ROTATE;
   }
-});
+}, { capture: true }); // before OrbitControls' own listener on the canvas: it reads these settings on the same event
 addEventListener('pointermove', (e) => {
   const hit = e.target === canvas && islandHit(e);
   ring.visible = !!hit;
   if (!hit) return;
-  ring.position.set(hit.x, 0.06, hit.z);
+  ring.position.set(hit.x, 0.06 + island.height(hit.x, hit.z), hit.z);
   if (painting) strokeTo(hit);
 });
 addEventListener('pointerup', () => {
@@ -531,6 +574,7 @@ function initUI() {
         garden.clear();
         island.dirt.clear();
         island.water.clear();
+        island.setHeights(null);
         sky.fireflies = [];
         sky.glows = [];
         sky.syncLights();
@@ -580,7 +624,7 @@ const AUTUMN_LEAVES = [0xd97a2b, 0x8f5a2a, 0xb8442c]; // orange, brown, red
 /** One leaf comes off a tree or bush and sails away downwind in autumn colours. */
 function shedLeaf(it) {
   const w = U.uWindDir.value, v = Math.max(U.uWind.value, 0.6) * 1.6; // even on a calm day a falling leaf drifts
-  fx.burst(it.x + rnd(-0.6, 0.6), models[it.m].height * it.sy * rnd(0.45, 0.9), it.z + rnd(-0.6, 0.6), 1, {
+  fx.burst(it.x + rnd(-0.6, 0.6), (it.y || 0) + models[it.m].height * it.sy * rnd(0.45, 0.9), it.z + rnd(-0.6, 0.6), 1, {
     col: pick(AUTUMN_LEAVES), col2: pick(AUTUMN_LEAVES), leaf: true, speed: 0.3, up: 0.2, life: 3.2, grav: 0.5, size: 0.3, drift: { x: w.x * v, y: w.y * v } });
 }
 
@@ -663,7 +707,7 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   if (saved) restore(saved); else starter();
   startBtn.disabled = false;
   startBtn.textContent = 'Enter the garden';
-  window.brushGarden = { frame, garden, island, sky, fx, falls, drifts, tilt, shafts, breeze, env, renderer, BRUSH, undo }; // console / test access
+  window.brushGarden = { frame, garden, island, sky, fx, falls, drifts, tilt, shafts, controls, breeze, env, renderer, BRUSH, undo }; // console / test access
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);

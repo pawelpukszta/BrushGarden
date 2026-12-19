@@ -208,7 +208,7 @@ export class Fx {
     const u = this.critterMat.uniforms;
     u.uDay.value = 1 - sky.night;
     u.uGlowCount.value = sky.glows.length;
-    sky.glows.forEach((g, i) => u.uGlows.value[i].set(g.x, 0.55, g.z));
+    sky.glows.forEach((g, i) => u.uGlows.value[i].set(g.x, 0.55 + sky.island.height(g.x, g.z), g.z));
   }
 }
 const WHITE = new THREE.Color(1, 1, 1);

@@ -193,7 +193,7 @@ export class Sky {
   syncLights() {
     let i = 0;
     for (const f of this.fireflies) {
-      this.ffPos.setXYZ(i, f.x, f.y, f.z);
+      this.ffPos.setXYZ(i, f.x, f.y + this.island.height(f.x, f.z), f.z); // f.y is the height above the ground
       this.ffData.setXYZW(i++, f.s, f.b, (Math.abs(f.x * 3.7 + f.z * 9.1) % 1), 0);
     }
     // The preview borrows a free pooled light, or the oldest one: the one a click would recycle anyway.
@@ -323,7 +323,7 @@ export class Sky {
       if (!same && d.f === 0) d.shown = d.key;
       const g = d.shown === d.key && d.key; // read every frame: the preview follows the cursor and the sliders
       if (g) {
-        l.position.set(g.x, 0.55, g.z);
+        l.position.set(g.x, 0.55 + this.island.height(g.x, g.z), g.z);
         l.color.set(g.c);
         l.distance = 3 + g.s * 3.5;
         d.b = g.b; d.s = g.s;
@@ -333,7 +333,7 @@ export class Sky {
       dirty = true;
       // colour packed as 4 bits per channel into the fraction; +2 marks "orb"
       const c = l.color, pack = (Math.round(c.r * 15) * 256 + Math.round(c.g * 15) * 16 + Math.round(c.b * 15)) / 4096;
-      this.ffPos.setXYZ(this.orb0 + k, l.position.x, 0.55, l.position.z);
+      this.ffPos.setXYZ(this.orb0 + k, l.position.x, l.position.y, l.position.z);
       this.ffData.setXYZW(this.orb0 + k, 1.6 + d.s * 1.6, d.b * d.f, k * 0.37 % 1, 2 + pack);
     });
     if (dirty) this.ffPos.needsUpdate = this.ffData.needsUpdate = true;

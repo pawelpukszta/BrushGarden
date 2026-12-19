@@ -107,6 +107,34 @@ const storm = (intensity) => page.evaluate((intensity) => {
 assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
 await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1, intensity: 0.6 }));
 
+// terrain: the brush raises a hill, a tree planted on it stands on the ground, undo flattens it again
+const peak = () => page.evaluate(() => brushGarden.island.h.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+await tool('Terrain');
+await page.mouse.move(cx + 150, cy - 40);
+await page.mouse.down();
+await page.mouse.move(cx + 190, cy - 40, { steps: 12 });
+await page.mouse.up();
+assert.ok(await peak() > 0.05, 'the terrain brush raises the ground');
+await tool('Trees');
+await page.mouse.click(cx + 170, cy - 40);
+assert.ok(await page.evaluate(() => brushGarden.garden.all().reduce((m, it) => Math.max(m, it.y || 0), 0)) > 0.03, 'a tree planted on the hill stands on it');
+// water poured into the hill: the ground under it drops to the water level, and no slope is steeper than the limit
+await tool('Water');
+await page.mouse.click(cx + 160, cy - 30);
+const land = await page.evaluate(() => {
+  const { h, water } = brushGarden.island, wet = water.snapshot().data, cell = 22 / 128;
+  let slope = 0, underWater = 0, pools = 0;
+  for (let p = 0; p < h.length - 128; p++) {
+    if (p % 128 < 127) slope = Math.max(slope, Math.abs(h[p + 1] - h[p]) / cell, Math.abs(h[p + 128] - h[p]) / cell);
+    if (wet[((Math.floor(p / 128) * 4 + 2) * 512 + (p % 128) * 4 + 2) * 4] > 128) { pools++; underWater = Math.max(underWater, Math.abs(h[p])); }
+  }
+  return { slope, underWater, pools };
+});
+assert.ok(land.pools > 0 && land.underWater === 0, 'the ground under water is level');
+assert.ok(land.slope <= 0.61, 'no slope is steeper than the limit');
+for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+assert.equal(await peak(), 0, 'undo flattens the hill again');
+
 // flowers are out of season in winter: the brush refuses and says why
 await page.evaluate(() => { brushGarden.env.season = 3; });
 await tool('Flowers');
@@ -142,6 +170,12 @@ await page.mouse.move(cx + 200, cy, { steps: 20 });
 await page.mouse.up();
 const n1 = await count();
 assert.ok(n1 < n0, 'eraser removes plants');
+
+// dragging the sky with the left button orbits the camera (OrbitControls state 0 = rotating)
+await page.mouse.move(60, 90);
+await page.mouse.down();
+assert.equal(await page.evaluate(() => brushGarden.controls.state), 0, 'left drag on the sky orbits the camera');
+await page.mouse.up();
 
 // light shafts: with the camera lowered towards the horizon, on while a low sun is in view, never at noon
 await page.mouse.move(cx, 520);

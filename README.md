@@ -16,6 +16,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Feel the wind:** gusts roll across the grass in waves, and faint white streaks drift along with it.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
 - **Lay paths:** trodden dirt or stepping stones.
+- **Shape the land:** raise gentle hills, dig hollows and smooth them out; everything planted follows the ground.
 - **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
 - **Change the mood:** time of day (or an automatic day cycle), rain, snow, mist and wind, or weather that changes by itself. Heavy rain brings distant thunder.
 - **Four seasons with a character of their own:** short fresh grass and butterflies in spring, full bloom and

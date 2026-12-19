@@ -180,6 +180,9 @@ export const TOOLS = [
     S('size', 'Width', 0.3, 1.4, 0.6),
     D('kind', 'Kind', [{ c: '#c98f5a', t: 'Dirt' }, { c: '#b0a8a0', t: 'Round stones' }, { c: '#8f8a9a', t: 'Square stones' }])] },
   { id: 'water', label: 'Water', hue: '#8fd0e6', radius: (p) => p.size, params: [S('size', 'Width', 0.3, 1.6, 0.8)] },
+  { id: 'terrain', label: 'Terrain', hue: '#c9b07a', radius: (p) => p.size, params: [
+    S('size', 'Brush', 0.8, 3.5, 1.8), S('str', 'Strength', 0.1, 1, 0.5),
+    D('mode', 'Mode', [{ c: '#9fd06a', t: 'Raise' }, { c: '#8a6a4a', t: 'Lower' }, { c: '#cfc4f2', t: 'Smooth' }])] },
   { id: 'eraser', label: 'Eraser', hue: '#7fc9a8', radius: (p) => p.size, params: [S('size', 'Size', 0.3, 2.5, 1)] },
   { id: 'undo', label: 'Undo (Ctrl+Z)', hue: '#f09a4a', action: true },
   { id: 'glow', label: 'Glow light', hue: '#f08a7a', radius: () => 0.4, params: [

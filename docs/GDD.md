@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.19 (19 December 2026). Living document: update it together with the code.
+Version 0.20 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,11 +9,11 @@ Version 0.19 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Built, waiting for the author's verdict: light shafts at dawn and dusk. Next, in the author's order: terrain brush, bigger islands, then GUI and UI work (icons) at the end of M3. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Built, waiting for the author's verdict: terrain brush. Next, in the author's order: bigger islands, then GUI and UI work (icons) at the end of M3. |
 | M4 to M7 | Planned. |
 
-Left in M3, in the order the author set on 19 December: terrain brush, then bigger islands; GUI and
-UI work (hand-drawn icons, own look, see D15) comes last. Props (lanterns, fences, benches) wait for
+Left in M3, in the order the author set on 19 December: bigger islands; GUI and
+UI work (hand-drawn icons, own look, see D15) comes last. The terrain brush is built (D17). Props (lanterns, fences, benches) wait for
 models. Done: the atmosphere pass, the glow light preview, the rest of the pack, light shafts.
 
 Planned by the author, no date: recorded sound files (`.mp3`) for the interface (clicks), for the
@@ -83,6 +83,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 | Rocks | Size | Drops boulders along the stroke. **A closed loop fills with water and becomes a pond.** |
 | Path | Width, Kind | Dirt path painted into the ground, or round / square stepping stones. Clears grass. |
 | Water | Width | Paints water directly; use it to widen or reshape a pond. |
+| Terrain | Brush, Strength, Mode | Raises gentle hills, digs hollows or smooths them out. Everything planted follows the ground. Water stays level: the ground under and around it is pressed flat. |
 | Eraser | Size | Removes everything under the cursor, including water, paths and lights. |
 | Undo | none | Reverts the last stroke. |
 | Glow light | Size, Brightness, Colour | Places a glowing orb with a real point light (up to 6; the oldest is recycled). |
@@ -97,8 +98,18 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 ### 5.1 Island
 
-A flat top with a wobbly outline (`edgeR()`), a low-poly cliff underneath and a ring of boulders.
-Flat on purpose: painting uses a ray against the plane `y = 0`, which is exact and free.
+A top with a wobbly outline (`edgeR()`), a low-poly cliff underneath and a ring of boulders.
+The top starts flat and the Terrain brush shapes it into gentle hills and hollows (decision D17):
+one height value per cell of a 128 x 128 grid (`island.h`, 17 cm cells), at most 1.5 units up and
+1 unit down. The rim always stays at zero, so the cliff, the rim boulders, the grass fringe and the
+waterfalls are untouched, and water is a flat sheet at zero: the ground under it and a little around
+it is pressed down to that level. No slope is steeper than 0.6 (about 31 degrees): a raised peak
+lifts the ground around it and a dug hole deepens it, like piling or scooping sand, and water poured
+into a hill ends up in a bowl with gentle banks, not in a well. The ground is a polar grid (160 x 56)
+whose vertices are lifted on the CPU; the snow sheet uses the same grid and reads the same heights
+from a texture. Painting walks the pointer ray down through the height range of the terrain (48
+steps, then 6 halvings) to the first ground it meets; on a flat island it is still one plane test. Brushes keep working in x and z only; every placed item stores its ground height, and the
+terrain brush lifts the items under it as it sculpts.
 
 ### 5.2 Placed objects
 
@@ -178,7 +189,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, flowers in winter, glow preview, erase, light shafts, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -192,6 +203,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Fireflies | 1500 | `MAX_FIREFLIES` |
 | Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `fx.js` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
+| Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `island.js` |
 | Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `snow.js` |
 | Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `main.js` |
 | Light shafts | 1 full-screen pass, 25 texture reads per pixel, only while a low sun is in view | shader in `main.js` |
@@ -346,7 +358,11 @@ Kept in `docs/poc/index.html`.
     stones instead of ever bigger ones. These groups have 1,800 to 3,500 triangles each (a small
     group has about 1,000), all counted by the triangle budget.
   - `Plant_7` (the small version of the dark leafy plant) joins the Leafy plant mix.
-- Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
+- Terrain brush (built, waiting for the author's verdict; decision D17): gentle hills and hollows with
+  three controls (Brush, Strength, Mode: raise, lower, smooth). Plants, rocks, paths, fireflies, glow
+  lights, the brush cursor and the snowdrifts all follow the ground. Undo and autosave cover it.
+  Not done: butterflies, weather particles and wind streaks ignore the hills; holding the button
+  still does not keep raising (the brush works per step of pointer travel, like every other brush).
 - Bigger islands or a choice of island shapes.
 - Lanterns, fences, benches (needs new models).
 
@@ -444,8 +460,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 
 - **Pros:** Exact, free picking; every brush places at `y = 0`; masks map directly to the surface.
 - **Cons:** No hills, valleys or cliffs on top.
-- **Long term:** Terrain needs a height lookup in `place()` and in the ground, water and mask
-  shaders. Doable, but it touches every brush: treat it as its own milestone.
+- **Long term:** Superseded by D17 (19 December): the top can now be sculpted into gentle hills.
 
 ### D9: Raw pack ignored, optimized assets committed
 
@@ -539,7 +554,22 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** Moon shafts or shafts from glow lights would reuse the same pass with another
   source point. A terrain brush changes nothing here.
 
-### Open decisions for the developer
+### D17: Terrain as gentle hills on a CPU height grid; flat rim, level water
+
+- **Chosen by the author** (19 December): gentle hills over full sculpting with steep slopes, and
+  water that stays flat at zero over water that follows the terrain. This replaces D8.
+- **Pros:** The rim, cliff, waterfalls, ponds, ice and the rock-loop pond keep working unchanged.
+  No shader of any placed model changed: items carry their height in the instance matrix, so there
+  is no cost per frame, only per dab of the brush (the whole grid is re-limited and every item
+  re-seated on each dab: a few milliseconds).
+- **Cons:** No cliffs or terraces on top, no lake on a hill. Flat-based models (grass clumps, stones)
+  do not tilt with the slope, so on the steepest slopes their feet show or sink a little. A hollow
+  next to a pond leaves the water sheet hanging over its edge. (The first version had no slope
+  limit and picked by fixed-point steps: water in a hill made a well with vertical walls, and the
+  cursor jumped on steep ground. Hence the limit and the ray walk.)
+- **Long term:** Steeper terrain later means the same grid with higher limits plus a ray march for
+  picking and tilting of items; water at several levels would need a level per pond. Bigger islands
+  must scale the grid with the island, or the 17 cm cells grow.
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
