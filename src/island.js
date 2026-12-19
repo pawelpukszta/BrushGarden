@@ -100,10 +100,11 @@ export class Island {
         vec3 c = uGround * (0.85 + 0.3 * n);
         // tracks in snow: pressed snow is packed and shadowed, with a paler ridge pushed up along its edge
         float tr = texture2D(uTrack, muv).r * uTrackDepth;
-        // soft light and shade over the snow cover, so it reads as uneven drifts instead of flat paint
-        vec3 cover = mix(vec3(0.72, 0.79, 0.95), vec3(0.9, 0.93, 1.0), smoothstep(0.3, 0.7, bgNoise(vXZ * 0.8 + 11.0) * 0.65 + bgNoise(vXZ * 2.6) * 0.35));
+        // an almost even snow cover in the same colour as the drift sheet (snow.js): stronger mottling read as
+        // stains wherever erased plants uncovered the ground
+        vec3 cover = mix(vec3(0.87, 0.905, 0.99), vec3(0.9, 0.93, 1.0), bgNoise(vXZ * 0.8 + 11.0));
         vec3 snow = mix(cover, vec3(0.58, 0.66, 0.86), tr) + vec3(0.07, 0.06, 0.0) * smoothstep(0.05, 0.2, tr) * smoothstep(0.5, 0.2, tr);
-        c = mix(c, snow, min(uSnow * 1.15, 1.0) * (1.0 - 0.25 * tr));
+        c = mix(c, snow, min(uSnow * 1.3, 1.0) * (1.0 - 0.25 * tr)); // winter (0.8) covers the ground completely: no tint showing through
         c = mix(c, soil, smoothstep(0.3, 0.6, texture2D(uDirt, muv).r + (n - 0.5) * 0.25));
         float wet = texture2D(uWater, muv).r;
         c = mix(c, vec3(0.5, 0.42, 0.27), smoothstep(0.1, 0.3, wet) * 0.75); // sandy shore

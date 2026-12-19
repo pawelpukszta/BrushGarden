@@ -29,14 +29,17 @@ export class Breeze {
     this.alive = false;
   }
 
-  /** on: pointer is over the island at (cx, cz), moving with velocity (vx, vz) in units per second. */
-  update(dt, on, cx, cz, vx, vz) {
+  /**
+   * on: pointer is over the island at (cx, cz), moving with velocity (vx, vz) in units per second.
+   * fillScale: multiplies the time tracks in snow take to fill in (below 1 = they vanish sooner).
+   */
+  update(dt, on, cx, cz, vx, vz, fillScale = 1) {
     const B = BREEZE, s = this.state, d = this.data, speed = Math.hypot(vx, vz);
     const amp = on ? B.idle + B.speed * Math.min(speed, 12) * 0.12 : 0;
     U.uTrackDepth.value = SNOW.depth;
     U.uSnowLook.value.set(SNOW.caps, SNOW.drifts);
     // tracks are only pressed while snow lies on the ground; without snow old ones vanish in half a second
-    const snow = U.uSnow.value > 0.05, trackR = B.radius * SNOW.width, fill = dt / (snow ? SNOW.fill : 0.5);
+    const snow = U.uSnow.value > 0.05, trackR = B.radius * SNOW.width, fill = dt / (snow ? SNOW.fill * fillScale : 0.5);
     const tr = this.track, td = this.trackData;
     if (!amp && !this.alive) return;
     // blend between "fall away from the cursor" and "fall the way it moves"

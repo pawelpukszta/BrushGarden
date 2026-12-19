@@ -52,7 +52,8 @@ export class Snowdrifts {
     g.setIndex(idx);
     g.computeVertexNormals();
 
-    const mat = new THREE.MeshLambertMaterial({ color: 0xe4ebff });
+    const mat = new THREE.MeshLambertMaterial({ transparent: true }); // transparent: thin edges fade out, see below
+    mat.color.setRGB(0.89, 0.92, 1.0); // linear, matching the ground's snow cover in island.js so sheet and ground read as one surface
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uDrift: { value: this.map }, uWater: { value: island.water.texture }, uTrack: U.uTrack, uIce: U.uIce, uSnowLook: U.uSnowLook });
       s.vertexShader = /* glsl */ `
@@ -70,8 +71,12 @@ export class Snowdrifts {
                                            (driftH(dW - vec2(0.0, 0.25)) - driftH(dW + vec2(0.0, 0.25))) * dGrow));`)
         // sunk a hair so the sheet never z-fights with the ground where it is thin
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(dW.x, vDriftH - 0.01, dW.y);');
-      // where there is no drift the sheet is not drawn at all: the ground, with its own snow and tracks, shows
-      s.fragmentShader = 'varying float vDriftH;\n' + s.fragmentShader.replace('void main() {', 'void main() {\n  if (vDriftH < 0.012) discard;');
+      // where there is no drift the sheet is not drawn at all (the ground, with its own snow and tracks, shows),
+      // and a thin sheet fades in instead of starting at a hard line: no outline around a drift, and no
+      // jagged cut where the pointer track or the eraser has pressed it down
+      s.fragmentShader = 'varying float vDriftH;\n' + s.fragmentShader
+        .replace('void main() {', 'void main() {\n  if (vDriftH < 0.003) discard;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.0, 0.08, vDriftH);');
     };
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.frustumCulled = false;

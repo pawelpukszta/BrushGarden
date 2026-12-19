@@ -528,7 +528,8 @@ function updateBreeze(dt) {
     cursor.vz += ((z - cursor.z) / dt - cursor.vz) * 0.25;
   } else cursor.vx = cursor.vz = 0; // pointer just arrived or left: no phantom fling
   Object.assign(cursor, { x, z, on });
-  breeze.update(dt, on, x, z, cursor.vx, cursor.vz);
+  // the eraser sweeps large areas, so while it is selected tracks in snow fill in 5 times faster (about 4 s)
+  breeze.update(dt, on, x, z, cursor.vx, cursor.vz, tool.id === 'eraser' ? 0.2 : 1);
   U.uBreeze.value.set(BREEZE.jitter, BREEZE.strength, BREEZE.bend, BREEZE.flutter);
 }
 

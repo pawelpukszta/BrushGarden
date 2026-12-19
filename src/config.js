@@ -70,7 +70,7 @@ export const WIND = Object.fromEntries(Object.entries(WIND_TUNING).map(([k, v]) 
 export const SNOW_TUNING = {
   width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],
   depth: [1, 0, 1, 'How strongly a track shows: packed, shadowed snow and flattened grass. 0 = no tracks.'],
-  fill: [20.9, 3, 120, 'Seconds until a fresh track has filled in with snow again.'],
+  fill: [20, 3, 120, 'Seconds until a fresh track has filled in with snow again.'],
   caps: [1, 0, 1.5, 'How much extra snow sits on whatever faces the sky: rock tops, branches, leaf clumps, grass tips. 0 = an even dusting.'],
   drifts: [1, 0, 2.5, 'Height of the snowdrifts: open mounds and the ones blown against trees, bushes and rocks. 0 = none.'],
 };

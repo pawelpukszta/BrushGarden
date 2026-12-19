@@ -261,7 +261,8 @@ Kept in `docs/poc/index.html`.
   - Tracks in snow (done, tuned by the author): while snow lies on the ground (winter, or
     snowfall in any season) the cursor presses a track into it. A second, slow 128 x 128 field in
     `breeze.js`, updated in the same pass as the lean field: pressed at once, filled in again over
-    `fill` seconds. The ground shader draws packed, shadowed snow with a pale ridge; grass and small
+    `fill` seconds (in a fifth of that, about 4 seconds, while the eraser is selected, because it sweeps large areas).
+    The ground shader draws packed, shadowed snow with a pale ridge; grass and small
     plants in a track stay flattened and lose their snow. Width, depth and fill time are live
     sliders in the developer panel (`SNOW_TUNING`). Not done: tracks do not fill faster in snowfall.
   - Winter water (built and published; icicles lengthened at the author's request): in winter ponds freeze into a still sheet of
@@ -271,14 +272,16 @@ Kept in `docs/poc/index.html`.
     ripple bands now follow the shoreline. Icicle length, thickness and shelf height are live sliders
     in the developer panel (`ICE_TUNING`).
   - Deep winter (built and published; third drift version, which the author called "not bad"; decision D12): snow caps on whatever faces the
-    sky (rock tops, branches, leaf clumps, grass tips), light and shade over the ground cover, and
+    sky (rock tops, branches, leaf clumps, grass tips), an even snow cover on the ground in the same
+    colour as the drifts (so erasing plants uncovers clean snow, not stains), and
     snowdrifts (`src/snow.js`) that swell in winter: 20 wide, lumpy mounds on open ground plus one
     wind-blown drift against every tree, bush and rock, short on the windward side with a long tail
     downwind, deep enough to bury the foot of the obstacle. Every drift starts and ends with zero
     slope. All drifts are summed into one 128 x 128 height map, so neighbours melt into a single
     surface with a smooth saddle between their crests; the map displaces one polar grid whose outer
     ring is the island outline, so the snow ends exactly at the rim. It stays off water and the
-    pointer track carves a groove in it.
+    pointer track carves a groove in it. Thin parts of the sheet fade in, so a drift has no outline
+    and a pressed track has no hard edge.
     `caps` and `drifts` sliders sit with the track sliders (`SNOW_TUNING`).
   - Wind streaks: a small pool of white ribbons that sweep past in strong wind.
   - Living weather: rain and snow come and go on their own, derived from slowly drifting
