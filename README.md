@@ -17,7 +17,10 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
 - **Lay paths:** trodden dirt or stepping stones.
 - **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
-- **Change the mood:** time of day (or an automatic day cycle), four seasons, rain, snow, mist and wind.
+- **Change the mood:** time of day (or an automatic day cycle), rain, snow, mist and wind.
+- **Four seasons with a character of their own:** short fresh grass and butterflies in spring, full bloom and
+  fireflies on calm summer evenings, yellow, orange and brown in autumn, snow, drifts and bare trees in winter.
+  Leaves fly off the trees when autumn and winter arrive.
 - **Touch it:** grass lies down under your cursor and slowly stands back up, leaving a fading trail.
   In the snow the cursor leaves tracks that slowly fill in again.
 - **Watch it live:** clouds drift below the island, butterflies visit by day, moths circle the lights at night,
@@ -50,7 +53,7 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 | `[` and `]` | Brush size |
 | `D` | Day / night |
 | `Ctrl+Z` | Undo |
-| `` ` `` (backquote) | Developer panel: FPS, frame time, draw calls, triangles and more, each with a short explanation, plus live tuning sliders for the pointer breeze. Also `?dev` in the address. |
+| `` ` `` (backquote) | Developer panel: FPS, frame time, draw calls, triangles and more, each with a short explanation, plus live tuning sliders for the pointer trail, waterfalls, tilt-shift, wind, snow and icicles. Also `?dev` in the address. |
 
 ## Project layout
 
@@ -62,8 +65,10 @@ src/
   garden.js           model loading and instanced pools
   island.js           island shape, ground / water masks, cliff
   sky.js              time of day, seasons, weather, fireflies, lights
-  fx.js               clouds, planting bursts, loose leaves, butterflies and moths
-  breeze.js           pointer trail: lean field that presses plants down under the cursor
+  fx.js               clouds, planting bursts, falling leaves, butterflies and moths
+  breeze.js           pointer trail: lean field that presses plants down under the cursor; tracks in snow
+  waterfall.js        waterfalls at the island rim, icicles in winter
+  snow.js             winter snowdrifts
   devpanel.js         developer panel with live performance meters and tuning sliders
   audio.js            procedural music and sound
   ui.js               toolbar and panels (generated from config)
@@ -121,9 +126,8 @@ checks that the garden was restored and that the developer panel reports live nu
 
 ## Roadmap
 
-Done so far: the foundation (M1), the look-and-feel pass (M2) and waterfalls (first part of M3).
-Planned next in M3:
-wind streaks, living weather, more plants and terrain. Later: importing your own models in
+Done so far: the foundation (M1), the look-and-feel pass (M2) and, from M3, waterfalls, the tilt-shift look,
+travelling wind and the winter and seasons pass. Planned next in M3: wind streaks, living weather, more plants and terrain. Later: importing your own models in
 **glTF / GLB**, **FBX** and **OBJ**. Current status and the full plan are in [docs/GDD.md](docs/GDD.md#status).
 
 ## Credits
