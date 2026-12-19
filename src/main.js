@@ -219,8 +219,11 @@ const BRUSH = {
   flower: {
     gap: (P) => P.size * 0.6,
     step(p, P) {
+      // out of season a flower would stay invisible until spring, so the brush refuses and says why
+      if (env.season === 3) return ui.toast('Flowers do not grow in winter. Change the season to plant them.');
+      const kinds = env.season === 2 ? [3] : [3, 4]; // autumn: late bloomers only
       scatter(p, P.size, Math.ceil(P.size * P.size * 4), (x, z) =>
-        place(`Flower_${pick([3, 4])}_${Math.random() < 0.25 ? 'Group' : 'Single'}`, x, z,
+        place(`Flower_${pick(kinds)}_${Math.random() < 0.25 ? 'Group' : 'Single'}`, x, z,
           P.fsize * rnd(0.8, 1.15), { c: FLOWER_COLOURS[P.col] }));
       audio.pluck(7, 0.4, 0.04);
     },

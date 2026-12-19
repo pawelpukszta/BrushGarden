@@ -107,6 +107,18 @@ const storm = (intensity) => page.evaluate((intensity) => {
 assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
 await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1, intensity: 0.6 }));
 
+// flowers are out of season in winter: the brush refuses and says why
+await page.evaluate(() => { brushGarden.env.season = 3; });
+await tool('Flowers');
+const nf = await count();
+await page.mouse.click(cx + 120, cy + 40);
+assert.equal(await count(), nf, 'the flower brush plants nothing in winter');
+assert.match(await page.innerText('#toast'), /winter/, 'and a hint says why');
+await page.evaluate(() => { brushGarden.env.season = 1; });
+await page.mouse.click(cx + 120, cy + 40);
+assert.ok(await count() > nf, 'in summer it plants again');
+await page.keyboard.press('Control+z');
+
 // glow light preview: a live light under the cursor before any click
 await tool('Glow light');
 await page.mouse.move(cx + 60, cy + 20);

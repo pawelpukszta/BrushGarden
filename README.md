@@ -135,10 +135,14 @@ travelling wind, wind streaks, living weather, thunderstorms and the winter and 
 - 3D models: [Quaternius](https://quaternius.com), *Stylized Nature MegaKit*, CC0 1.0.
 - Rendering: [three.js](https://threejs.org), MIT.
 - Inspiration for the game as a whole (look, toolbar, brush idea): a video by developer PEEP on X,
-  <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden is a hobby re-creation of that concept.
+  <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden started as a hobby re-creation of that concept and is now growing its own character.
 - Ideas for upcoming atmosphere effects: [folio-2025 by Bruno Simon](https://github.com/brunosimon/folio-2025) (MIT).
 - Inspiration for the pointer trail (grass that lies down under the cursor and slowly rises):
   the *Interactive Trail System* in the [procedural grass lab by penev.tech](https://penev.tech/labs/grass),
   described in [Revisiting interaction systems: procedural grass](https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with).
   No code was taken from it; the effect here is an independent implementation.
 - Code written with help from Claude.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), and `vendor/three` is three.js (MIT).

@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.17 (19 December 2026). Living document: update it together with the code.
+Version 0.18 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -23,8 +23,8 @@ first-use work behind it now runs at boot, and the author confirmed the dip is g
 
 Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
 
-Open before wider publicity: licence for the code (no `LICENSE` file yet, see Open decisions), and
-whether the look should move away from the video that inspired it (see Inspirations).
+Decided on 19 December: the code is MIT (`LICENSE`), and the game gets its own character instead of
+following the video that inspired it (decision D15).
 
 ## 1. Vision
 
@@ -115,14 +115,17 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
 - **Seasons:** grass and ground tint, autumn leaf colours, leaf drop, snow cover, and a few drifting
   petals (spring), leaves (autumn) or snowflakes (winter). Evergreens ignore most of it.
 - **Seasonal character (author's rules):** every season has its own mood.
-  - Spring: everything wakes up. Fresh green grass and small plants are still short, tree crowns are
+  - Spring: everything wakes up. Fresh green grass and small plants are still short (60 percent of full height), tree crowns are
     not quite full, flowers bloom, butterflies appear.
   - Summer: full bloom, everything fully grown. Fireflies join in, on calm evenings only.
-  - Autumn: grass, bushes and deciduous trees turn straw yellow, orange and brown, each clump its own
+  - Autumn: colourful on purpose (the author: autumn can be beautiful too). Grass, bushes and deciduous
+    trees turn late green, yellow, orange, copper and brown in equal shares; tree and bush leaves also turn
+    red and burgundy (allowed by the author on 19 December, grass and stems stay without red), each clump its own
     shade. Fewer flowers: only the late bloomers (`late: true` in `MODELS`) remain. No butterflies,
     no fireflies.
   - Winter: snow and drifts first of all. Deciduous trees are bare; conifers keep their needles in a
-    darker, more muted green. No flowers, butterflies or fireflies. When winter arrives the trees
+    darker green. No flowers, butterflies or fireflies. The Flowers brush refuses to plant in winter and a
+    hint says why; in autumn it plants late bloomers only, so nothing is planted invisibly. When winter arrives the trees
     and bushes drop their leaves in a short flurry that sails off downwind, and the very same flurry
     plays when autumn arrives from spring or summer. Leaves fall at no other time (the author's
     rule): there is one leaf animation, small tumbling squares in orange, brown and red that start
@@ -156,7 +159,7 @@ black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC
 
 | What | Source | What we took from it |
 | --- | --- | --- |
-| The whole game: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
+| The starting point: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look (no longer the target, see D15) | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
 | Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`breeze.js`), written from scratch. |
 | Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL on r170, so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
 
@@ -497,11 +500,21 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** Shadows from the bolt can be added later (a second shadow map during a flash, one
   more effect for adaptive quality to drop). M6 can reuse the reduced-motion check.
 
+### D15: Own character; the inspiring video is a starting point, not the target
+
+- **Chosen by the author:** the game should move away from the look of the video it started from.
+  The video is one inspiration among others, and the measure of success is that the author likes
+  the game.
+- **Pros:** The game becomes recognisably its own, and nobody can call it a clone when it is shown
+  around. Design questions are settled by the author's taste, not by comparing with screenshots.
+- **Cons:** More design work (palette, UI, icons, island shapes) with no reference to copy from.
+- **Long term:** When a choice comes up, do not argue from "the video does it this way". The
+  hand-drawn icon set and other island shapes (M3) are the natural places to start diverging.
+
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
-| Licence for the code | MIT: simplest, anyone can reuse | GPL: forks must stay open | Hard to change once others contribute. Models stay CC0 either way. |
 | TypeScript | Stay with JS + JSDoc: no tooling | Migrate with Vite: safer refactors | Worth it once the codebase doubles or a second contributor joins. |
 | PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
 

@@ -20,7 +20,7 @@ const KEYS = [
 // spring, summer, autumn, winter
 const SEASONS = [
   // grow: height of grass and small plants; drop: share of deciduous leaf clumps missing
-  { grass: C(0xf0ffd0), ground: C(0x5f9a3a), autumn: 0, drop: 0.15, snow: 0, grow: 0.7, fall: { n: 90, col: C(0xffc4dc) } },
+  { grass: C(0xf0ffd0), ground: C(0x5f9a3a), autumn: 0, drop: 0.15, snow: 0, grow: 0.6, fall: { n: 90, col: C(0xffc4dc) } },
   { grass: C(0xffffff), ground: C(0x4f8f34), autumn: 0, drop: 0, snow: 0, grow: 1, fall: { n: 0, col: C(0xffffff) } },
   { grass: C(0xffd890), ground: C(0x8f6f38), autumn: 1, drop: 0.22, snow: 0, grow: 0.95, fall: { n: 110, col: C(0xf09030) } },
   { grass: C(0xc8dce8), ground: C(0x7f9a8a), autumn: 0.4, drop: 1, snow: 0.8, grow: 0.8, fall: { n: 60, col: C(0xffffff) } },

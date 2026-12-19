@@ -136,9 +136,15 @@ const FRAG_HEAD = /* glsl */ `
 uniform float uSnow, uAutumn, uIce;
 uniform vec3 uGrassTint;
 uniform vec2 uSnowLook;
-// autumn palette: yellow -> orange -> brown
+// autumn palette, in equal shares: late green -> yellow -> orange -> copper -> brown -> red -> burgundy
+// (the author wants a colourful autumn). Red and burgundy are for leaves only: grass and stems pass t * 0.667.
 vec3 bgAutumn(float t) {
-  return t < 0.4 ? mix(vec3(0.93, 0.74, 0.15), vec3(0.93, 0.5, 0.1), t / 0.4) : mix(vec3(0.93, 0.5, 0.1), vec3(0.5, 0.3, 0.12), (t - 0.4) / 0.6);
+  t *= 6.0;
+  // linear values: the sun multiplies them, so brown has to be this dark to still read as brown
+  vec3 a = vec3(0.3, 0.4, 0.03), b = vec3(0.87, 0.58, 0.03), c = vec3(0.79, 0.22, 0.013), d = vec3(0.48, 0.107, 0.021), e = vec3(0.26, 0.1, 0.024),
+    f = vec3(0.58, 0.032, 0.017), g = vec3(0.22, 0.013, 0.026);
+  return t < 1.0 ? mix(a, b, t) : t < 2.0 ? mix(b, c, t - 1.0) : t < 3.0 ? mix(c, d, t - 2.0) : t < 4.0 ? mix(d, e, t - 3.0)
+    : t < 5.0 ? mix(e, f, t - 4.0) : mix(f, g, t - 5.0);
 }
 varying vec3 vTint;
 varying float vGrad, vSeed, vTrack;
@@ -150,8 +156,8 @@ const FRAG_COLOR = /* glsl */ `
   vec3 bgAu = bgAutumn(fract(vSeed * 7.3 + vGrad * 0.5));
   diffuseColor.rgb = mix(vTint, bgAu, uAutumn * BG_DECID) * (0.78 + 0.44 * vGrad);
   #ifdef BG_EVERGREEN
-    // conifers keep their needles in winter, in a darker, more muted green
-    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 0.8, 0.72), uIce * 0.65) * (1.0 - 0.18 * uIce);
+    // conifers keep their needles in winter, in a darker green (the author's wording: darker, not greyer)
+    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * vec3(0.5, 0.82, 0.55), uIce * 0.65) * (1.0 - 0.32 * uIce);
   #endif
 #endif
 #ifdef BG_FLOWER
@@ -160,13 +166,13 @@ const FRAG_COLOR = /* glsl */ `
 #if defined(BG_GRAD) && !defined(BG_GRASS)
   diffuseColor.rgb *= mix(0.5, 1.1, vGrad);
   // bushes, ferns and stems turn with the season too
-  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 3.7 + 0.2)) * mix(0.4, 1.0, vGrad), uAutumn * 0.7);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 3.7 + 0.2) * 0.667) * mix(0.4, 1.0, vGrad), uAutumn * 0.7);
 #endif
 #ifdef BG_GRASS
   // the pack's grass atlas mixes autumn colours; paint our own base->tip gradient instead
   diffuseColor.rgb = vTint * mix(0.22, 1.15, vGrad) * (0.85 + 0.3 * vSeed) * uGrassTint;
   // autumn: every clump dries to its own straw yellow, orange or brown
-  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 5.1)) * mix(0.3, 1.05, vGrad), uAutumn * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 5.1) * 0.667) * mix(0.3, 1.05, vGrad), uAutumn * 0.8);
 #endif
 // snow settles on whatever faces the sky: caps on rocks and branches, clumps on leaves, more towards the tips of grass
 float bgUp = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
