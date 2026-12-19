@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { BREEZE, TILT, WIND, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
+import { BREEZE, TILT, SHAFT, WIND, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
 import { U } from './materials.js';
 import { loadModels, models, Garden } from './garden.js';
 import { Island, inside } from './island.js';
@@ -59,6 +59,31 @@ controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.55, 1.0));
+// Light shafts at dawn and dusk: one pass that smears the bright sky around the low sun along rays from it, so trees
+// and cliffs in front of the sun cut dark gaps into the glow. 24 taps; the pass is skipped at any other time of day.
+const shafts = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2() }, uShaft: { value: new THREE.Vector4() } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; uniform vec2 uSun; uniform vec4 uShaft; varying vec2 vUv; // uShaft = strength, length, threshold, decay
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec2 d = (uSun - vUv) * uShaft.y / 24.0;
+      vec2 p = vUv + d * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); // dither hides the steps
+      vec3 acc = vec3(0.0);
+      float w = 1.0;
+      for (int i = 0; i < 24; i++) {
+        acc += max(texture2D(tDiffuse, p).rgb - uShaft.z, 0.0) * w;
+        p += d;
+        w *= uShaft.w;
+      }
+      gl_FragColor = vec4(c.rgb + acc * uShaft.x / 24.0, c.a);
+    }`,
+});
+shafts.enabled = false;
+composer.addPass(shafts);
+let shaftsOk = true; // adaptive quality may switch them off for good
+const sunOnScreen = new THREE.Vector3();
 // Tilt-shift: one pass that blurs towards the top and bottom of the screen (miniature look).
 // 16 taps on a golden-angle spiral; pixels inside the sharp band exit early and cost one read.
 const tilt = new ShaderPass({
@@ -522,7 +547,7 @@ function initUI() {
 // ---- frame loop ---------------------------------------------------------------------------------
 let last = performance.now(), frameNo = 0, slow = 0, wasNight = null;
 
-/** 60 fps guard: when frames stay slow, lower the resolution, then drop tilt-shift, then bloom, then shadows. */
+/** 60 fps guard: when frames stay slow, lower the resolution, then drop light shafts (if showing), tilt-shift, bloom and shadows. */
 function adaptQuality(dt) {
   slow = dt > 1 / 48 ? slow + dt : Math.max(0, slow - dt * 0.5);
   if (slow < 2.5) return;
@@ -530,7 +555,8 @@ function adaptQuality(dt) {
   if (pixelRatio > 0.8) {
     pixelRatio = Math.max(0.8, pixelRatio * 0.8);
     resize();
-  } else if (tilt.enabled) tilt.enabled = false;
+  } else if (shafts.enabled) shaftsOk = false;
+  else if (tilt.enabled) tilt.enabled = false;
   else if (bloom) bloom = false; // shortcut: without bloom the composer is skipped, so tilt-shift needs bloom's render path
   else sky.sun.castShadow = false;
 }
@@ -605,6 +631,14 @@ function frame(now) {
   ring.scale.setScalar(THREE.MathUtils.lerp(ring.scale.x, target * (painting ? 0.94 : 1), 0.25));
 
   tilt.uniforms.uTilt.value.set(TILT.blur, TILT.focus, TILT.band, TILT.falloff);
+  // light shafts: only while the sun is low, in front of the camera and not far off screen; weaker in rain, snow and mist
+  const sy = sky.sunDir.y, S = THREE.MathUtils.smoothstep;
+  const sv = sunOnScreen.copy(sky.sunDir).multiplyScalar(80).add(camera.position).project(camera);
+  const shaft = !shaftsOk || sv.z > 1 ? 0 : SHAFT.strength * S(sy, -0.02, 0.08) * (1 - S(sy, 0.3, 0.5))
+    * (1 - S(Math.max(Math.abs(sv.x), Math.abs(sv.y)), 1, 2)) * (1 - 0.8 * (sky.w ? sky.wi : 0));
+  shafts.enabled = shaft > 0.01;
+  shafts.uniforms.uSun.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5);
+  shafts.uniforms.uShaft.value.set(shaft, SHAFT.length, SHAFT.threshold, SHAFT.decay);
   renderer.shadowMap.needsUpdate = frameNo++ % 2 === 0;
   render();
   dev.end(raw);
@@ -625,11 +659,11 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   drifts = new Snowdrifts(scene, island, garden);
   resize();
   initUI();
-  dev = createDevPanel({ renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom, tilt: tilt.enabled && bloom }) });
+  dev = createDevPanel({ renderer, garden, sky, falls, state: () => ({ pixelRatio, bloom, tilt: tilt.enabled && bloom, shafts: shafts.enabled && bloom }) });
   if (saved) restore(saved); else starter();
   startBtn.disabled = false;
   startBtn.textContent = 'Enter the garden';
-  window.brushGarden = { frame, garden, island, sky, fx, falls, drifts, tilt, breeze, env, renderer, BRUSH, undo }; // console / test access
+  window.brushGarden = { frame, garden, island, sky, fx, falls, drifts, tilt, shafts, breeze, env, renderer, BRUSH, undo }; // console / test access
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);

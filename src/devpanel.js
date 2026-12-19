@@ -1,7 +1,7 @@
 // Developer panel: live performance meters with a one-line note on what each one means.
 // It also hosts live tuning sliders for effects that need a human eye (pointer breeze).
 // Hidden by default. Toggle with the ` (backquote) key, or open the game with ?dev.
-import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING } from './config.js';
+import { TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, BREEZE, BREEZE_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING } from './config.js';
 
 const TUNING_KEY = 'brush-garden-tuning-3'; // bump when the set of tunables changes
 
@@ -33,7 +33,7 @@ export function createDevPanel({ renderer, garden, sky, falls, state }) {
       'Stretches of the rim where painted water spills over. All falls share two draw calls; the rim is rescanned only when water changes.'],
     ['Resolution', () => `${renderer.domElement.width} x ${renderer.domElement.height} (pixel ratio ${state().pixelRatio.toFixed(2)})`,
       'Size of the rendered image. The game lowers the pixel ratio by itself when frames stay slow.'],
-    ['Effects', () => `tilt-shift ${state().tilt ? 'on' : 'off'}, bloom ${state().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}`,
+    ['Effects', () => `tilt-shift ${state().tilt ? 'on' : 'off'}, bloom ${state().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}, light shafts ${state().shafts ? 'on' : 'off'}`,
       'The three most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
     ['GPU resources', () => `${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs.length} shaders`,
       'Objects kept in GPU memory. These should stay flat while you paint; steady growth means a leak.'],
@@ -75,6 +75,7 @@ export function createDevPanel({ renderer, garden, sky, falls, state }) {
   tuning('Pointer trail', TUNING_KEY, BREEZE_TUNING, BREEZE);
   tuning('Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
   tuning('Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT);
+  tuning('Light shafts', 'brush-garden-shaft-1', SHAFT_TUNING, SHAFT);
   tuning('Travelling wind', 'brush-garden-wind-1', WIND_TUNING, WIND);
   tuning('Wind streaks', 'brush-garden-streak-1', STREAK_TUNING, STREAK);
   tuning('Living weather', 'brush-garden-weather-1', WEATHER_TUNING, WEATHER);

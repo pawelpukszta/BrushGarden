@@ -47,6 +47,15 @@ export const ICE_TUNING = {
 };
 export const ICE = Object.fromEntries(Object.entries(ICE_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Light shafts (main.js): at dawn and dusk the glow around the low sun is smeared along rays from it.
+export const SHAFT_TUNING = {
+  strength: [1, 0, 3, 'Brightness of the shafts. 0 = off.'],
+  length: [0.9, 0.2, 1.5, 'How far the rays reach, as a fraction of the way from a pixel to the sun.'],
+  threshold: [1, 0.3, 3, 'Only sky brighter than this throws shafts. Lower = wider, hazier glow; higher = only the sun itself.'],
+  decay: [0.95, 0.8, 1, 'How quickly a ray fades with distance from the pixel. 1 = no fading.'],
+};
+export const SHAFT = Object.fromEntries(Object.entries(SHAFT_TUNING).map(([k, v]) => [k, v[0]]));
+
 // Tilt-shift (main.js): blur at the top and bottom of the screen so the island reads as a miniature.
 export const TILT_TUNING = {
   blur: [0.98, 0, 3, 'Blur radius at the very top and bottom, in percent of the screen height. 0 = off.'],

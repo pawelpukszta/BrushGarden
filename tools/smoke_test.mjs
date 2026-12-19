@@ -143,6 +143,20 @@ await page.mouse.up();
 const n1 = await count();
 assert.ok(n1 < n0, 'eraser removes plants');
 
+// light shafts: with the camera lowered towards the horizon, on while a low sun is in view, never at noon
+await page.mouse.move(cx, 520);
+await page.mouse.down({ button: 'right' });
+await page.mouse.move(cx, 330, { steps: 4 });
+await page.mouse.up({ button: 'right' });
+const shaftsAt = (time) => page.evaluate((time) => {
+  const g = brushGarden, was = { time: g.env.time, sunAz: g.env.sunAz }, on = [];
+  g.env.time = time;
+  for (let az = 0; az < 360; az += 45) { g.env.sunAz = az; g.frame(performance.now()); on.push(g.shafts.enabled); }
+  Object.assign(g.env, was);
+  return on.some(Boolean);
+}, time);
+assert.deepEqual([await shaftsAt(6.8), await shaftsAt(12)], [true, false], 'light shafts appear at dawn only');
+
 await frame();
 await page.waitForTimeout(1600); // autosave debounce
 await page.reload();

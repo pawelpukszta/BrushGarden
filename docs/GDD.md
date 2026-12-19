@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.18 (19 December 2026). Living document: update it together with the code.
+Version 0.19 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,11 +9,16 @@ Version 0.18 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Next: light shafts, hand-drawn icons, terrain brush, bigger islands, props. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Built, waiting for the author's verdict: light shafts at dawn and dusk. Next, in the author's order: terrain brush, bigger islands, then GUI and UI work (icons) at the end of M3. |
 | M4 to M7 | Planned. |
 
-Left in M3: light shafts, hand-drawn icons, terrain brush, bigger islands, props (lanterns, fences,
-benches). Done: the atmosphere pass, the glow light preview and the rest of the pack.
+Left in M3, in the order the author set on 19 December: terrain brush, then bigger islands; GUI and
+UI work (hand-drawn icons, own look, see D15) comes last. Props (lanterns, fences, benches) wait for
+models. Done: the atmosphere pass, the glow light preview, the rest of the pack, light shafts.
+
+Planned by the author, no date: recorded sound files (`.mp3`) for the interface (clicks), for the
+garden (rustling when the pointer crosses grass, forest hum, waterfall) and possibly music tracks.
+See D6 for what that changes.
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
 at 1912 x 1068 with six glow lights, bloom and shadows on. Waterfalls at the tuned
@@ -173,7 +178,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, glow preview, erase, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, flowers in winter, glow preview, erase, light shafts, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -189,12 +194,13 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
 | Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `snow.js` |
 | Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `main.js` |
+| Light shafts | 1 full-screen pass, 25 texture reads per pixel, only while a low sun is in view | shader in `main.js` |
 | Shadow map | 2048 px, updated every other frame | `main.js` loop |
 | Per-frame CPU | independent of object count | GPU animation only |
 | Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
 
 If frames stay slow for a few seconds the game lowers the render resolution step by step, then
-turns tilt-shift off, then bloom and finally shadows (`adaptQuality`).
+turns off light shafts (if they are showing), tilt-shift, then bloom and finally shadows (`adaptQuality`).
 
 ## 8. Milestones
 
@@ -236,7 +242,12 @@ Kept in `docs/poc/index.html`.
 
 ### M3: More to paint (in progress)
 
-- Soft light shafts at dawn and dusk (moved from M2: needs a screen-space pass to look right).
+- Soft light shafts at dawn and dusk (built, waiting for the author's verdict; decision D16): while
+  the sun is low (from the horizon to about 25 degrees up) and in front of the camera, one pass
+  between bloom and tilt-shift smears the bright sky around the sun along rays from it, so trees and
+  cliffs in front of the sun cut dark gaps into the glow. They show when the camera looks towards the
+  horizon and fade as the sun leaves the screen; rain, snow and mist weaken them. Strength, length,
+  threshold and decay are live sliders in the developer panel (`SHAFT_TUNING`).
 - Hand-drawn icon set (moved from M2: needs an illustrator or a dedicated pass).
 - Waterfalls (done, tuned by the author): where painted water reaches the island rim, it spills over the edge.
   - Detection: sample the water mask along the rim (`edgeR()`); each contiguous wet stretch becomes
@@ -418,6 +429,9 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Pros:** Zero bytes to download, no licences, never loops audibly, reacts to weather and time.
 - **Cons:** Sounds simple; no recorded instruments or nature recordings.
 - **Long term:** The `GardenAudio` buses (music, sounds) stay if recorded tracks replace the synth.
+  The author plans to add `.mp3` files (interface clicks, rustling grass, forest, waterfall, maybe
+  music): they add download size and need a licence note per file in the README, and the synth can
+  stay as the fallback while a file loads or is missing.
 
 ### D7: Autosave to localStorage
 
@@ -510,6 +524,20 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Cons:** More design work (palette, UI, icons, island shapes) with no reference to copy from.
 - **Long term:** When a choice comes up, do not argue from "the video does it this way". The
   hand-drawn icon set and other island shapes (M3) are the natural places to start diverging.
+
+### D16: Light shafts as a screen-space radial blur of the sky around the sun
+
+- **Pros:** One pass, no extra render of the scene and no change to any material. Costs nothing
+  outside dawn and dusk, or when the sun is behind the camera: the pass is skipped. Occlusion comes
+  for free from the picture itself, so every model, present and future, cuts the light.
+- **Cons:** Screen-space only: with the sun off screen the shafts fade out, and from the default
+  high camera they are rarely seen until the player looks towards the horizon. 25 texture reads per
+  pixel while showing. Bright things other than the sky (glow orbs, fireflies) smear a little too.
+  They live in the bloom composer, like tilt-shift: no bloom, no shafts.
+- **Rejected:** volumetric cones or cards in the scene (they look fake from above and need
+  per-tree placement); a separate occlusion render (twice the draw calls at dawn and dusk).
+- **Long term:** Moon shafts or shafts from glow lights would reuse the same pass with another
+  source point. A terrain brush changes nothing here.
 
 ### Open decisions for the developer
 
