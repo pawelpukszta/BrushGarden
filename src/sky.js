@@ -1,7 +1,9 @@
 // Atmosphere: time of day, seasons, weather particles, fireflies and pooled glow lights.
 // `env` is the single source of truth and is what gets saved.
 import * as THREE from 'three';
-import { MAX_GLOWS, MAX_FIREFLIES, WEATHER, STORM, GLOW } from './config.js';
+import { MAX_GLOWS, MAX_FIREFLIES, WEATHER, STORM, GLOW, ISLAND_R, MASK_HALF } from './config.js';
+
+const BOX = 2 * MASK_HALF + 4; // rain and snow fall in a box this wide, a little wider than the island
 import { U } from './materials.js';
 
 const C = (h) => new THREE.Color(h);
@@ -63,7 +65,8 @@ export class Sky {
     this.sun = new THREE.DirectionalLight(0xffffff, 2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 70 });
+    const sh = ISLAND_R + 3; // the shadow map covers the island and what overhangs its rim
+    Object.assign(this.sun.shadow.camera, { left: -sh, right: sh, top: sh, bottom: -sh, near: 1, far: 70 });
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
     scene.add(this.hemi, this.sun, this.sun.target);
@@ -96,7 +99,7 @@ export class Sky {
     // --- precipitation / drifting petals & leaves: one Points cloud animated in the vertex shader
     const N = 3500, pp = new Float32Array(N * 3), ps = new Float32Array(N);
     for (let i = 0; i < N; i++) {
-      pp.set([(Math.random() - 0.5) * 26, Math.random() * 16, (Math.random() - 0.5) * 26], i * 3);
+      pp.set([(Math.random() - 0.5) * BOX, Math.random() * 16, (Math.random() - 0.5) * BOX], i * 3);
       ps[i] = Math.random();
     }
     const pg = new THREE.BufferGeometry();
@@ -115,7 +118,7 @@ export class Sky {
           float lean = uStreak > 0.5 ? 0.25 : 1.0;
           p.xz += uWindDir * uWind * lean * (12.0 - p.y) * 0.35
                 + (1.0 - uStreak) * vec2(sin(uTime * 0.9 + aSeed * 40.0), cos(uTime * 0.7 + aSeed * 23.0)) * 0.5;
-          p.xz = mod(p.xz + 13.0, 26.0) - 13.0;
+          p.xz = mod(p.xz + ${(BOX / 2).toFixed(1)}, ${BOX.toFixed(1)}) - ${(BOX / 2).toFixed(1)};
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_PointSize = uSize * (0.6 + 0.8 * aSeed) * uScale / -mv.z;
           gl_Position = projectionMatrix * mv;

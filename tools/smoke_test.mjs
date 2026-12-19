@@ -107,6 +107,15 @@ const storm = (intensity) => page.evaluate((intensity) => {
 assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
 await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1, intensity: 0.6 }));
 
+// tall grass painted over short grass replaces it instead of piling on top
+const grassAt = () => page.evaluate(() => brushGarden.garden.query(-4, -4, 0.7, (c) => c === 'grass').map((it) => it.m.endsWith('Short')));
+await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); g.BRUSH.grass.step({ x: -4, z: -4 }, { size: 1, len: 0, kind: 0 }); });
+const short = (await grassAt()).length;
+assert.ok(short > 0, 'short grass is planted');
+await page.evaluate(() => brushGarden.BRUSH.grass.step({ x: -4, z: -4 }, { size: 1, len: 1, kind: 0 }));
+assert.ok((await grassAt()).every((isShort) => !isShort), 'tall grass painted over short grass replaces it');
+await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); });
+
 // terrain: the brush raises a hill, a tree planted on it stands on the ground, undo flattens it again
 const peak = () => page.evaluate(() => brushGarden.island.h.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
 await tool('Terrain');
@@ -163,13 +172,14 @@ await page.mouse.move(cx, 5); // onto the sky
 await frame();
 assert.equal(await lit(), g0, 'the preview goes out when the cursor leaves the island');
 
+const beforeErase = await count();
 await tool('Eraser');
 await page.mouse.move(cx - 200, cy);
 await page.mouse.down();
 await page.mouse.move(cx + 200, cy, { steps: 20 });
 await page.mouse.up();
 const n1 = await count();
-assert.ok(n1 < n0, 'eraser removes plants');
+assert.ok(n1 < beforeErase, 'eraser removes plants');
 
 // dragging the sky with the left button orbits the camera (OrbitControls state 0 = rotating)
 await page.mouse.move(60, 90);
@@ -202,6 +212,19 @@ assert.match(await page.innerText('#dev'), /Triangles drawn\s+[\d,]+/, 'develope
 await page.fill('#dev input[aria-label="radius"]', '2.5');
 assert.equal(await page.evaluate(() => brushGarden.sky && JSON.parse(document.querySelector('#dev textarea').value).radius), 2.5, 'tuning sliders drive the trail values');
 assert.match(await page.innerText('#dev'), /tilt-shift on/, 'tilt-shift pass is running');
+// new island in another size: the page loads again with a larger, empty island
+const reach = () => page.evaluate(() => { const p = brushGarden.island.top.geometry.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; });
+const r1 = await reach();
+await page.click('#start'); // the page was loaded again above
+await tool('Island');
+await page.click('#panel button:has-text("New island")');
+await page.click('#newIsland button[value=""]');
+assert.equal(await count(), n1, '"Keep my garden" changes nothing');
+await page.click('#panel button:has-text("New island")');
+await Promise.all([page.waitForNavigation(), page.click('#newIsland button[value="2"]')]);
+await ready();
+assert.ok(await reach() > r1 * 1.25, 'the large island is larger');
+assert.equal(await count(), 0, 'and starts empty');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

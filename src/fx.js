@@ -2,7 +2,9 @@
 // wind-blown leaves and wind streaks, butterflies by day and moths around glow lights at night.
 // Everything is a point sprite animated in its vertex shader; the CPU only writes on emit.
 import * as THREE from 'three';
-import { MAX_GLOWS, STREAK } from './config.js';
+import { MAX_GLOWS, STREAK, ISLAND_K } from './config.js';
+
+const K = ISLAND_K.toFixed(3); // clouds, butterflies and wind streaks spread with the island
 import { U } from './materials.js';
 
 const N_CLOUD = 72, N_BURST = 1024, N_BUTTERFLY = 6, N_MOTH = 10, N_STREAK = 12, STREAK_SEG = 24;
@@ -16,7 +18,7 @@ export class Fx {
     const cp = new Float32Array(N_CLOUD * 4);
     for (let i = 0; i < N_CLOUD; i++) {
       const cluster = i % 8, a = cluster * 0.785 + Math.sin(cluster * 7.1) * 0.3 + (Math.random() - 0.5) * 0.35;
-      cp.set([a, 14 + 9 * Math.abs(Math.sin(cluster * 3.3)) + Math.random() * 2.5, -3 - 5 * Math.abs(Math.sin(cluster * 5.7)) - Math.random() * 1.2, 3 + Math.random() * 3.5], i * 4);
+      cp.set([a, (14 + 9 * Math.abs(Math.sin(cluster * 3.3))) * ISLAND_K + Math.random() * 2.5, -3 - 5 * Math.abs(Math.sin(cluster * 5.7)) - Math.random() * 1.2, 3 + Math.random() * 3.5], i * 4);
     }
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N_CLOUD * 3), 3));
@@ -98,7 +100,7 @@ export class Fx {
         uniform float uTime, uWind; uniform vec2 uWindDir; uniform vec4 uStreak; uniform vec3 uStreak2; varying vec2 vA;
         float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
         vec3 lane(float d, vec3 r) { // d = distance travelled along the wind, 0 above the island centre
-          vec2 xz = uWindDir * d + vec2(-uWindDir.y, uWindDir.x) * ((r.x - 0.5) * 20.0 + sin(d * 0.3 + r.y * 6.283) * 1.3);
+          vec2 xz = uWindDir * d + vec2(-uWindDir.y, uWindDir.x) * ((r.x - 0.5) * 20.0 * ${K} + sin(d * 0.3 + r.y * 6.283) * 1.3);
           return vec3(xz.x, 0.5 + r.z * uStreak2.z + sin(d * 0.45 + r.x * 6.283) * 0.35, xz.y);
         }
         void main() {
@@ -142,8 +144,8 @@ export class Fx {
           float t = uTime * (0.25 + 0.2 * aSeed.x) + aSeed.y * 50.0;
           vec3 p;
           if (aSeed.w < 0.5) { // butterfly: lazy loops over the meadow with little hops
-            p = vec3(sin(t * 0.9 + aSeed.z * 6.0) * (2.0 + 4.5 * aSeed.x), 0.7 + 0.5 * sin(t * 3.1) + 0.25 * sin(t * 11.0),
-                     cos(t * 0.7 + aSeed.x * 9.0) * (2.0 + 4.5 * aSeed.y));
+            p = vec3(sin(t * 0.9 + aSeed.z * 6.0) * (2.0 + 4.5 * aSeed.x) * ${K}, 0.7 + 0.5 * sin(t * 3.1) + 0.25 * sin(t * 11.0),
+                     cos(t * 0.7 + aSeed.x * 9.0) * (2.0 + 4.5 * aSeed.y) * ${K});
             vA = uDay * uFly.x;
             vC = aSeed.z < 0.33 ? vec3(1.0, 0.95, 0.8) : aSeed.z < 0.66 ? vec3(1.0, 0.75, 0.2) : vec3(0.55, 0.7, 1.0);
           } else { // moth: tight, jittery orbit around one glow light

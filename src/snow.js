@@ -8,12 +8,12 @@
 // Purely visual: painting hits the ground under the snow. The map is rebuilt only in winter, when the
 // garden or the wind direction changes.
 import * as THREE from 'three';
-import { MASK_HALF, MODELS } from './config.js';
+import { MASK_HALF, MODELS, ISLAND_K } from './config.js';
 import { U } from './materials.js';
 import { NOISE, edgeR, polarGrid } from './island.js';
 
 const RES = 128, CELL = (2 * MASK_HALF) / RES;
-const FREE = 20, MAX = 220;  // shortcut: at most 200 obstacles get a drift, raise MAX if big gardens look bare
+const FREE = Math.round(20 * ISLAND_K * ISLAND_K), MAX = FREE + 200;  // shortcut: at most 200 obstacles get a drift, raise MAX if big gardens look bare
 const H_MAX = 0.75;          // overlapping drifts saturate softly towards this height
 // drift radius and height per unit of item scale
 const SIZE = { tree: [0.95, 0.36], rock: [0.7, 0.26], plant: [0.65, 0.22] };

@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { BREEZE, TILT, SHAFT, WIND, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
+import { BREEZE, TILT, SHAFT, WIND, TOOLS, MODELS, TRI_BUDGET, MAX_GLOWS, MAX_FIREFLIES, SAVE_KEY, SIZE_KEY, ISLAND_SIZE, ISLAND_K, LEAF_COLOURS, FLOWER_COLOURS, GLOW_COLOURS } from './config.js';
 import { U } from './materials.js';
 import { loadModels, models, Garden } from './garden.js';
 import { Island, inside, H_UP, H_DOWN } from './island.js';
@@ -47,9 +47,9 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 250);
-camera.position.set(0, 12.5, 20);
+camera.position.set(0, 12.5 * ISLAND_K, 20 * ISLAND_K);
 const controls = new OrbitControls(camera, canvas);
-Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 7, maxDistance: 38, maxPolarAngle: Math.PI * 0.49 });
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 7, maxDistance: 38 * ISLAND_K, maxPolarAngle: Math.PI * 0.49 });
 controls.target.set(0, 0.3, 0);
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
@@ -123,6 +123,7 @@ const render = () => (bloom ? composer.render() : renderer.render(scene, camera)
 const audio = new GardenAudio();
 const breeze = new Breeze();
 let island, garden, sky, fx, falls, drifts, ui, dev;
+const newIsland = document.getElementById('newIsland');
 
 // ---- brush helpers --------------------------------------------------------------
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -252,9 +253,14 @@ const BRUSH = {
   grass: {
     gap: (P) => P.size * 0.45,
     step(p, P) {
-      const m = (P.kind ? 'Grass_Wispy_' : 'Grass_Common_') + (P.len > 0.5 ? 'Tall' : 'Short');
+      const m = (P.kind ? 'Grass_Wispy_' : 'Grass_Common_') + (P.len > 0.5 ? 'Tall' : 'Short'), sy = 0.45 + 0.75 * P.len;
+      // grass well under the height being painted would be hidden by it and only cost triangles: take it out
+      // (the author's idea; it goes into the stroke's undo record like everything a brush removes)
+      for (const it of garden.query(p.x, p.z, P.size * 0.85, (c) => c === 'grass')) {
+        if (models[it.m].height * it.sy < models[m].height * sy * 0.6) { garden.remove(it); action?.rem.push(it); }
+      }
       scatter(p, P.size, Math.ceil(P.size * P.size * 9), (x, z) =>
-        place(m, x, z, rnd(1.2, 1.8), { sy: (0.45 + 0.75 * P.len) * rnd(0.8, 1.2), c: P.kind ? 0x5fb878 : undefined }));
+        place(m, x, z, rnd(1.2, 1.8), { sy: sy * rnd(0.8, 1.2), c: P.kind ? 0x5fb878 : undefined }));
       audio.pluck(4, 0.35, 0.04);
     },
   },
@@ -445,8 +451,8 @@ function restore(d) {
     if (!MODELS[m]) continue; // model removed from the game since this save
     for (const a of d.items[m]) garden.add({ m, x: a[0], z: a[1], y: island.height(a[0], a[1]), r: a[2], sx: a[3], sy: a[4], c: a[5] < 0 ? undefined : a[5], f: a[6] }, false);
   }
-  island.dirt.fromURL(d.dirt);
-  island.water.fromURL(d.water);
+  if (d.dirt) island.dirt.fromURL(d.dirt); // a new island of another size starts from a save without masks
+  if (d.water) island.water.fromURL(d.water);
   sky.fireflies = d.ff || [];
   sky.glows = d.glows || [];
   sky.syncLights();
@@ -454,11 +460,11 @@ function restore(d) {
 
 /** First visit: a small ready-made garden so the island never starts empty. */
 function starter() {
-  const V = (x, z) => new THREE.Vector3(x, 0, z);
+  const V = (x, z) => new THREE.Vector3(x * ISLAND_K, 0, z * ISLAND_K); // laid out for the medium island
   const pond = Array.from({ length: 16 }, (_, i) => V(-1.6 + Math.cos(i * 0.3927) * 2.1, 1.4 + Math.sin(i * 0.3927) * 1.3));
   island.water.fillPolygon(pond);
   pond.forEach((p, i) => { if (i > 6) BRUSH.rock.step(p, { rsize: 1 }); });
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 120 * ISLAND_K * ISLAND_K; i++) {
     const a = rnd(0, 6.283), r = rnd(0, 8);
     BRUSH.grass.step(V(Math.cos(a) * r, Math.sin(a) * r), { size: 1.3, len: Math.random(), kind: +(Math.random() < 0.3) });
   }
@@ -570,18 +576,33 @@ function initUI() {
         updateGhost(); // hides the ghost and the glow preview
         render(); // the drawing buffer is only readable right after a render
         Object.assign(document.createElement('a'), { href: canvas.toDataURL('image/png'), download: 'brush-garden.png' }).click();
-      } else if (confirm('Start a new, empty island? Your current garden will be lost.')) {
-        garden.clear();
-        island.dirt.clear();
-        island.water.clear();
-        island.setHeights(null);
-        sky.fireflies = [];
-        sky.glows = [];
-        sky.syncLights();
-        undoStack.length = 0;
-        save();
+      } else { // new island: the dialog asks for a size, or leaves everything as it is
+        newIsland.returnValue = '';
+        for (const b of newIsland.querySelectorAll('[value]')) b.classList.toggle('on', b.value === String(ISLAND_SIZE));
+        newIsland.showModal();
       }
     },
+  });
+  newIsland.addEventListener('close', () => {
+    if (newIsland.returnValue === '') return; // Escape or "Keep my garden"
+    if (+newIsland.returnValue === ISLAND_SIZE) {
+      garden.clear();
+      island.dirt.clear();
+      island.water.clear();
+      island.setHeights(null);
+      sky.fireflies = [];
+      sky.glows = [];
+      sky.syncLights();
+      undoStack.length = 0;
+      return save();
+    }
+    // another size: the island is built at load (config.js), so store the size with an empty garden and load again
+    clearTimeout(saveTimer);
+    try {
+      localStorage.setItem(SIZE_KEY, newIsland.returnValue);
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, items: {}, env, params }));
+      location.reload();
+    } catch (e) { ui.toast('Could not save the new island size in this browser.'); }
   });
   ui.select('grass');
   audio.setVolume('music', env.music);

@@ -45,6 +45,11 @@
     #tip { bottom: 86px; z-index: 2; }
     #hint { top: 14px; opacity: 0.9; transition: opacity 1s; max-width: 94vw; white-space: normal; text-align: center; }
     #toast { top: 60px; opacity: 0; transition: opacity 0.3s; }
+    #newIsland { max-width: min(360px, 90vw); padding: 16px 18px; color: var(--text); background: var(--panel); border: 3px solid var(--ink); border-radius: 18px 20px 17px 21px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
+    #newIsland::backdrop { background: rgba(20, 18, 50, 0.45); }
+    #newIsland p { margin: 0 0 10px; }
+    #newIsland .sizes { display: flex; gap: 8px; }
+    #newIsland .on { border-color: var(--accent); }
     #toast.show { opacity: 1; }
     .gone { opacity: 0 !important; pointer-events: none; }
 
@@ -86,6 +91,18 @@
   <div id="tip" hidden></div>
   <div id="panel" hidden></div>
   <nav id="toolbar" aria-label="Brushes and settings"></nav>
+
+  <dialog id="newIsland" aria-labelledby="newIslandText">
+    <form method="dialog">
+      <p id="newIslandText">Start a new, empty island? Your current garden will be lost. Pick a size:</p>
+      <div class="sizes">
+        <button class="wide" value="0">Small</button>
+        <button class="wide" value="1">Medium</button>
+        <button class="wide" value="2">Large</button>
+      </div>
+      <button class="wide" value="" autofocus>Keep my garden</button>
+    </form>
+  </dialog>
 
   <div id="intro">
     <img src="./assets/logo.svg" alt="" width="96" height="96" />

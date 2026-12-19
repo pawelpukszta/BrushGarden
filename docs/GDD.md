@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.20 (19 December 2026). Living document: update it together with the code.
+Version 0.21 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,11 +9,11 @@ Version 0.20 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Built, waiting for the author's verdict: terrain brush. Next, in the author's order: bigger islands, then GUI and UI work (icons) at the end of M3. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published: terrain brush. Built, waiting for the author's verdict: island sizes. Next: GUI and UI work (icons, own look) at the end of M3. |
 | M4 to M7 | Planned. |
 
-Left in M3, in the order the author set on 19 December: bigger islands; GUI and
-UI work (hand-drawn icons, own look, see D15) comes last. The terrain brush is built (D17). Props (lanterns, fences, benches) wait for
+Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
+The terrain brush (D17) and island sizes (D18) are built. Props (lanterns, fences, benches) wait for
 models. Done: the atmosphere pass, the glow light preview, the rest of the pack, light shafts.
 
 Planned by the author, no date: recorded sound files (`.mp3`) for the interface (clicks), for the
@@ -76,7 +76,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
-| Grass | Brush, Length, Kind | Scatters grass clumps. Skips water. Sways strongly in the wind. |
+| Grass | Brush, Length, Kind | Scatters grass clumps. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
 | Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of five colours. |
 | Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant, mushrooms. |
 | Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, four leaf colours, crown density from sparse to full. |
@@ -92,7 +92,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 | Sky & light | Time of day, Sun direction, Day cycle | Continuous 24 h lighting; optional automatic cycle (4 minutes per day). |
 | Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist, or changing (the weather comes and goes by itself). |
 | Day / night | none | One-click jump between noon and night with a short transition. |
-| Island | Music, Sounds, Photo, New island | Volumes, PNG screenshot, reset (asks first). |
+| Island | Music, Sounds, Photo, New island | Volumes, PNG screenshot, and a new, empty island in one of three sizes (a dialog asks first and can be cancelled). |
 
 ## 5. Systems
 
@@ -189,7 +189,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -363,7 +363,12 @@ Kept in `docs/poc/index.html`.
   lights, the brush cursor and the snowdrifts all follow the ground. Undo and autosave cover it.
   Not done: butterflies, weather particles and wind streaks ignore the hills; holding the button
   still does not keep raising (the brush works per step of pointer travel, like every other brush).
-- Bigger islands or a choice of island shapes.
+- Island sizes (built, waiting for the author's verdict; decision D18): small, medium and large
+  (radius 7, 9 and 12; the island so far is the medium one). "New island" opens a dialog with the
+  three sizes and "Keep my garden"; the size applies to the new, empty island only. Cliff depth, rim
+  boulders, grass fringe, camera range, shadow area, weather box, clouds, butterflies, wind streaks,
+  open-ground drifts and the starter garden scale with the radius. A choice of island shapes is not
+  built: it can follow, the outline is one function (`edgeR`).
 - Lanterns, fences, benches (needs new models).
 
 ### M4: Custom models (roadmap item)
@@ -570,6 +575,27 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** Steeper terrain later means the same grid with higher limits plus a ray march for
   picking and tilting of items; water at several levels would need a level per pond. Bigger islands
   must scale the grid with the island, or the 17 cm cells grow.
+
+### D18: Three island sizes, chosen with "New island" and applied by loading the page again
+
+- **Chosen by the author** (19 December): a choice of size over one bigger island or sizes plus
+  shapes; the size applies to a new island only, not to the garden in progress; radii 7, 9, 12.
+- **How:** the size is one stored number (`brush-garden-size`) read once in `config.js`.
+  Picking another size stores it with an empty garden and reloads the page; picking the current
+  size clears the island in place, as before.
+- **Pros:** No code rebuilds the world at runtime: every module keeps treating the radius as a
+  constant, so nothing can be left over from the old size. Existing saves stay valid as the medium
+  island. No fifth control in the Island panel: the dialog replaces the browser's confirm box.
+- **Cons:** Changing size shows the loading screen and the start button again. The paint masks and
+  the terrain grid keep their resolution, so on the large island pond and path edges are about a
+  third softer and terrain cells are 22 cm. The triangle budget is the same for every size: the
+  large island has 1.8 times the area, so a densely planted one reaches the budget sooner. The
+  shadow map covers a larger area there, so shadows are slightly softer.
+- **Long term:** Island shapes need `edgeR` to depend on a stored shape the same way. Exporting a
+  garden (M5) must write the size with it. Resizing a garden in progress would need the runtime
+  rebuild this decision avoids.
+
+### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |

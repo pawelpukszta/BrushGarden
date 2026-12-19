@@ -1,6 +1,6 @@
 // The floating island: outline maths, painted ground masks (dirt + water), terrain height, cliff and water surface.
 import * as THREE from 'three';
-import { ISLAND_R, MASK_HALF, MASK_RES } from './config.js';
+import { ISLAND_R, ISLAND_K, MASK_HALF, MASK_RES } from './config.js';
 import { U } from './materials.js';
 import { Pool } from './garden.js';
 
@@ -217,7 +217,7 @@ export class Island {
         const a = (i / SEG) * Math.PI * 2;
         const jitter = k === 0 ? 1 : 0.9 + 0.2 * Math.abs(Math.sin(i * 12.3 + k * 4.1));
         const r = edgeR(a) * shrink * jitter;
-        pos.push(Math.cos(a) * r, -t * 6.5 - (k ? 0.2 * Math.sin(i * 7.7 + k) : 0), Math.sin(a) * r);
+        pos.push(Math.cos(a) * r, -t * 6.5 * ISLAND_K - (k ? 0.2 * Math.sin(i * 7.7 + k) : 0), Math.sin(a) * r);
         c.copy(k === 0 ? soil : rock).lerp(deep, Math.max(0, t - 0.25));
         colr.push(c.r, c.g, c.b);
         if (k < RINGS) {
@@ -235,8 +235,9 @@ export class Island {
     // --- rim boulders (static instances of the pack's rocks)
     this.rim = []; // { it, pool, a }: rim decoration that waterfalls remove where water leaves the island
     const pools = [1, 2, 3].map((i) => new Pool(`Rock_Medium_${i}`, scene));
-    for (let i = 0; i < 96; i++) {
-      const row = i % 2, a = (i / 96) * Math.PI * 2;
+    const boulders = 2 * Math.round(48 * ISLAND_K); // as many as the rim is long, in two rows
+    for (let i = 0; i < boulders; i++) {
+      const row = i % 2, a = (i / boulders) * Math.PI * 2;
       const s = 1.5 + 1.1 * Math.abs(Math.sin(i * 5.3)), r = edgeR(a) * (row ? 0.94 : 1) - 0.12 * s;
       const it = { x: Math.cos(a) * r, z: Math.sin(a) * r, y: -0.36 * s - 0.08 - row * 0.8, r: i * 2.4, sx: s, sy: s };
       pools[i % 3].add(it, false);
@@ -245,8 +246,9 @@ export class Island {
 
     // --- grass fringe hanging over the rim, so the island edge is never a hard line
     const fringe = ['Grass_Common_Tall', 'Grass_Common_Short'].map((n) => new Pool(n, scene));
-    for (let i = 0; i < 170; i++) {
-      const a = (i / 170) * Math.PI * 2, r = edgeR(a) * (0.97 + 0.025 * Math.sin(i * 9.1));
+    const tufts = Math.round(170 * ISLAND_K);
+    for (let i = 0; i < tufts; i++) {
+      const a = (i / tufts) * Math.PI * 2, r = edgeR(a) * (0.97 + 0.025 * Math.sin(i * 9.1));
       const it = { x: Math.cos(a) * r, z: Math.sin(a) * r, r: i * 1.7, sx: 1.5 + 0.5 * Math.sin(i * 3.7), sy: 0.6 + 0.3 * Math.abs(Math.sin(i * 2.3)) };
       fringe[i % 2].add(it, false);
       this.rim.push({ it, pool: fringe[i % 2], a });
