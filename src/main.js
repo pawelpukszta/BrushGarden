@@ -592,7 +592,7 @@ function frame(now) {
   drifts.update();
   looseLeaves(dt);
   updateGhost();
-  audio.update(env, sky.night, falls.width * (1 - U.uIce.value)); // a frozen fall is silent
+  audio.update(env, sky.night, falls.width * (1 - U.uIce.value), sky.w === 1 ? sky.wi : 0); // a frozen fall is silent
   if (sky.night > 0.5 !== wasNight) ui.setNight((wasNight = sky.night > 0.5));
   if (env.auto || timeTween) ui.refresh();
 

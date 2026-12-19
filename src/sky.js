@@ -1,7 +1,7 @@
 // Atmosphere: time of day, seasons, weather particles, fireflies and pooled glow lights.
 // `env` is the single source of truth and is what gets saved.
 import * as THREE from 'three';
-import { MAX_GLOWS, MAX_FIREFLIES } from './config.js';
+import { MAX_GLOWS, MAX_FIREFLIES, WEATHER } from './config.js';
 import { U } from './materials.js';
 
 const C = (h) => new THREE.Color(h);
@@ -47,6 +47,7 @@ export class Sky {
     this.sunDir = new THREE.Vector3(0, 1, 0);
     this.fireflies = []; // { x, y, z, s, b }
     this.glows = [];     // { x, z, s, b, c }
+    this.wxT = Math.random() * 1000; // living weather clock: a random start, so sessions do not all open with the same weather
     this.cur = { ...SEASONS[env.season], grass: SEASONS[env.season].grass.clone(), ground: SEASONS[env.season].ground.clone() };
 
     scene.fog = new THREE.FogExp2(0x8c8db8, 0.006);
@@ -224,8 +225,19 @@ export class Sky {
     const key = y >= 0 ? this.sunDir : this.sunDir.clone().negate(); // below the horizon the moon takes over
     this.sun.position.copy(key).multiplyScalar(35);
 
-    // weather: 0 clear, 1 rain, 2 snow, 3 mist
-    const w = e.weather, wi = w ? e.intensity : 0;
+    // weather: 0 clear, 1 rain, 2 snow, 3 mist, 4 changing (living weather picks one of the others)
+    let w = e.weather, wi = w ? e.intensity : 0;
+    if (w === 4) {
+      // one slowly drifting "humidity" value: high = rain (snow in winter), low = mist, in between = clear.
+      // Each spell ramps up from zero, so nothing pops; the Intensity slider caps how rough it gets.
+      const t = this.wxT += dt * WEATHER.pace, clamp = THREE.MathUtils.clamp;
+      const h = 0.5 + 0.5 * (0.5 * Math.sin(t / 31) + 0.3 * Math.sin(t / 17 + 1.3) + 0.2 * Math.sin(t / 7.3 + 4));
+      const wet = clamp((h - 1 + WEATHER.wet) / 0.2, 0, 1), mist = clamp((WEATHER.mist - h) / 0.1, 0, 1);
+      w = wet ? (e.season === 3 ? 2 : 1) : mist ? 3 : 0;
+      wi = (wet || mist) * e.intensity;
+    }
+    this.w = w; this.wi = wi; // the weather in effect right now
+    const onset = Math.min(1, wi * 10); // living weather starts a spell near zero: thin the first drops and flakes
     const dim = w === 1 ? 1 - 0.6 * wi : w ? 1 - 0.35 * wi : 1;
     const grey = this._grey ??= C(0x7d8296);
     if (w) { u.uTop.value.lerp(grey, 0.55 * wi * (1 - 0.6 * this.night)); u.uBot.value.lerp(grey, 0.65 * wi * (1 - 0.6 * this.night)); }
@@ -271,8 +283,8 @@ export class Sky {
     // falling particles: rain / snow, or the season's petals and leaves when the sky is clear
     const fu = this.fallMat.uniforms;
     let n = s.fall.n;
-    if (w === 1) { n = 600 + 2900 * wi; fu.uFall.value = 16; fu.uSize.value = 5; fu.uStreak.value = 1; fu.uCol.value.set(0xb8c8ff); fu.uAlpha.value = 0.4; }
-    else if (w === 2) { n = 400 + 3000 * wi; fu.uFall.value = 1.3; fu.uSize.value = 1.5; fu.uStreak.value = 0; fu.uCol.value.set(0xffffff); fu.uAlpha.value = 0.85; }
+    if (w === 1) { n = (600 + 2900 * wi) * onset; fu.uFall.value = 16; fu.uSize.value = 5; fu.uStreak.value = 1; fu.uCol.value.set(0xb8c8ff); fu.uAlpha.value = 0.4; }
+    else if (w === 2) { n = (400 + 3000 * wi) * onset; fu.uFall.value = 1.3; fu.uSize.value = 1.5; fu.uStreak.value = 0; fu.uCol.value.set(0xffffff); fu.uAlpha.value = 0.85; }
     else { fu.uFall.value = 0.8; fu.uSize.value = 1.7; fu.uStreak.value = 0; fu.uCol.value.copy(s.fall.col); fu.uAlpha.value = 0.8; if (w === 3) n *= 0.5; }
     this.fall.geometry.setDrawRange(0, n | 0);
 

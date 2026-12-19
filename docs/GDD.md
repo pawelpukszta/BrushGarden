@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.12 (19 December 2026). Living document: update it together with the code.
+Version 0.13 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,10 +9,10 @@ Version 0.12 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Done, tuned by the author, not yet published: wind streaks. Next: living weather. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author). Built, not yet tuned by the author: living weather. Next: thunderstorms. |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the rest of the atmosphere pass (living weather first), then new
+Remaining order for M3: the rest of the atmosphere pass (thunderstorms next), then new
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
@@ -84,7 +84,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 | Fireflies | Brush, Size, Brightness | Scatters drifting fireflies. Brightest at night. |
 | Wind | Strength, Direction | Drives plant sway, falling particles and the wind ambience. |
 | Sky & light | Time of day, Sun direction, Day cycle | Continuous 24 h lighting; optional automatic cycle (4 minutes per day). |
-| Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist. |
+| Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist, or changing (the weather comes and goes by itself). |
 | Day / night | none | One-click jump between noon and night with a short transition. |
 | Island | Music, Sounds, Photo, New island | Volumes, PNG screenshot, reset (asks first). |
 
@@ -132,6 +132,7 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
   - In any season butterflies, moths and fireflies hide in rain, snow or wind above about half
     strength. Out-of-season flowers stay in the garden, shrunk to nothing, and return in spring.
 - **Weather:** rain, snow or mist with an intensity slider. Changes light, fog, particles and ambience.
+  The fifth choice, Changing, lets rain (snow in winter) and mist come and go by themselves; Intensity then caps how rough it gets.
 - **Wind:** one strength and direction shared by plants, particles and sound.
 - **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
 
@@ -169,7 +170,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, erase, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, erase, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -290,9 +291,14 @@ Kept in `docs/poc/index.html`.
     Each ribbon rides its own gently curved lane, tapers at both ends and always faces the camera.
     The pool is stateless (lane and timing come from a seed in the vertex shader) and is not drawn
     at all with the wind at zero. Sliders in the developer panel (`STREAK_TUNING`).
-  - Living weather: rain and snow come and go on their own, derived from slowly drifting
-    temperature, humidity and cloud values. Needs one "Auto" toggle in Season & weather, which
-    takes that panel's last free control slot (pillar 1): nothing else can be added there later.
+  - Living weather (built; not yet tuned by the author; decision D13): a fifth Weather choice,
+    "Changing". One slowly drifting humidity value (three summed sine waves on a clock that starts at
+    a random point each session, `src/sky.js`) decides the weather: high = rain, or snow in winter;
+    low = mist; in between = clear. So snow falls only in winter and rain only in the other seasons
+    (the author's rule). Every spell ramps up from nothing and back, and the Intensity slider caps
+    how rough it gets. Temperature and cloud values from the original idea were left out: the season
+    already decides rain or snow. Pace, wetness and mist are live sliders in the developer panel
+    (`WEATHER_TUNING`). The dot does not show which weather is in effect at the moment.
   - Thunderstorms: a lightning flash and delayed thunder in heavy rain.
 - Glow light preview (author's idea): with the Glow light brush selected, the cursor carries a live
   light as soon as it leaves the panel, using the current size, brightness and colour, so the result
@@ -438,6 +444,18 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   the rim, hence the single height map.)
 - **Long term:** A terrain brush (D8) must lift the snow sheet to the terrain height: one more
   height lookup in its vertex shader.
+
+### D13: Living weather as a fifth Weather choice, tied to the season
+
+- **Chosen by the author** over an "Auto" toggle in Season & weather or one switch shared with the day cycle.
+- **Pros:** No new control: the Season & weather panel keeps its last free slot (pillar 1).
+  "Weather: changing" reads naturally next to clear, rain, snow and mist. Snow only in winter and
+  rain only in spring, summer and autumn keeps the seasons' character.
+- **Cons:** The dot cannot show which weather is in effect right now. Intensity changes meaning
+  while Changing is selected (a cap, not the current strength). Five dots are the most the row
+  holds comfortably. Summer snow or winter rain need a manual choice.
+- **Long term:** Thunderstorms can hang on the same humidity value (its peaks). A future automatic
+  season cycle would need its own control; the free slot is still there for it.
 
 ### Open decisions for the developer
 

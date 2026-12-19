@@ -78,6 +78,14 @@ export const STREAK_TUNING = {
 };
 export const STREAK = Object.fromEntries(Object.entries(STREAK_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Living weather (sky.js): with Weather set to "Changing", rain (snow in winter) and mist come and go by themselves.
+export const WEATHER_TUNING = {
+  pace: [1, 0.2, 10, 'How fast the weather changes. At 1 a full swing from dry to wet and back takes about 3 minutes.'],
+  wet: [0.35, 0, 1, 'How readily it rains or snows: 0 = never, 0.35 = roughly a quarter of the time.'],
+  mist: [0.25, 0, 0.5, 'How readily mist forms in the dry spells. 0 = never.'],
+};
+export const WEATHER = Object.fromEntries(Object.entries(WEATHER_TUNING).map(([k, v]) => [k, v[0]]));
+
 // Tracks in snow (breeze.js): while there is snow on the ground the cursor presses a track into it.
 export const SNOW_TUNING = {
   width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],
@@ -161,7 +169,8 @@ export const TOOLS = [
     { type: 'toggle', k: 'auto', label: 'Day cycle', v: false }] },
   { id: 'season', label: 'Season & weather', hue: '#e68a5a', env: true, params: [
     D('season', 'Season', [{ c: '#f2a6c8', t: 'Spring' }, { c: '#6fae3a', t: 'Summer' }, { c: '#e68a2e', t: 'Autumn' }, { c: '#dfe8f5', t: 'Winter' }], 1),
-    D('weather', 'Weather', [{ c: '#ffe08a', t: 'Clear' }, { c: '#6f9fd8', t: 'Rain' }, { c: '#ffffff', t: 'Snow' }, { c: '#a9b0c4', t: 'Mist' }]),
+    D('weather', 'Weather', [{ c: '#ffe08a', t: 'Clear' }, { c: '#6f9fd8', t: 'Rain' }, { c: '#ffffff', t: 'Snow' }, { c: '#a9b0c4', t: 'Mist' },
+      { c: 'linear-gradient(135deg, #ffe08a 50%, #6f9fd8 50%)', t: 'Changing' }]),
     S('intensity', 'Intensity', 0.1, 1, 0.6)] },
   { id: 'daynight', label: 'Day / night (D)', hue: '#4a4f9a', action: true },
   { id: 'menu', label: 'Island', hue: '#7f7fd0', env: true, params: [

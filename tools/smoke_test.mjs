@@ -1,4 +1,4 @@
-// Browser smoke test: paints, undoes, makes a pond, erases, reloads and checks the autosave.
+// Browser smoke test: paints, undoes, makes a pond, checks winter and living weather, erases, reloads and checks the autosave.
 //
 //   npm i --no-save playwright && npx playwright install chromium
 //   npx serve .            (or: python -m http.server 3000)
@@ -81,6 +81,19 @@ await frame();
 assert.equal(await tracked(), true, 'the cursor presses a track into the snow');
 assert.ok(await page.evaluate(() => brushGarden.drifts.mesh.visible && Math.max(...brushGarden.drifts.sum)) > 0.2, 'winter piles drifts onto the island');
 await page.evaluate(() => { brushGarden.env.season = 1; });
+
+// living weather: "Changing" turns the drifting humidity into rain (snow in winter), mist or a clear sky.
+// The clock values are moments when the humidity is high (431.5), middling (52) and low (914).
+const living = (t, season) => page.evaluate(([t, season]) => {
+  const { env, sky } = brushGarden;
+  Object.assign(env, { weather: 4, season });
+  sky.wxT = t;
+  brushGarden.frame(performance.now());
+  return sky.w;
+}, [t, season]);
+assert.deepEqual([await living(431.5, 1), await living(431.5, 3), await living(52, 1), await living(914, 1)], [1, 2, 0, 3],
+  'changing weather: rain in summer, snow in winter, clear in between, mist when dry');
+await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1 }));
 
 await tool('Eraser');
 await page.mouse.move(cx - 200, cy);
