@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.9 (18 December 2026). Living document: update it together with the code.
+Version 0.10 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.9 (18 December 2026). Living document: update it together with the cod
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Waterfalls done; atmosphere pass under way (tilt-shift, travelling wind and tracks in snow done, winter water built, wind streaks next). |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter. Next: wind streaks. |
 | M4 to M7 | Planned. |
 
 Remaining order for M3: the rest of the atmosphere pass (wind streaks first), then new
@@ -18,6 +18,8 @@ content (pack leftovers, terrain, props).
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
 at 1912 x 1068 with six glow lights, bloom and shadows on. Waterfalls at the tuned
 defaults (`FALL_TUNING`) do not pull it below 60 fps there; with tilt-shift and travelling wind on it still holds 60 fps almost all the time.
+The first switch to winter in a session dipped to about 50 fps for a second (worst frame 33 ms); the
+first-use work behind it now runs at boot, not yet re-measured.
 
 Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
 
@@ -262,13 +264,13 @@ Kept in `docs/poc/index.html`.
     `fill` seconds. The ground shader draws packed, shadowed snow with a pale ridge; grass and small
     plants in a track stay flattened and lose their snow. Width, depth and fill time are live
     sliders in the developer panel (`SNOW_TUNING`). Not done: tracks do not fill faster in snowfall.
-  - Winter water (built, waiting for the author's eye): in winter ponds freeze into a still sheet of
+  - Winter water (built and published; icicles lengthened at the author's request): in winter ponds freeze into a still sheet of
     ice with frosted patches, cracks and snow along the shore, and waterfalls freeze into a shelf of
     ice with icicles: their clock stops, the spray and the sound fade out. Driven by one eased
     uniform (`uIce`, winter only: snowfall in other seasons leaves water open). All year, a few
     ripple bands now follow the shoreline. Icicle length, thickness and shelf height are live sliders
     in the developer panel (`ICE_TUNING`).
-  - Deep winter (built, waiting for the author's eye; decision D12): snow caps on whatever faces the
+  - Deep winter (built and published; third drift version, which the author called "not bad"; decision D12): snow caps on whatever faces the
     sky (rock tops, branches, leaf clumps, grass tips), light and shade over the ground cover, and
     snowdrifts (`src/snow.js`) that swell in winter: 20 wide, lumpy mounds on open ground plus one
     wind-blown drift against every tree, bush and rock, short on the windward side with a long tail
