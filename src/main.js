@@ -535,41 +535,29 @@ function updateBreeze(dt) {
 
 const AUTUMN_LEAVES = [0xd97a2b, 0x8f5a2a, 0xb8442c]; // orange, brown, red
 
-/** One leaf comes off a tree or bush and sails away downwind, turning from col to col2 on the way. */
-function shedLeaf(it, size, col, col2) {
+/** One leaf comes off a tree or bush and sails away downwind in autumn colours. */
+function shedLeaf(it) {
   const w = U.uWindDir.value, v = Math.max(U.uWind.value, 0.6) * 1.6; // even on a calm day a falling leaf drifts
   fx.burst(it.x + rnd(-0.6, 0.6), models[it.m].height * it.sy * rnd(0.45, 0.9), it.z + rnd(-0.6, 0.6), 1, {
-    col, col2, leaf: true, speed: 0.3, up: 0.2, life: 3.2, grav: 0.5, size, drift: { x: w.x * v, y: w.y * v } });
+    col: pick(AUTUMN_LEAVES), col2: pick(AUTUMN_LEAVES), leaf: true, speed: 0.3, up: 0.2, life: 3.2, grav: 0.5, size: 0.3, drift: { x: w.x * v, y: w.y * v } });
 }
 
 /**
- * In strong wind deciduous trees shed a leaf now and then. When autumn or winter arrives they and the
- * bushes drop leaves in a flurry (a part of the crown in autumn, all of it in winter): leaves that start
- * in the colour of the season being left (green from spring or summer, autumn colours from autumn) and
- * turn to autumn colours as they fade.
+ * Leaves fall only when the season turns: into autumn from spring or summer, and into winter from any season.
+ * Deciduous trees and bushes then drop them in one short flurry, the same one every time (the author's rule;
+ * the single large leaves that used to come off in strong wind looked artificial and are gone).
  */
-let leafTimer = 0, lastSeason = null, flurry = 0, flurryFrom = 0, flurryDue = 0, flurryRate = 0;
+let lastSeason = null, flurry = 0, flurryDue = 0;
 function looseLeaves(dt) {
-  if (lastSeason !== null && env.season > 1 && env.season > lastSeason) { // into autumn, or into winter
-    flurry = 1.6; // seconds: about as long as the crowns take to thin out
-    flurryFrom = lastSeason;
-    flurryRate = env.season === 3 ? 500 : 200; // leaves per second
-  }
+  if (lastSeason !== null && env.season > 1 && env.season > lastSeason) flurry = 1.6; // seconds: about as long as the crowns take to thin out
   lastSeason = env.season;
+  if (!flurry) return;
   flurry = Math.max(0, flurry - dt);
-  const windy = U.uWind.value >= 1 && U.uLeafDrop.value < 0.9 && (leafTimer += dt) >= 0.22; // bare winter trees have nothing left to shed
-  if (!flurry && !windy) return;
-  if (windy) leafTimer = 0;
   const leafy = Object.keys(garden.pools).filter((n) => MODELS[n].tint && !MODELS[n].evergreen && garden.pools[n].items.length
-    && (MODELS[n].cat === 'tree' || (flurry && n.startsWith('Bush'))));
+    && (MODELS[n].cat === 'tree' || n.startsWith('Bush')));
   if (!leafy.length) return;
-  // flurry: a steady rate whatever the frame rate (at most 800 leaves in all, the burst pool holds 1024); otherwise a single leaf
-  flurryDue = flurry ? Math.min(flurryDue + dt * flurryRate, 14) : 1;
-  for (; flurryDue >= 1; flurryDue--) {
-    const it = pick(garden.pools[pick(leafy)].items), own = it.c ?? MODELS[it.m].tint;
-    if (flurry) shedLeaf(it, 0.3, flurryFrom === 2 ? pick(AUTUMN_LEAVES) : own, pick(AUTUMN_LEAVES));
-    else shedLeaf(it, 0.9, U.uAutumn.value > 0.5 ? 0xe8842a : own);
-  }
+  // 500 leaves per second whatever the frame rate (800 in all, the burst pool holds 1024)
+  for (flurryDue = Math.min(flurryDue + dt * 500, 14); flurryDue >= 1; flurryDue--) shedLeaf(pick(garden.pools[pick(leafy)].items));
 }
 
 function frame(now) {

@@ -24,7 +24,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Touch it:** grass lies down under your cursor and slowly stands back up, leaving a fading trail.
   In the snow the cursor leaves tracks that slowly fill in again.
 - **Watch it live:** clouds drift below the island, butterflies visit by day, moths circle the lights at night,
-  leaves fly off in strong wind and rain draws rings on the ponds.
+  leaves fly off when the season turns to autumn or winter and rain draws rings on the ponds.
 - **Listen:** generative ambient music and weather sounds, all synthesized in the browser.
 - **Relax:** 25-step undo, autosave, and a photo button.
 

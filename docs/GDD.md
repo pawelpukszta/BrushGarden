@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.14 (19 December 2026). Living document: update it together with the code.
+Version 0.15 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.14 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Done, tuned by the author, not yet published: thunderstorms. Next: new content. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Next: new content. |
 | M4 to M7 | Planned. |
 
 Remaining order for M3: the atmosphere pass is done, then new
@@ -123,10 +123,10 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
     no fireflies.
   - Winter: snow and drifts first of all. Deciduous trees are bare; conifers keep their needles in a
     darker, more muted green. No flowers, butterflies or fireflies. When winter arrives the trees
-    and bushes drop their leaves in a short flurry that sails off downwind, and a lighter one plays
-    when autumn arrives. The leaves are small tumbling squares that start large and shrink; they
-    start in the colour of the season being left (green from spring or summer; orange, brown and
-    red from autumn) and turn to autumn colours as they fade. Bushes thin out, each
+    and bushes drop their leaves in a short flurry that sails off downwind, and the very same flurry
+    plays when autumn arrives from spring or summer. Leaves fall at no other time (the author's
+    rule): there is one leaf animation, small tumbling squares in orange, brown and red that start
+    large and shrink. Bushes thin out, each
     by its own amount (20 to 60 percent of its leaf clumps), but never vanish: the pack's bush
     models are leaf clumps with no branch geometry, so a fully bare bush would be invisible.
   - In any season butterflies, moths and fireflies hide in rain, snow or wind above about half
@@ -219,7 +219,7 @@ Kept in `docs/poc/index.html`.
 - Clouds drifting below the island; moon disc.
 - Grass fringe over the island rim; grass tufts settle against painted rocks.
 - Water: sandy shoreline, a little sky reflection, raindrop rings in rain.
-- Particle bursts when planting; trees shed leaves in strong wind.
+- Particle bursts when planting. (Trees also shed single large leaves in strong wind; removed in M3 at the author's request: they looked artificial.)
 - Brush preview: a faint ghost of the tree or plant the next click will place.
 - Ambient life: butterflies by day, moths around glow lights at night.
 - Pointer trail: the cursor paints a 128 x 128 lean field like a brush. Grass under it lies down
