@@ -190,6 +190,13 @@ function updateGhost() {
   const P = params[tool.id], previewable = tool.id === 'tree' || tool.id === 'plant';
   if (previewable && next?.key !== tool.id + P.kind) next = roll(tool.id, P);
   ghost.visible = !!(previewable && next && ring.visible && !painting);
+  // Glow light preview: the light the next click would place rides the cursor.
+  // Hidden right on top of the newest light, so a fresh click does not look twice as bright.
+  const x = ring.position.x, z = ring.position.z, last = sky.glows.at(-1);
+  const was = sky.preview; // one object for as long as the preview lasts: its light follows it without fading
+  sky.preview = tool.id === 'glow' && ring.visible && !painting && !(last && Math.hypot(last.x - x, last.z - z) < 0.5)
+    ? Object.assign(was || {}, { x, z, s: P.gsize, b: P.bright, c: GLOW_COLOURS[P.col] }) : null;
+  if (sky.preview !== was) sky.syncLights();
   if (!ghost.visible) return;
   if (ghost.userData.m !== next.m) buildGhost(next.m);
   ghost.position.copy(ring.position).setY(0);
@@ -295,7 +302,9 @@ const BRUSH = {
   glow: {
     gap: () => Infinity, masks: ['lights'], // one light per click
     step(p, P) {
-      sky.glows.push({ x: p.x, z: p.z, s: P.gsize, b: P.bright, c: GLOW_COLOURS[P.col] });
+      // the preview itself becomes the light, so it stays lit through the click
+      sky.glows.push(Object.assign(sky.preview || {}, { x: p.x, z: p.z, s: P.gsize, b: P.bright, c: GLOW_COLOURS[P.col] }));
+      sky.preview = null;
       if (sky.glows.length > MAX_GLOWS) sky.glows.shift(); // the oldest light makes room
       sky.syncLights();
       audio.pluck(12, 0.9, 0.08);
@@ -483,7 +492,8 @@ function initUI() {
     },
     onButton(k) {
       if (k === 'photo') {
-        ring.visible = ghost.visible = false;
+        ring.visible = false;
+        updateGhost(); // hides the ghost and the glow preview
         render(); // the drawing buffer is only readable right after a render
         Object.assign(document.createElement('a'), { href: canvas.toDataURL('image/png'), download: 'brush-garden.png' }).click();
       } else if (confirm('Start a new, empty island? Your current garden will be lost.')) {

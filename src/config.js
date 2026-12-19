@@ -95,6 +95,12 @@ export const STORM_TUNING = {
 };
 export const STORM = Object.fromEntries(Object.entries(STORM_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Glow lights (sky.js): a light that is placed, erased, recycled or lent to the preview fades instead of popping.
+export const GLOW_TUNING = {
+  fade: [0.5, 0, 3, 'Seconds a glow light takes to fade out or in. With six lights placed, the oldest fades out first and only then the new one fades in. 0 = instant.'],
+};
+export const GLOW = Object.fromEntries(Object.entries(GLOW_TUNING).map(([k, v]) => [k, v[0]]));
+
 // Tracks in snow (breeze.js): while there is snow on the ground the cursor presses a track into it.
 export const SNOW_TUNING = {
   width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],

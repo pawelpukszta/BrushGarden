@@ -1,7 +1,7 @@
 // Atmosphere: time of day, seasons, weather particles, fireflies and pooled glow lights.
 // `env` is the single source of truth and is what gets saved.
 import * as THREE from 'three';
-import { MAX_GLOWS, MAX_FIREFLIES, WEATHER, STORM } from './config.js';
+import { MAX_GLOWS, MAX_FIREFLIES, WEATHER, STORM, GLOW } from './config.js';
 import { U } from './materials.js';
 
 const C = (h) => new THREE.Color(h);
@@ -47,6 +47,8 @@ export class Sky {
     this.sunDir = new THREE.Vector3(0, 1, 0);
     this.fireflies = []; // { x, y, z, s, b }
     this.glows = [];     // { x, z, s, b, c }
+    this.preview = null; // glow under the cursor, not placed yet (same shape as a glow)
+    this.orb0 = 0;       // index of the first glow orb in the sprite buffers (after the fireflies)
     this.stormT = 4; // seconds until the next lightning flash, counted down in heavy rain only
     this.flashAt = -100; // uTime of the last flash
     // lightning: a directional light that is always in the scene (dark between strikes), so a strike never recompiles shaders
@@ -172,6 +174,7 @@ export class Sky {
 
     this.lights = Array.from({ length: MAX_GLOWS }, () => {
       const l = new THREE.PointLight(0xffffff, 0, 6, 1.6);
+      Object.assign(l.userData, { key: null, shown: null, f: 0, b: 0, s: 0 }); // glow wanted, glow shown, fade level
       scene.add(l);
       return l;
     });
@@ -193,20 +196,17 @@ export class Sky {
       this.ffPos.setXYZ(i, f.x, f.y, f.z);
       this.ffData.setXYZW(i++, f.s, f.b, (Math.abs(f.x * 3.7 + f.z * 9.1) % 1), 0);
     }
-    this.lights.forEach((l, k) => {
-      const g = this.glows[k];
-      l.userData.b = g ? g.b : 0;
-      if (!g) return;
-      l.position.set(g.x, 0.55, g.z);
-      l.color.set(g.c);
-      l.distance = 3 + g.s * 3.5;
-      // colour packed as 4 bits per channel into the fraction; +2 marks "orb"
-      const c = l.color, pack = (Math.round(c.r * 15) * 256 + Math.round(c.g * 15) * 16 + Math.round(c.b * 15)) / 4096;
-      this.ffPos.setXYZ(i, g.x, 0.55, g.z);
-      this.ffData.setXYZW(i++, 1.6 + g.s * 1.6, g.b, k * 0.37 % 1, 2 + pack);
-    });
+    // The preview borrows a free pooled light, or the oldest one: the one a click would recycle anyway.
+    const want = this.glows.slice(-MAX_GLOWS);
+    if (this.preview) want[want.length < MAX_GLOWS ? want.length : 0] = this.preview;
+    // A light keeps its glow while others come and go; only a light handed to another glow fades (update()).
+    const free = this.lights.filter((l) => !want.includes(l.userData.key));
+    for (const l of free) l.userData.key = null;
+    for (const g of want) if (!this.lights.some((l) => l.userData.key === g)) free.shift().userData.key = g;
+    this.orb0 = i;
+    this.orbDirty = true;
     this.ffPos.needsUpdate = this.ffData.needsUpdate = true;
-    this.ff.geometry.setDrawRange(0, i);
+    this.ff.geometry.setDrawRange(0, i + MAX_GLOWS);
   }
 
   update(dt, snap = false) {
@@ -314,6 +314,28 @@ export class Sky {
     // fireflies and glows come alive at dusk
     const glow = 0.25 + 0.75 * this.night;
     this.ffMat.uniforms.uGlow.value = glow;
-    for (const l of this.lights) l.intensity = l.userData.b * 7 * glow * (1 + 0.06 * Math.sin(U.uTime.value * 6 + l.position.x));
+    let dirty = this.orbDirty;
+    this.orbDirty = false;
+    this.lights.forEach((l, k) => {
+      // a light handed to another glow fades out where it is, then moves and fades in
+      const d = l.userData, f0 = d.f, same = d.shown === d.key;
+      d.f = THREE.MathUtils.clamp(d.f + (same && d.key ? dt : -dt) / Math.max(GLOW.fade, 1e-3), 0, 1);
+      if (!same && d.f === 0) d.shown = d.key;
+      const g = d.shown === d.key && d.key; // read every frame: the preview follows the cursor and the sliders
+      if (g) {
+        l.position.set(g.x, 0.55, g.z);
+        l.color.set(g.c);
+        l.distance = 3 + g.s * 3.5;
+        d.b = g.b; d.s = g.s;
+      }
+      l.intensity = d.b * d.f * 7 * glow * (1 + 0.06 * Math.sin(U.uTime.value * 6 + l.position.x));
+      if (!(dirty || d.f !== f0 || (g && g === this.preview))) return;
+      dirty = true;
+      // colour packed as 4 bits per channel into the fraction; +2 marks "orb"
+      const c = l.color, pack = (Math.round(c.r * 15) * 256 + Math.round(c.g * 15) * 16 + Math.round(c.b * 15)) / 4096;
+      this.ffPos.setXYZ(this.orb0 + k, l.position.x, 0.55, l.position.z);
+      this.ffData.setXYZW(this.orb0 + k, 1.6 + d.s * 1.6, d.b * d.f, k * 0.37 % 1, 2 + pack);
+    });
+    if (dirty) this.ffPos.needsUpdate = this.ffData.needsUpdate = true;
   }
 }

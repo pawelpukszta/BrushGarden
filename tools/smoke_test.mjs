@@ -107,6 +107,22 @@ const storm = (intensity) => page.evaluate((intensity) => {
 assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
 await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1, intensity: 0.6 }));
 
+// glow light preview: a live light under the cursor before any click
+await tool('Glow light');
+await page.mouse.move(cx + 60, cy + 20);
+await frame();
+const lit = () => page.evaluate(() => brushGarden.sky.lights.filter((l) => l.userData.key).length);
+const g0 = await page.evaluate(() => brushGarden.sky.glows.length);
+assert.equal(await lit(), Math.min(g0 + 1, 6), 'the glow brush carries a preview light');
+assert.equal(await page.evaluate(() => brushGarden.sky.glows.length), g0, 'the preview is not a placed light');
+await frame();
+await frame(); // one frame to take over the light, one to start fading
+const fade = await page.evaluate(() => brushGarden.sky.lights.find((l) => l.userData.key === brushGarden.sky.preview).userData.f);
+assert.ok(fade > 0 && fade < 1, 'a glow light fades in instead of popping');
+await page.mouse.move(cx, 5); // onto the sky
+await frame();
+assert.equal(await lit(), g0, 'the preview goes out when the cursor leaves the island');
+
 await tool('Eraser');
 await page.mouse.move(cx - 200, cy);
 await page.mouse.down();

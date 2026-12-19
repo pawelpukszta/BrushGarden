@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.15 (19 December 2026). Living document: update it together with the code.
+Version 0.16 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.15 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Next: new content. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Built, waiting for the author's verdict: glow light preview. |
 | M4 to M7 | Planned. |
 
 Remaining order for M3: the atmosphere pass is done, then new
@@ -170,7 +170,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, erase, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, glow preview, erase, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -178,7 +178,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | --- | --- | --- |
 | Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
-| Point lights | 6, fixed | `MAX_GLOWS` pool |
+| Point lights | 6, fixed; the glow preview borrows one of them | `MAX_GLOWS` pool |
 | Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `sky.js` |
 | Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
@@ -310,10 +310,18 @@ Kept in `docs/poc/index.html`.
     synthesized (low-passed noise, `thunder()` in `src/audio.js`) and arrives 1 to 4 seconds later,
     quieter the longer the wait. Threshold, gap, flash and thunder loudness are live sliders in the
     developer panel (`STORM_TUNING`); the author set the flash bright (1.8) and the strikes rare.
-- Glow light preview (author's idea): with the Glow light brush selected, the cursor carries a live
-  light as soon as it leaves the panel, using the current size, brightness and colour, so the result
-  is visible before the click. Needs a light slot: either a seventh pooled light kept for the preview
-  (one more light in every lit pixel's shader) or borrowing the slot the next click would recycle.
+- Glow light preview (author's idea; built, waiting for the author's verdict): with the Glow light
+  brush selected, the cursor carries a live light and orb over the island, using the current size,
+  brightness and colour, so the result is visible before the click. It borrows a pooled light
+  (`sky.preview`, assigned in `syncLights`): a free one, or with all six placed the oldest, which is
+  the one the click would recycle, so the preview also shows which light will go out. Glow lights
+  no longer pop (the author's request): a light that is placed, erased, recycled or lent to the
+  preview fades over `fade` seconds (`GLOW_TUNING`, slider in the developer panel); with six placed
+  the oldest fades out first and only then the preview fades in. The click turns the preview itself
+  into the light, so it stays lit. It hides right
+  on top of the newest light (a fresh click would otherwise look twice as bright until the cursor
+  moves) and is left out of photos and saves. Rejected: a seventh pooled light kept for the preview
+  (one more light in every lit pixel's shader all the time, and it would not show the recycling).
 - Use the rest of the pack (petals, wide path stones) and add variants per brush.
 - Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
 - Bigger islands or a choice of island shapes.
