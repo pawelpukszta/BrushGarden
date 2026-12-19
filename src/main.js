@@ -159,7 +159,7 @@ function tryPond(stroke) {
 let next = null;
 function roll(id, P) {
   const m = id === 'tree' ? seq(['CommonTree', 'Pine', 'TwistedTree', 'DeadTree'][P.kind], 5)
-    : ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', null, pick(['Plant_1', 'Plant_1_Big', 'Plant_7_Big']), null][P.kind];
+    : ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', null, pick(['Plant_1', 'Plant_1_Big', 'Plant_7', 'Plant_7_Big']), null][P.kind];
   return m && { key: id + P.kind, m, r: rnd(0, 6.283), k: rnd(0.9, 1.1) };
 }
 function takeNext(id, P) {
@@ -267,7 +267,10 @@ const BRUSH = {
     step(p, P) {
       if (P.kind) {
         removeNear(p.x, p.z, P.size * 0.6, ['grass', 'flower']);
-        place(seq(`RockPath_${P.kind === 1 ? 'Round' : 'Square'}_Small`, 3), p.x + rnd(-0.1, 0.1), p.z + rnd(-0.1, 0.1), (P.size / 0.6) * rnd(0.8, 1.05));
+        // a wide path gets the pack's larger stone groups (twice the footprint) instead of ever bigger single stones
+        const shape = P.kind === 1 ? 'Round' : 'Square', wide = P.size > 0.8;
+        place(wide ? `RockPath_${shape}_${pick(['Wide', 'Wide', 'Thin'])}` : seq(`RockPath_${shape}_Small`, 3),
+          p.x + rnd(-0.1, 0.1), p.z + rnd(-0.1, 0.1), (P.size / (wide ? 1.2 : 0.6)) * rnd(0.8, 1.05));
       } else {
         island.dirt.stamp(p.x, p.z, P.size);
         removeNear(p.x, p.z, P.size * 0.8, SOFT);

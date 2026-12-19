@@ -134,7 +134,8 @@ def(seq('TwistedTree', 5), { cat: 'tree', wind: 'height', flex: 0.02, s: 0.85, s
 def(seq('DeadTree', 5), { cat: 'tree', wind: 'height', flex: 0.012, s: 0.95, shadow: true });
 def(seq('Rock_Medium', 3), { cat: 'rock', s: 0.55, shadow: true });
 def([...seq('Pebble_Round', 5), ...seq('Pebble_Square', 6)], { cat: 'stone', s: 1.2 });
-def([...seq('RockPath_Round_Small', 3), ...seq('RockPath_Square_Small', 3)], { cat: 'stone', s: 1.5 });
+def([...seq('RockPath_Round_Small', 3), ...seq('RockPath_Square_Small', 3),
+  'RockPath_Round_Thin', 'RockPath_Round_Wide', 'RockPath_Square_Thin', 'RockPath_Square_Wide'], { cat: 'stone', s: 1.5 });
 
 // ---- tools -----------------------------------------------------------------
 // Param kinds: slider (min/max/v), dots (opts/v), toggle (v), button (act).

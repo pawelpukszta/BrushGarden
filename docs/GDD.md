@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.16 (19 December 2026). Living document: update it together with the code.
+Version 0.17 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.16 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Built, waiting for the author's verdict: glow light preview. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Built, waiting for the author's verdict: the rest of the model pack. |
 | M4 to M7 | Planned. |
 
 Remaining order for M3: the atmosphere pass is done, then new
@@ -322,7 +322,16 @@ Kept in `docs/poc/index.html`.
   on top of the newest light (a fresh click would otherwise look twice as bright until the cursor
   moves) and is left out of photos and saves. Rejected: a seventh pooled light kept for the preview
   (one more light in every lit pixel's shader all the time, and it would not show the recycling).
-- Use the rest of the pack (petals, wide path stones) and add variants per brush.
+- The rest of the pack (built, waiting for the author's verdict), with no new control. Every model
+  of the pack is now in use except the five petals.
+  - Petals (`Petal_1` to `Petal_5`): tried as patches of fallen petals dropped by the Flowers brush
+    and removed at the author's request: too much, and mostly hidden when the flowers stand in
+    grass. The files stay in `assets/models`, unused.
+  - Wide and thin path stones: above Width 0.8 the stone paths use the pack's larger stone groups
+    (twice the footprint, two wide to one thin) at half the scale, so a wide path is made of more
+    stones instead of ever bigger ones. These groups have 1,800 to 3,500 triangles each (a small
+    group has about 1,000), all counted by the triangle budget.
+  - `Plant_7` (the small version of the dark leafy plant) joins the Leafy plant mix.
 - Terrain brush: gentle hills and hollows (requires height-aware placement, see D8).
 - Bigger islands or a choice of island shapes.
 - Lanterns, fences, benches (needs new models).
