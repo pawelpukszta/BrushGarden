@@ -615,6 +615,7 @@ loadModels((f) => { document.getElementById('progress').style.width = `${f * 100
   island = new Island(scene);
   garden = new Garden(scene);
   sky = new Sky(scene, renderer, island, env);
+  sky.onThunder = (delay, vol) => audio.thunder(delay, vol);
   fx = new Fx(scene);
   falls = new Waterfalls(scene, island, fx.scale);
   drifts = new Snowdrifts(scene, island, garden);

@@ -1,7 +1,7 @@
 // Atmosphere: time of day, seasons, weather particles, fireflies and pooled glow lights.
 // `env` is the single source of truth and is what gets saved.
 import * as THREE from 'three';
-import { MAX_GLOWS, MAX_FIREFLIES, WEATHER } from './config.js';
+import { MAX_GLOWS, MAX_FIREFLIES, WEATHER, STORM } from './config.js';
 import { U } from './materials.js';
 
 const C = (h) => new THREE.Color(h);
@@ -47,6 +47,12 @@ export class Sky {
     this.sunDir = new THREE.Vector3(0, 1, 0);
     this.fireflies = []; // { x, y, z, s, b }
     this.glows = [];     // { x, z, s, b, c }
+    this.stormT = 4; // seconds until the next lightning flash, counted down in heavy rain only
+    this.flashAt = -100; // uTime of the last flash
+    // lightning: a directional light that is always in the scene (dark between strikes), so a strike never recompiles shaders
+    this.bolt = new THREE.DirectionalLight(0xdfe6ff, 0);
+    scene.add(this.bolt);
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // no flashing light for those who asked for none
     this.wxT = Math.random() * 1000; // living weather clock: a random start, so sessions do not all open with the same weather
     this.cur = { ...SEASONS[env.season], grass: SEASONS[env.season].grass.clone(), ground: SEASONS[env.season].ground.clone() };
 
@@ -243,6 +249,23 @@ export class Sky {
     if (w) { u.uTop.value.lerp(grey, 0.55 * wi * (1 - 0.6 * this.night)); u.uBot.value.lerp(grey, 0.65 * wi * (1 - 0.6 * this.night)); }
     this.sun.intensity = THREE.MathUtils.lerp(a.si, b.si, f) * THREE.MathUtils.smoothstep(Math.abs(y), 0, 0.12) * dim;
     this.hemi.intensity = THREE.MathUtils.lerp(a.hi, b.hi, f) * (0.6 + 0.4 * dim);
+    // thunderstorm: in heavy rain lightning strikes from a random side (two soft pulses with an 80 ms rise, no hard flicker) and thunder follows
+    if (w === 1 && wi >= STORM.from && (this.stormT -= dt) <= 0) {
+      this.stormT = STORM.gap * (0.4 + 1.2 * Math.random());
+      this.flashAt = U.uTime.value;
+      const az = Math.random() * 6.283; // every strike comes from its own side and lights that side of the island
+      this.bolt.position.set(Math.cos(az) * 20, 3 + 7 * Math.random(), Math.sin(az) * 20); // low in the sky, so the lit side stands out
+      const delay = 1 + 3 * Math.random(); // a longer wait = a more distant, quieter strike
+      this.onThunder?.(delay, STORM.thunder * 2 / (1 + delay));
+    }
+    const ft = U.uTime.value - this.flashAt, pulse = (x) => (x > 0 ? Math.min(1, x / 0.08) * Math.exp(-x * 7) : 0);
+    const flash = this.calm ? 0 : STORM.flash * (pulse(ft) + 0.7 * pulse(ft - 0.25));
+    this.bolt.intensity = flash * 9;
+    if (flash > 0.001) {
+      const white = this._flash ??= C(0xdfe6ff);
+      u.uTop.value.lerp(white, Math.min(0.6, flash * 0.5)); u.uBot.value.lerp(white, Math.min(0.6, flash * 0.6));
+      this.hemi.intensity += flash * 0.3; // a little fill light; the bolt does the rest
+    }
     u.uSunCol.value.copy(this.sun.color).multiplyScalar(dim * dim);
     u.uSun.value = key;
     u.uMoon.value = y < 0 ? 1 : 0;

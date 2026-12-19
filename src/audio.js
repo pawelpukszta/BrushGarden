@@ -36,6 +36,7 @@ export class GardenAudio {
     // looping noise feeds wind and rain
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noiseBuf = buf;
     const noise = (type, freq) => {
       const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = gain(0, this.sfxBus);
       src.buffer = buf; src.loop = true;
@@ -106,6 +107,23 @@ export class GardenAudio {
       }
       this.next += SLOT;
     }
+  }
+
+  /** A roll of thunder `delay` seconds from now: low-passed noise with a first clap, a second roll and a long tail. */
+  thunder(delay, vol) {
+    if (!this.ctx || vol <= 0) return;
+    const ctx = this.ctx, t = ctx.currentTime + delay, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.4;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(260, t);
+    f.frequency.exponentialRampToValueAtTime(70, t + 3);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.5);
+    g.gain.linearRampToValueAtTime(vol * 0.6, t + 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 4);
+    src.connect(f); f.connect(g); g.connect(this.sfxBus);
+    src.start(t, Math.random()); src.stop(t + 4.1);
   }
 
   // ---- brush sounds ---------------------------------------------------------

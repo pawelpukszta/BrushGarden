@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.13 (19 December 2026). Living document: update it together with the code.
+Version 0.14 (19 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,10 +9,10 @@ Version 0.13 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author). Built, not yet tuned by the author: living weather. Next: thunderstorms. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Done, tuned by the author, not yet published: thunderstorms. Next: new content. |
 | M4 to M7 | Planned. |
 
-Remaining order for M3: the rest of the atmosphere pass (thunderstorms next), then new
+Remaining order for M3: the atmosphere pass is done, then new
 content (pack leftovers, terrain, props).
 
 Checked so far: the browser smoke test passes; on the author's machine the game holds about 58 fps
@@ -170,7 +170,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, erase, reload |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, erase, reload |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -179,6 +179,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
 | Point lights | 6, fixed | `MAX_GLOWS` pool |
+| Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `sky.js` |
 | Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `fx.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
 | Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `fx.js` |
@@ -291,7 +292,7 @@ Kept in `docs/poc/index.html`.
     Each ribbon rides its own gently curved lane, tapers at both ends and always faces the camera.
     The pool is stateless (lane and timing come from a seed in the vertex shader) and is not drawn
     at all with the wind at zero. Sliders in the developer panel (`STREAK_TUNING`).
-  - Living weather (built; not yet tuned by the author; decision D13): a fifth Weather choice,
+  - Living weather (done, accepted by the author at the default values; decision D13): a fifth Weather choice,
     "Changing". One slowly drifting humidity value (three summed sine waves on a clock that starts at
     a random point each session, `src/sky.js`) decides the weather: high = rain, or snow in winter;
     low = mist; in between = clear. So snow falls only in winter and rain only in the other seasons
@@ -299,7 +300,16 @@ Kept in `docs/poc/index.html`.
     how rough it gets. Temperature and cloud values from the original idea were left out: the season
     already decides rain or snow. Pace, wetness and mist are live sliders in the developer panel
     (`WEATHER_TUNING`). The dot does not show which weather is in effect at the moment.
-  - Thunderstorms: a lightning flash and delayed thunder in heavy rain.
+  - Thunderstorms (done, tuned by the author; decision D14): in rain at
+    intensity 0.7 or more, chosen by hand or reached by the living weather, lightning strikes every
+    27 seconds on average. Every strike comes from a random side, low in the sky, and lights that side
+    of the island (the author's request): one directional light without shadows that stays in the
+    scene, dark between strikes, so a strike never recompiles shaders. The flash has a soft shape
+    on purpose: two pulses with an 80 ms rise, a slight glow of the whole sky, no drawn bolt and no hard flicker, and it is switched
+    off entirely when the system asks for reduced motion (`prefers-reduced-motion`). Thunder is
+    synthesized (low-passed noise, `thunder()` in `src/audio.js`) and arrives 1 to 4 seconds later,
+    quieter the longer the wait. Threshold, gap, flash and thunder loudness are live sliders in the
+    developer panel (`STORM_TUNING`); the author set the flash bright (1.8) and the strikes rare.
 - Glow light preview (author's idea): with the Glow light brush selected, the cursor carries a live
   light as soon as it leaves the panel, using the current size, brightness and colour, so the result
   is visible before the click. Needs a light slot: either a seventh pooled light kept for the preview
@@ -456,6 +466,19 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   holds comfortably. Summer snow or winter rain need a manual choice.
 - **Long term:** Thunderstorms can hang on the same humidity value (its peaks). A future automatic
   season cycle would need its own control; the free slot is still there for it.
+
+### D14: Lightning as a soft-shaped, directional flash without shadows
+
+- **Chosen by the author:** the soft-shaped flash over a sharp, realistic one; then light from the
+  side of the strike; then no shadows from it.
+- **Pros:** The lit side of cliffs, trunks and crowns shows where the strike was. No cost between
+  strikes and no frame dip at the moment of a strike. The soft rise avoids hard flicker, and the
+  flash is off under `prefers-reduced-motion`.
+- **Cons:** Flat grass shows the direction weakly (flat top, softened foliage normals). No long
+  shadows pointing away from the strike. One more directional light in every lit pixel's shader.
+  At the author's brightness (1.8) the flash is strong, so the reduced-motion switch matters.
+- **Long term:** Shadows from the bolt can be added later (a second shadow map during a flash, one
+  more effect for adaptive quality to drop). M6 can reuse the reduced-motion check.
 
 ### Open decisions for the developer
 

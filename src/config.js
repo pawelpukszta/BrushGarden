@@ -86,6 +86,15 @@ export const WEATHER_TUNING = {
 };
 export const WEATHER = Object.fromEntries(Object.entries(WEATHER_TUNING).map(([k, v]) => [k, v[0]]));
 
+// Thunderstorms (sky.js, audio.js): in heavy rain, lightning lights one side of the island and thunder follows. Defaults tuned by the author.
+export const STORM_TUNING = {
+  from: [0.7, 0.1, 1, 'Rain intensity from which lightning starts (the Intensity slider goes from 0.1 to 1).'],
+  gap: [26.6, 3, 60, 'Average seconds between two lightning flashes.'],
+  flash: [1.8, 0, 3, 'Brightness of a flash: the light from the side of the strike and the glow of the sky. 0 = thunder only. Always off when the system asks for reduced motion.'],
+  thunder: [0.8, 0, 1.5, 'Loudness of the thunder. 0 = silent lightning.'],
+};
+export const STORM = Object.fromEntries(Object.entries(STORM_TUNING).map(([k, v]) => [k, v[0]]));
+
 // Tracks in snow (breeze.js): while there is snow on the ground the cursor presses a track into it.
 export const SNOW_TUNING = {
   width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],

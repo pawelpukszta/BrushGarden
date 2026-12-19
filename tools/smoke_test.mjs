@@ -1,4 +1,4 @@
-// Browser smoke test: paints, undoes, makes a pond, checks winter and living weather, erases, reloads and checks the autosave.
+// Browser smoke test: paints, undoes, makes a pond, checks winter, living weather and thunderstorms, erases, reloads and checks the autosave.
 //
 //   npm i --no-save playwright && npx playwright install chromium
 //   npx serve .            (or: python -m http.server 3000)
@@ -93,7 +93,19 @@ const living = (t, season) => page.evaluate(([t, season]) => {
 }, [t, season]);
 assert.deepEqual([await living(431.5, 1), await living(431.5, 3), await living(52, 1), await living(914, 1)], [1, 2, 0, 3],
   'changing weather: rain in summer, snow in winter, clear in between, mist when dry');
-await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1 }));
+// thunderstorm: heavy rain strikes lightning and orders thunder; light rain does not
+const storm = (intensity) => page.evaluate((intensity) => {
+  const { env, sky } = brushGarden, keep = sky.onThunder;
+  let thunder = 0;
+  sky.onThunder = (delay, vol) => { thunder = vol; keep(delay, vol); };
+  Object.assign(env, { weather: 1, intensity });
+  sky.stormT = 0;
+  brushGarden.frame(performance.now());
+  sky.onThunder = keep;
+  return thunder > 0;
+}, intensity);
+assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
+await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1, intensity: 0.6 }));
 
 await tool('Eraser');
 await page.mouse.move(cx - 200, cy);
