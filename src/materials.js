@@ -136,15 +136,19 @@ const FRAG_HEAD = /* glsl */ `
 uniform float uSnow, uAutumn, uIce;
 uniform vec3 uGrassTint;
 uniform vec2 uSnowLook;
-// autumn palette, in equal shares: late green -> yellow -> orange -> copper -> brown -> red -> burgundy
-// (the author wants a colourful autumn). Red and burgundy are for leaves only: grass and stems pass t * 0.667.
+// autumn palette: late green -> amber (#FFC107, the widest band: the author asked for more warm yellow) -> orange ->
+// copper -> brown -> red -> burgundy. Red and burgundy are the last 18 percent and for leaves only: grass and stems
+// pass t * 0.82. Linear values: the sun multiplies them, so brown has to be this dark to still read as brown.
 vec3 bgAutumn(float t) {
-  t *= 6.0;
-  // linear values: the sun multiplies them, so brown has to be this dark to still read as brown
-  vec3 a = vec3(0.3, 0.4, 0.03), b = vec3(0.87, 0.58, 0.03), c = vec3(0.79, 0.22, 0.013), d = vec3(0.48, 0.107, 0.021), e = vec3(0.26, 0.1, 0.024),
-    f = vec3(0.58, 0.032, 0.017), g = vec3(0.22, 0.013, 0.026);
-  return t < 1.0 ? mix(a, b, t) : t < 2.0 ? mix(b, c, t - 1.0) : t < 3.0 ? mix(c, d, t - 2.0) : t < 4.0 ? mix(d, e, t - 3.0)
-    : t < 5.0 ? mix(e, f, t - 4.0) : mix(f, g, t - 5.0);
+  #define BG_STEP(col, from, to) c = mix(c, col, clamp((t - from) / (to - from), 0.0, 1.0));
+  vec3 c = vec3(0.3, 0.4, 0.03);
+  BG_STEP(vec3(0.92, 0.5, 0.01), 0.0, 0.12)
+  BG_STEP(vec3(0.79, 0.22, 0.013), 0.42, 0.56)
+  BG_STEP(vec3(0.48, 0.107, 0.021), 0.56, 0.68)
+  BG_STEP(vec3(0.26, 0.1, 0.024), 0.68, 0.82)
+  BG_STEP(vec3(0.58, 0.032, 0.017), 0.82, 0.92)
+  BG_STEP(vec3(0.22, 0.013, 0.026), 0.92, 1.0)
+  return c;
 }
 varying vec3 vTint;
 varying float vGrad, vSeed, vTrack;
@@ -156,9 +160,15 @@ const FRAG_COLOR = /* glsl */ `
   vec3 bgAu = bgAutumn(fract(vSeed * 7.3 + vGrad * 0.5));
   diffuseColor.rgb = mix(vTint, bgAu, uAutumn * BG_DECID) * (0.78 + 0.44 * vGrad);
   #ifdef BG_EVERGREEN
-    // conifers keep their needles in winter, in a darker green (the author's wording: darker, not greyer)
-    diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * vec3(0.5, 0.82, 0.55), uIce * 0.65) * (1.0 - 0.32 * uIce);
+    // conifers keep their needles in winter, each in its own green, only darker (the author: darker, not greyer, and the
+    // leaf colours must stay apart: an earlier version pulled them all to one hue)
+    diffuseColor.rgb *= 1.0 - 0.4 * uIce;
   #endif
+#endif
+#ifdef BG_STONE
+  // the pack paints the sides and undersides of path stones almost black: lift them, so the gaps between stones read
+  // as soft shade instead of black outlines on the ground
+  diffuseColor.rgb = mix(vec3(0.12, 0.125, 0.15), diffuseColor.rgb, 0.4 + 0.6 * smoothstep(0.0, 0.16, dot(diffuseColor.rgb, vec3(0.333))));
 #endif
 #ifdef BG_FLOWER
   diffuseColor.rgb = mix(diffuseColor.rgb, vTint * (0.45 + dot(diffuseColor.rgb, vec3(0.45))), 0.85);
@@ -166,13 +176,13 @@ const FRAG_COLOR = /* glsl */ `
 #if defined(BG_GRAD) && !defined(BG_GRASS)
   diffuseColor.rgb *= mix(0.5, 1.1, vGrad);
   // bushes, ferns and stems turn with the season too
-  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 3.7 + 0.2) * 0.667) * mix(0.4, 1.0, vGrad), uAutumn * 0.7);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 3.7 + 0.2) * 0.82) * mix(0.4, 1.0, vGrad), uAutumn * 0.7);
 #endif
 #ifdef BG_GRASS
   // the pack's grass atlas mixes autumn colours; paint our own base->tip gradient instead
   diffuseColor.rgb = vTint * mix(0.22, 1.15, vGrad) * (0.85 + 0.3 * vSeed) * uGrassTint;
   // autumn: every clump dries to its own straw yellow, orange or brown
-  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 5.1) * 0.667) * mix(0.3, 1.05, vGrad), uAutumn * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 5.1) * 0.82) * mix(0.3, 1.05, vGrad), uAutumn * 0.8);
 #endif
 // snow settles on whatever faces the sky: caps on rocks and branches, clumps on leaves, more towards the tips of grass
 float bgUp = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
@@ -190,7 +200,7 @@ vec3 nonPerturbedNormal = normal;
 /**
  * Inject wind / pop-in / tint code into a built-in three.js material.
  * o: { kind: 'leaf'|'flower'|'grad'|'solid', wind: 'grad'|'height'|'none',
- *      windH, flex, grass, tinted, evergreen, bush, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
+ *      windH, flex, grass, stone, tinted, evergreen, bush, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
  */
 export function patch(mat, o) {
   const d = [];
@@ -203,9 +213,11 @@ export function patch(mat, o) {
   if (o.kind === 'flower' && o.tinted) d.push('BG_FLOWER');
   if (o.kind === 'grad') d.push('BG_GRAD');
   if (o.grass) d.push('BG_GRASS');
+  if (o.stone) d.push('BG_STONE');
   if (o.bloom) d.push(`BG_BLOOM uBloom.${o.bloom === 1 ? 'x' : 'y'}`);
   const soft = o.kind !== 'solid';
-  d.push(`BG_SNOW ${{ leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[o.kind]}`);
+  // conifers carry less snow than other leaves, so their green stays strong in winter (the author's request)
+  d.push(`BG_SNOW ${o.evergreen ? 0.22 : { leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[o.kind]}`);
   d.push(`BG_CAP ${{ leaf: '0.4', flower: '0.4', grad: '0.5', solid: '2.2' }[o.kind]}`); // how much the snow prefers upward faces
   const defines = d.map((x) => `#define ${x}\n`).join('');
 

@@ -9,7 +9,7 @@ Version 0.21 (19 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published: terrain brush. Built, waiting for the author's verdict: island sizes. Next: GUI and UI work (icons, own look) at the end of M3. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. Next: GUI and UI work (icons, own look) at the end of M3. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -135,12 +135,14 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
     not quite full, flowers bloom, butterflies appear.
   - Summer: full bloom, everything fully grown. Fireflies join in, on calm evenings only.
   - Autumn: colourful on purpose (the author: autumn can be beautiful too). Grass, bushes and deciduous
-    trees turn late green, yellow, orange, copper and brown in equal shares; tree and bush leaves also turn
-    red and burgundy (allowed by the author on 19 December, grass and stems stay without red), each clump its own
+    trees turn late green, amber (#FFC107, the widest band), orange, copper and brown; tree and bush
+    leaves also turn red and burgundy, kept to the last sixth of the palette (the author allowed red on
+    19 December and on 20 December asked for less of it and more warm yellow; grass and stems stay
+    without red), each clump its own
     shade. Fewer flowers: only the late bloomers (`late: true` in `MODELS`) remain. No butterflies,
     no fireflies.
   - Winter: snow and drifts first of all. Deciduous trees are bare; conifers keep their needles in a
-    darker green. No flowers, butterflies or fireflies. The Flowers brush refuses to plant in winter and a
+    darker green, each tree keeping its own leaf colour and carrying less snow than other trees, so the green stays strong (the author: the greens must stay apart and show). No flowers, butterflies or fireflies. The Flowers brush refuses to plant in winter and a
     hint says why; in autumn it plants late bloomers only, so nothing is planted invisibly. When winter arrives the trees
     and bushes drop their leaves in a short flurry that sails off downwind, and the very same flurry
     plays when autumn arrives from spring or summer. Leaves fall at no other time (the author's
@@ -358,6 +360,8 @@ Kept in `docs/poc/index.html`.
     stones instead of ever bigger ones. These groups have 1,800 to 3,500 triangles each (a small
     group has about 1,000), all counted by the triangle budget.
   - `Plant_7` (the small version of the dark leafy plant) joins the Leafy plant mix.
+  - Path stones and pebbles have their near-black sides and undersides lifted in the shader
+    (`BG_STONE`): the author found the gaps between the stones too dark against the ground.
 - Terrain brush (built, waiting for the author's verdict; decision D17): gentle hills and hollows with
   three controls (Brush, Strength, Mode: raise, lower, smooth). Plants, rocks, paths, fireflies, glow
   lights, the brush cursor and the snowdrifts all follow the ground. Undo and autosave cover it.
