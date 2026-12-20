@@ -151,3 +151,6 @@ export class GardenAudio {
     o.start(now); o.stop(now + 0.2);
   }
 }
+
+/** The game's one audio engine. */
+export const audio = new GardenAudio();

@@ -3,15 +3,15 @@
 // per-vertex wetness value; one point cloud adds droplets and mist. Both animate on the GPU:
 // the CPU only rescans the rim when the water mask changes.
 import * as THREE from 'three';
-import { FALL, ICE } from './config.js';
-import { U } from './materials.js';
-import { edgeR, NOISE } from './island.js';
+import { FALL, ICE } from '../../config/tuning.js';
+import { U } from '../garden/foliageMaterial.js';
+import { NOISE, TONE_MAPPING_TAIL as TAIL } from '../shaderChunks.js';
+import { edgeR } from '../island/outline.js';
 
 const N = 256, ROWS = 12;   // rim samples, curtain rows
 const N_DROPS = 700;        // droplets + mist puffs shared by all falls
 const INSET = 0.12;         // the mask is read this far inside the rim
 const WET = 0.46;           // same threshold as the pond shader
-const TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 const HEAD = /* glsl */ `
 uniform vec4 uFall; uniform vec2 uFall2, uWindDir; uniform float uWind, uTime, uIce;

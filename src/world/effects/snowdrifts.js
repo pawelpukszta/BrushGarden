@@ -8,9 +8,11 @@
 // Purely visual: painting hits the ground under the snow. The map is rebuilt only in winter, when the
 // garden or the wind direction changes.
 import * as THREE from 'three';
-import { MASK_HALF, MODELS, ISLAND_K } from './config.js';
-import { U } from './materials.js';
-import { NOISE, edgeR, polarGrid } from './island.js';
+import { MASK_HALF, ISLAND_K } from '../../config/island.js';
+import { MODELS } from '../../config/models.js';
+import { U } from '../garden/foliageMaterial.js';
+import { NOISE } from '../shaderChunks.js';
+import { edgeR, polarGrid } from '../island/outline.js';
 
 const RES = 128, CELL = (2 * MASK_HALF) / RES;
 const FREE = Math.round(20 * ISLAND_K * ISLAND_K), MAX = FREE + 200;  // shortcut: at most 200 obstacles get a drift, raise MAX if big gardens look bare
@@ -38,9 +40,9 @@ export class Snowdrifts {
     const g = polarGrid(); // the same grid as the ground, so the sheet follows the terrain point for point
 
     const mat = new THREE.MeshLambertMaterial({ transparent: true }); // transparent: thin edges fade out, see below
-    mat.color.setRGB(0.89, 0.92, 1.0); // linear, matching the ground's snow cover in island.js so sheet and ground read as one surface
+    mat.color.setRGB(0.89, 0.92, 1.0); // linear, matching the ground's snow cover in island/island.js so sheet and ground read as one surface
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uDrift: { value: this.map }, uHeight: { value: island.heightMap }, uWater: { value: island.water.texture }, uTrack: U.uTrack, uIce: U.uIce, uSnowLook: U.uSnowLook });
+      Object.assign(s.uniforms, { uDrift: { value: this.map }, uHeight: { value: island.terrain.heightMap }, uWater: { value: island.water.texture }, uTrack: U.uTrack, uIce: U.uIce, uSnowLook: U.uSnowLook });
       s.vertexShader = /* glsl */ `
         uniform sampler2D uDrift, uHeight, uWater, uTrack; uniform float uIce; uniform vec2 uSnowLook;
         varying float vDriftH;${NOISE}

@@ -1,10 +1,11 @@
 // Atmosphere: time of day, seasons, weather particles, fireflies and pooled glow lights.
 // `env` is the single source of truth and is what gets saved.
 import * as THREE from 'three';
-import { MAX_GLOWS, MAX_FIREFLIES, WEATHER, STORM, GLOW, ISLAND_R, MASK_HALF } from './config.js';
+import { MAX_GLOWS, MAX_FIREFLIES, ISLAND_R, MASK_HALF } from '../../config/island.js';
+import { WEATHER, STORM, GLOW } from '../../config/tuning.js';
 
 const BOX = 2 * MASK_HALF + 4; // rain and snow fall in a box this wide, a little wider than the island
-import { U } from './materials.js';
+import { U } from '../garden/foliageMaterial.js';
 
 const C = (h) => new THREE.Color(h);
 // Keyframes over 24 h. top/bot: sky gradient, sun: key light, hs/hg: hemisphere sky/ground.
@@ -196,7 +197,7 @@ export class Sky {
   syncLights() {
     let i = 0;
     for (const f of this.fireflies) {
-      this.ffPos.setXYZ(i, f.x, f.y + this.island.height(f.x, f.z), f.z); // f.y is the height above the ground
+      this.ffPos.setXYZ(i, f.x, f.y + this.island.terrain.height(f.x, f.z), f.z); // f.y is the height above the ground
       this.ffData.setXYZW(i++, f.s, f.b, (Math.abs(f.x * 3.7 + f.z * 9.1) % 1), 0);
     }
     // The preview borrows a free pooled light, or the oldest one: the one a click would recycle anyway.
@@ -326,7 +327,7 @@ export class Sky {
       if (!same && d.f === 0) d.shown = d.key;
       const g = d.shown === d.key && d.key; // read every frame: the preview follows the cursor and the sliders
       if (g) {
-        l.position.set(g.x, 0.55 + this.island.height(g.x, g.z), g.z);
+        l.position.set(g.x, 0.55 + this.island.terrain.height(g.x, g.z), g.z);
         l.color.set(g.c);
         l.distance = 3 + g.s * 3.5;
         d.b = g.b; d.s = g.s;

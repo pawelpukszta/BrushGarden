@@ -62,29 +62,29 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 ```
 index.html            page, styles, import map
 src/
-  config.js           world sizes, model and tool definitions
-  materials.js        shared shader patch: wind, pop-in, tint, snow
-  garden.js           model loading and instanced pools
-  island.js           island shape, ground / water masks, cliff
-  sky.js              time of day, seasons, weather, fireflies, lights
-  fx.js               clouds, planting bursts, falling leaves, butterflies and moths
-  breeze.js           pointer trail: lean field that presses plants down under the cursor; tracks in snow
-  waterfall.js        waterfalls at the island rim, icicles in winter
-  snow.js             winter snowdrifts
-  devpanel.js         developer panel with live performance meters and tuning sliders
-  audio.js            procedural music and sound
-  ui.js               toolbar and panels (generated from config)
-  main.js             input, brushes, undo, autosave, frame loop
+  main.js             entry point: load, build, start
+  config/             static data: island sizes, tuning tables, models, toolbar
+  core/               renderer, post-processing, frame loop, shared state
+  world/              the scene: island, garden, sky, effects
+  brushes/            one file per brush
+  editing/            pointer picking, strokes, undo
+  persistence/        autosave and the starter garden
+  audio/              procedural music and sound
+  ui/                 toolbar, tool panel, dialogs, shortcuts
+  dev/                developer panel
 assets/models/        optimized .glb models and shared .webp textures
-vendor/three/         three.js r170 (only the files the game imports)
 assets/logo.svg       logo and favicon
+vendor/three/         three.js r170 (only the files the game imports)
 tools/
   build_assets.py     converts the raw model pack into assets/models
   smoke_test.mjs      browser smoke test (Playwright)
 docs/
+  STRUCTURE.md        every file and what it is responsible for; where to change what
   GDD.md              game design document, milestones, decision log
   poc/                the original single-file prototype
 ```
+
+New to the code? Start with [docs/STRUCTURE.md](docs/STRUCTURE.md).
 
 ## Performance
 
@@ -113,7 +113,7 @@ Details and budgets are in [docs/GDD.md](docs/GDD.md).
 
 The script packs each glTF model into a `.glb`, converts textures to WebP (max 1024 px) and keeps
 them as shared files so each one is downloaded once. To use a new model in the game, add one line
-to `MODELS` in `src/config.js`.
+to `MODELS` in `src/config/models.js`.
 
 ## Tests
 

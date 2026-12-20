@@ -2,7 +2,7 @@
 // All animation (wind sway, pop-in, leaf thinning, season tint) runs on the GPU:
 // the CPU only writes instance buffers when something is painted or erased.
 import * as THREE from 'three';
-import { MASK_HALF } from './config.js';
+import { MASK_HALF } from '../../config/island.js';
 
 // Gust map: 64 x 64 random bytes, repeated and linearly filtered = cheap tileable value noise.
 const gustMap = new THREE.DataTexture(Uint8Array.from({ length: 64 * 64 * 4 }, () => Math.random() * 256), 64, 64);
@@ -15,18 +15,18 @@ export const U = {
   uWind: { value: 0.5 },
   uWindDir: { value: new THREE.Vector2(1, 0) },
   uSnow: { value: 0 },
-  // living things follow the season and the weather (eased in sky.js):
+  // living things follow the season and the weather (eased in sky/sky.js):
   uBloom: { value: new THREE.Vector2(1, 1) }, // flowers shown: x = late bloomers (gone in winter), y = the rest (gone from autumn)
   uFly: { value: new THREE.Vector2(1, 1) },   // x = butterflies and moths (spring, summer), y = fireflies (summer); 0 in rain, snow or wind
   uGrow: { value: 1 },                        // height of grass and small plants: young in spring, full in summer
-  uIce: { value: 0 }, // 0 = open water, 1 = ponds and waterfalls frozen (winter only; eased in sky.js)
+  uIce: { value: 0 }, // 0 = open water, 1 = ponds and waterfalls frozen (winter only; eased in sky/sky.js)
   uAutumn: { value: 0 },
   uLeafDrop: { value: 0 },
   uGrassTint: { value: new THREE.Color(1, 1, 1) },
-  // pointer trail (breeze.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
+  // pointer trail (effects/pointerTrail.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
   uField: { value: null },
   uBreeze: { value: new THREE.Vector4(0, 2, 1, 0.2) },
-  // tracks in snow (breeze.js): how deep each spot is pressed, and how strongly that shows
+  // tracks in snow (effects/pointerTrail.js): how deep each spot is pressed, and how strongly that shows
   uTrack: { value: null },
   uTrackDepth: { value: 0.8 },
   uSnowLook: { value: new THREE.Vector2(1, 1) }, // (caps, drifts) from SNOW

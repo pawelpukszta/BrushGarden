@@ -1,13 +1,14 @@
 // Pointer trail: a coarse "lean field" over the island, painted by the cursor like a brush.
 // Cells under the cursor are pressed down quickly towards the direction the cursor travels; every
 // cell then rises back slowly on its own, so a fading trail follows the pointer. No springs, no
-// overshoot. Plants sample the field in the vertex shader (see materials.js).
+// overshoot. Plants sample the field in the vertex shader (see garden/foliageMaterial.js).
 // The same pass keeps a second, slow field for tracks in snow: pressed at once, filled in over many
 // seconds, read by the ground shader and by grass (which stays flattened in a track).
 // Cost: SIZE * SIZE cells per frame, independent of how many plants exist; idle when nothing moves.
 import * as THREE from 'three';
-import { BREEZE, SNOW, MASK_HALF } from './config.js';
-import { U } from './materials.js';
+import { BREEZE, SNOW } from '../../config/tuning.js';
+import { MASK_HALF } from '../../config/island.js';
+import { U } from '../garden/foliageMaterial.js';
 
 const SIZE = 128, CELL = (2 * MASK_HALF) / SIZE;
 

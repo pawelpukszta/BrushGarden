@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.21 (19 December 2026). Living document: update it together with the code.
+Version 0.22 (20 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -100,7 +100,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 A top with a wobbly outline (`edgeR()`), a low-poly cliff underneath and a ring of boulders.
 The top starts flat and the Terrain brush shapes it into gentle hills and hollows (decision D17):
-one height value per cell of a 128 x 128 grid (`island.h`, 17 cm cells), at most 1.5 units up and
+one height value per cell of a 128 x 128 grid (`island.terrain.h`, 17 cm cells), at most 1.5 units up and
 1 unit down. The rim always stays at zero, so the cliff, the rim boulders, the grass fringe and the
 waterfalls are untouched, and water is a flat sheet at zero: the ground under it and a little around
 it is pressed down to that level. No slope is steeper than 0.6 (about 31 degrees): a raised peak
@@ -116,7 +116,7 @@ terrain brush lifts the items under it as it sculpts.
 Every painted object is an *item* (`model, x, z, rotation, scale, tint, fullness`) stored in a
 `Pool` for its model. A pool is one `InstancedMesh` per model part, so a thousand grass clumps
 cost one draw call. Wind, pop-in animation, leaf thinning and season tint are computed in the
-vertex and fragment shaders (`materials.js`); the CPU only touches instance buffers while painting.
+vertex and fragment shaders (`world/garden/foliageMaterial.js`); the CPU only touches instance buffers while painting.
 
 ### 5.3 Ground and water masks
 
@@ -178,7 +178,7 @@ black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC
 | What | Source | What we took from it |
 | --- | --- | --- |
 | The starting point: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look (no longer the target, see D15) | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
-| Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`breeze.js`), written from scratch. |
+| Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`world/effects/pointerTrail.js`), written from scratch. |
 | Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL on r170, so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
 
 Add a row here whenever a feature is modelled on someone else's work.
@@ -188,9 +188,10 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Area | Choice |
 | --- | --- |
 | Rendering | three.js r170, WebGL 2, `MeshLambertMaterial` + shader patches, bloom via `EffectComposer` |
-| Modules | Plain ES modules, import map to `vendor/three`, no bundler |
+| Modules | Plain ES modules, import map to `vendor/three`, no bundler. The layout and what each file is responsible for: `docs/STRUCTURE.md` (keep it in step with every structural change) |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
-| State | `env` (atmosphere, audio) and `params` (brush settings), both plain objects |
+| State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
+| Types | JavaScript with JSDoc for now; TypeScript is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
 | Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
@@ -200,16 +201,16 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
 | Point lights | 6, fixed; the glow preview borrows one of them | `MAX_GLOWS` pool |
-| Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `sky.js` |
-| Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `fx.js` |
+| Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `world/sky/sky.js` |
+| Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `world/effects/particles.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
-| Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `fx.js` |
-| Waterfalls | 2 draw calls and 700 points for all falls together | constants in `waterfall.js` |
-| Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `island.js` |
-| Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `snow.js` |
-| Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `main.js` |
-| Light shafts | 1 full-screen pass, 25 texture reads per pixel, only while a low sun is in view | shader in `main.js` |
-| Shadow map | 2048 px, updated every other frame | `main.js` loop |
+| Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `world/effects/particles.js` |
+| Waterfalls | 2 draw calls and 700 points for all falls together | constants in `world/effects/waterfalls.js` |
+| Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `world/island/island.js` |
+| Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `world/effects/snowdrifts.js` |
+| Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `core/postprocessing.js` |
+| Light shafts | 1 full-screen pass, 25 texture reads per pixel, only while a low sun is in view | shader in `core/postprocessing.js` |
+| Shadow map | 2048 px, updated every other frame | `core/frameLoop.js` |
 | Per-frame CPU | independent of object count | GPU animation only |
 | Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
 
@@ -272,26 +273,26 @@ Kept in `docs/poc/index.html`.
   - Extras: day / night and weather tint from the pond shader, a soft waterfall sound that grows
     with the total width, rim boulders and grass fringe parted where the water leaves.
   - Budget: one draw call for all sheets, one point cloud for droplets and mist, no per-frame CPU.
-  - As built (`src/waterfall.js`): one curtain mesh hangs around the whole rim and is cut down to the
+  - As built (`src/world/effects/waterfalls.js`): one curtain mesh hangs around the whole rim and is cut down to the
     wet stretches by a per-vertex wetness value, so adding a fall costs nothing; 700 pooled points
     are shared between droplets and mist. The rim is rescanned (256 mask reads) only when the
     water mask changes. Height, reach, speed, breakup, foam and mist are live sliders in the
     developer panel (`FALL_TUNING`).
 - Atmosphere pass, ideas from Bruno Simon's folio-2025 (see Inspirations), in suggested order:
   - Tilt-shift (done, tuned by the author): soft blur at the top and
-    bottom of the screen so the island reads as a miniature. One extra full-screen pass in `main.js`
+    bottom of the screen so the island reads as a miniature. One extra full-screen pass in `core/postprocessing.js`
     between bloom and output, 16 taps, early exit inside the sharp band. Blur, focus, band and
     falloff are live sliders in the developer panel (`TILT_TUNING`). Adaptive quality drops it
     first, before bloom (see D11).
   - Travelling wind (done, tuned by the author): plant sway is driven by a scrolling
     noise map so gusts roll across the grass as visible wave fronts instead of every clump swaying
-    on its own. A 64 x 64 random texture read twice per vertex in `materials.js`, in a frame aligned
+    on its own. A 64 x 64 random texture read twice per vertex in `world/garden/foliageMaterial.js`, in a frame aligned
     with the wind; the scroll offset is accumulated on the CPU so changing wind strength or
     direction never makes the gusts jump. Gust, size, stretch, speed and sway are live sliders in
     the developer panel (`WIND_TUNING`).
   - Tracks in snow (done, tuned by the author): while snow lies on the ground (winter, or
     snowfall in any season) the cursor presses a track into it. A second, slow 128 x 128 field in
-    `breeze.js`, updated in the same pass as the lean field: pressed at once, filled in again over
+    `world/effects/pointerTrail.js`, updated in the same pass as the lean field: pressed at once, filled in again over
     `fill` seconds (in a fifth of that, about 4 seconds, while the eraser is selected, because it sweeps large areas).
     The ground shader draws packed, shadowed snow with a pale ridge; grass and small
     plants in a track stay flattened and lose their snow. Width, depth and fill time are live
@@ -305,7 +306,7 @@ Kept in `docs/poc/index.html`.
   - Deep winter (built and published; third drift version, which the author called "not bad"; decision D12): snow caps on whatever faces the
     sky (rock tops, branches, leaf clumps, grass tips), an even snow cover on the ground in the same
     colour as the drifts (so erasing plants uncovers clean snow, not stains), and
-    snowdrifts (`src/snow.js`) that swell in winter: 20 wide, lumpy mounds on open ground plus one
+    snowdrifts (`src/world/effects/snowdrifts.js`) that swell in winter: 20 wide, lumpy mounds on open ground plus one
     wind-blown drift against every tree, bush and rock, short on the windward side with a long tail
     downwind, deep enough to bury the foot of the obstacle. Every drift starts and ends with zero
     slope. All drifts are summed into one 128 x 128 height map, so neighbours melt into a single
@@ -314,7 +315,7 @@ Kept in `docs/poc/index.html`.
     pointer track carves a groove in it. Thin parts of the sheet fade in, so a drift has no outline
     and a pressed track has no hard edge.
     `caps` and `drifts` sliders sit with the track sliders (`SNOW_TUNING`).
-  - Wind streaks (done, tuned by the author): a pool of 12 thin white ribbons (`src/fx.js`)
+  - Wind streaks (done, tuned by the author): a pool of 12 thin white ribbons (`src/world/effects/particles.js`)
     that drift across the island along the wind. The author tuned them to be few, slow and faint,
     and visible in any wind (threshold 0), fading out only as the wind drops to nothing.
     Each ribbon rides its own gently curved lane, tapers at both ends and always faces the camera.
@@ -322,7 +323,7 @@ Kept in `docs/poc/index.html`.
     at all with the wind at zero. Sliders in the developer panel (`STREAK_TUNING`).
   - Living weather (done, accepted by the author at the default values; decision D13): a fifth Weather choice,
     "Changing". One slowly drifting humidity value (three summed sine waves on a clock that starts at
-    a random point each session, `src/sky.js`) decides the weather: high = rain, or snow in winter;
+    a random point each session, `src/world/sky/sky.js`) decides the weather: high = rain, or snow in winter;
     low = mist; in between = clear. So snow falls only in winter and rain only in the other seasons
     (the author's rule). Every spell ramps up from nothing and back, and the Intensity slider caps
     how rough it gets. Temperature and cloud values from the original idea were left out: the season
@@ -335,7 +336,7 @@ Kept in `docs/poc/index.html`.
     scene, dark between strikes, so a strike never recompiles shaders. The flash has a soft shape
     on purpose: two pulses with an 80 ms rise, a slight glow of the whole sky, no drawn bolt and no hard flicker, and it is switched
     off entirely when the system asks for reduced motion (`prefers-reduced-motion`). Thunder is
-    synthesized (low-passed noise, `thunder()` in `src/audio.js`) and arrives 1 to 4 seconds later,
+    synthesized (low-passed noise, `thunder()` in `src/audio/gardenAudio.js`) and arrives 1 to 4 seconds later,
     quieter the longer the wait. Threshold, gap, flash and thunder loudness are live sliders in the
     developer panel (`STORM_TUNING`); the author set the flash bright (1.8) and the strikes rare.
 - Glow light preview (author's idea; built, waiting for the author's verdict): with the Glow light
@@ -421,9 +422,9 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   build used a CDN and hung on the loading screen where it was unreachable). GitHub Pages can host the repo as is.
 - **Cons:** About 0.8 MB of third-party code in the repo; upgrading three.js means copying four
   files by hand; no minification of game code, tree shaking or type checking.
-- **Long term:** Fine while the code stays around 1,500 lines. If TypeScript, tests with imports of
-  game modules, or frequent three.js upgrades become priorities, move to Vite and npm. The module
-  layout already matches what Vite expects, so the switch is mostly configuration.
+- **Long term:** The code is now about 3,600 lines in 60 modules and TypeScript is planned (D19): that
+  migration is the point where a build step (Vite and npm) arrives. The module layout already matches
+  what Vite expects, so the switch is mostly configuration.
 
 ### D3: Built-in Lambert material with shader patches
 
@@ -431,7 +432,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   pop-in, tint and snow to every model; cheaper per pixel than the PBR material the pack ships with.
 - **Cons:** `onBeforeCompile` depends on three.js shader chunk names, so a three.js upgrade can break
   it. Normal maps from the pack are not used.
-- **Long term:** Check `materials.js` first after every three.js upgrade. A move to WebGPU / TSL
+- **Long term:** Check `world/garden/foliageMaterial.js` first after every three.js upgrade. A move to WebGPU / TSL
   would mean rewriting this one file.
 
 ### D4: Canvas masks for dirt and water
@@ -584,7 +585,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 
 - **Chosen by the author** (19 December): a choice of size over one bigger island or sizes plus
   shapes; the size applies to a new island only, not to the garden in progress; radii 7, 9, 12.
-- **How:** the size is one stored number (`brush-garden-size`) read once in `config.js`.
+- **How:** the size is one stored number (`brush-garden-size`) read once in `config/island.js`.
   Picking another size stores it with an empty garden and reloads the page; picking the current
   size clears the island in place, as before.
 - **Pros:** No code rebuilds the world at runtime: every module keeps treating the radius as a
@@ -599,11 +600,24 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   garden (M5) must write the size with it. Resizing a garden in progress would need the runtime
   rebuild this decision avoids.
 
+### D19: Stay on plain three.js; restructure for readability instead of moving to React Three Fiber
+
+- **Chosen by the author** (20 December) after weighing a move to R3F. His priorities: frame rate
+  first, then maintainability, ready-made building blocks, and code that developers can read and change.
+- **Why not R3F:** it renders through the same three.js, so it cannot raise the frame rate, and its
+  declarative instancing costs CPU where this game needs none (thousands of grass clumps). The custom
+  shaders, masks, terrain and pools would stay imperative inside it. It needs a build step (against D2).
+- **What was done instead:** the code was split by responsibility into `config`, `core`, `world`,
+  `brushes`, `editing`, `persistence`, `audio`, `ui`, `dev` (see `docs/STRUCTURE.md`), with no change
+  in behaviour. Next: full names, JSDoc types checked through `jsconfig.json`, then the interface
+  (styles and icons as files). TypeScript is planned for the near future; the code is being shaped for it.
+- **Cons:** about 60 files instead of 13; `git blame` starts over; no drei components.
+- **Long term:** React for the interface only stays possible: it would replace `src/ui/` and nothing else.
+
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
-| TypeScript | Stay with JS + JSDoc: no tooling | Migrate with Vite: safer refactors | Worth it once the codebase doubles or a second contributor joins. |
 | PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
 
 ## 10. Risks
@@ -611,7 +625,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 | Risk | Mitigation |
 | --- | --- |
 | Slow integrated GPUs | Triangle budget, adaptive resolution, shadows off as last resort |
-| three.js upgrade breaks shader patches | Pinned version; patches isolated in `materials.js`; smoke test |
+| three.js upgrade breaks shader patches | Pinned version; patches isolated in `world/garden/foliageMaterial.js`; smoke test |
 | Scope creep ("one more slider") | Pillar 1: 2 to 4 controls per tool, otherwise cut |
 | Save data lost with browser data | Export to file in M5 |
 

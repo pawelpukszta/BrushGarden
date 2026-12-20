@@ -2,13 +2,14 @@
 // wind-blown leaves and wind streaks, butterflies by day and moths around glow lights at night.
 // Everything is a point sprite animated in its vertex shader; the CPU only writes on emit.
 import * as THREE from 'three';
-import { MAX_GLOWS, STREAK, ISLAND_K } from './config.js';
+import { MAX_GLOWS, ISLAND_K } from '../../config/island.js';
+import { STREAK } from '../../config/tuning.js';
 
 const K = ISLAND_K.toFixed(3); // clouds, butterflies and wind streaks spread with the island
-import { U } from './materials.js';
+import { TONE_MAPPING_TAIL as TAIL } from '../shaderChunks.js';
+import { U } from '../garden/foliageMaterial.js';
 
 const N_CLOUD = 72, N_BURST = 1024, N_BUTTERFLY = 6, N_MOTH = 10, N_STREAK = 12, STREAK_SEG = 24;
-const TAIL = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 
 export class Fx {
   constructor(scene) {
@@ -210,7 +211,7 @@ export class Fx {
     const u = this.critterMat.uniforms;
     u.uDay.value = 1 - sky.night;
     u.uGlowCount.value = sky.glows.length;
-    sky.glows.forEach((g, i) => u.uGlows.value[i].set(g.x, 0.55 + sky.island.height(g.x, g.z), g.z));
+    sky.glows.forEach((g, i) => u.uGlows.value[i].set(g.x, 0.55 + sky.island.terrain.height(g.x, g.z), g.z));
   }
 }
 const WHITE = new THREE.Color(1, 1, 1);

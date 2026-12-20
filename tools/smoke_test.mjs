@@ -117,7 +117,7 @@ assert.ok((await grassAt()).every((isShort) => !isShort), 'tall grass painted ov
 await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); });
 
 // terrain: the brush raises a hill, a tree planted on it stands on the ground, undo flattens it again
-const peak = () => page.evaluate(() => brushGarden.island.h.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+const peak = () => page.evaluate(() => brushGarden.island.terrain.h.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
 await tool('Terrain');
 await page.mouse.move(cx + 150, cy - 40);
 await page.mouse.down();
@@ -131,7 +131,7 @@ assert.ok(await page.evaluate(() => brushGarden.garden.all().reduce((m, it) => M
 await tool('Water');
 await page.mouse.click(cx + 160, cy - 30);
 const land = await page.evaluate(() => {
-  const { h, water } = brushGarden.island, wet = water.snapshot().data, cell = 22 / 128;
+  const { terrain: { h }, water } = brushGarden.island, wet = water.snapshot().data, cell = 22 / 128;
   let slope = 0, underWater = 0, pools = 0;
   for (let p = 0; p < h.length - 128; p++) {
     if (p % 128 < 127) slope = Math.max(slope, Math.abs(h[p + 1] - h[p]) / cell, Math.abs(h[p + 128] - h[p]) / cell);

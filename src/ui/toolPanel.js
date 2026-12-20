@@ -1,0 +1,76 @@
+// The small floating panel with a tool's controls (sliders, colour dots, toggles, buttons), built from config/tools.js.
+import { brushSettings, environment } from '../core/state.js';
+
+const panel = document.getElementById('panel');
+let shownTool = null;
+let handlers = { onSettingChanged: (tool, key, value) => {}, onButton: (key) => {} };
+
+/** handlers: onSettingChanged(tool, key, value) and onButton(key). */
+export function initToolPanel(panelHandlers) { handlers = panelHandlers; }
+
+const valueOf = (tool, control) => (tool.env ? environment[control.k] : brushSettings[tool.id][control.k]);
+
+/** Show the controls of `tool`, centred above `anchor` (its toolbar button). */
+export function showToolPanel(tool, anchor) {
+  shownTool = tool;
+  panel.innerHTML = '';
+  for (const control of tool.params) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<span>${control.label}</span>`;
+    if (control.type === 'slider') {
+      const slider = document.createElement('input');
+      Object.assign(slider, { type: 'range', min: control.min, max: control.max, step: 'any', value: valueOf(tool, control) });
+      slider.setAttribute('aria-label', control.label);
+      slider.dataset.k = control.k;
+      slider.oninput = () => handlers.onSettingChanged(tool, control.k, +slider.value);
+      row.append(slider);
+    } else if (control.type === 'dots') {
+      const dots = document.createElement('div');
+      dots.className = 'dots';
+      control.opts.forEach((option, index) => {
+        const dot = document.createElement('button');
+        dot.style.background = option.c;
+        dot.title = option.t || '';
+        dot.setAttribute('aria-label', option.t || `${control.label} ${index + 1}`);
+        dot.classList.toggle('on', valueOf(tool, control) === index);
+        dot.onclick = () => { handlers.onSettingChanged(tool, control.k, index); showToolPanel(tool, anchor); };
+        dots.append(dot);
+      });
+      row.append(dots);
+    } else if (control.type === 'toggle') {
+      const toggle = document.createElement('button');
+      toggle.className = 'toggle' + (valueOf(tool, control) ? ' on' : '');
+      toggle.setAttribute('aria-label', control.label);
+      toggle.setAttribute('aria-pressed', !!valueOf(tool, control));
+      toggle.onclick = () => { handlers.onSettingChanged(tool, control.k, !valueOf(tool, control)); showToolPanel(tool, anchor); };
+      row.append(toggle);
+    } else {
+      row.innerHTML = '';
+      const button = document.createElement('button');
+      button.className = 'wide';
+      button.textContent = control.label;
+      button.onclick = () => handlers.onButton(control.k);
+      row.append(button);
+    }
+    panel.append(row);
+  }
+  panel.hidden = false;
+  // centre the panel above its button, clamped to the viewport
+  const box = anchor.getBoundingClientRect(), width = panel.offsetWidth;
+  panel.style.left = Math.max(8, Math.min(innerWidth - width - 8, box.left + box.width / 2 - width / 2)) + 'px';
+}
+
+export function hideToolPanel() {
+  panel.hidden = true;
+  shownTool = null;
+}
+
+/** Keep the open sliders in step with values changed elsewhere (keyboard, day cycle). */
+export function refreshToolPanel() {
+  if (!shownTool) return;
+  for (const slider of panel.querySelectorAll('input')) {
+    const control = shownTool.params.find((c) => c.k === slider.dataset.k);
+    if (document.activeElement !== slider) slider.value = valueOf(shownTool, control);
+  }
+}
