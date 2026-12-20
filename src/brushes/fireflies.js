@@ -4,6 +4,7 @@ import { randomBetween } from '../core/random.js';
 import { world } from '../world/world.js';
 import { audio } from '../audio/gardenAudio.js';
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['fireflies']>} */
 export const firefliesBrush = {
   gap: (settings) => settings.size * 0.5, masks: ['lights'],
   step(position, settings) {

@@ -1,0 +1,199 @@
+// The shapes of the data that travels between modules. Types only: the browser never loads this file.
+// JavaScript files refer to these with JSDoc, e.g. /** @type {import('../types').GardenItem} */.
+// When the code moves to TypeScript this file is where the shared types already live.
+import type { Vector3 } from 'three';
+import type { Pool } from './world/garden/instancePool.js';
+
+// ---- models -------------------------------------------------------------------------------------------------------
+
+/** What kind of thing a model is. Brushes decide by category what they may remove. */
+export type ModelCategory = 'grass' | 'flower' | 'plant' | 'tree' | 'rock' | 'stone';
+
+/** One entry of MODELS (config/models.js). */
+export interface ModelDefinition {
+  category: ModelCategory;
+  /** Size on top of MODEL_SCALE. */
+  scale: number;
+  /** How it sways: 'grad' follows the base-to-tip gradient painted into the model, 'height' grows with height. */
+  wind: 'grad' | 'height' | 'none';
+  /** How far it bends in the wind. */
+  flex: number;
+  /** Casts a shadow. */
+  shadow?: boolean;
+  /** Keeps its leaves in winter. */
+  evergreen?: boolean;
+  /** Default colour of its leaves, blades or petals. */
+  tint?: number;
+  /** A flower that still blooms in autumn. */
+  late?: boolean;
+}
+
+// ---- the garden ---------------------------------------------------------------------------------------------------
+
+/** A position on the island. Brushes work in x and z; the ground height is looked up where needed. */
+export interface GroundPoint { x: number; z: number }
+
+/** One instance in a Pool. */
+export interface PoolItem extends GroundPoint {
+  /** Height of the ground under it. */
+  y?: number;
+  /** Radians around the vertical axis. */
+  rotation: number;
+  /** Width and depth. */
+  scale: number;
+  /** Height. */
+  scaleY: number;
+  /** Colour; default: the model's tint. */
+  tint?: number;
+  /** Share of leaf clumps shown, 0..1; default 1. */
+  fullness?: number;
+  /** Set while the item is in a pool: the pool, and the item's slot in its buffers. */
+  pool?: Pool | null;
+  index?: number;
+}
+
+/** Something the player has placed: a pool item that knows its model (a key of MODELS). */
+export interface GardenItem extends PoolItem { model: string }
+
+export interface Firefly extends GroundPoint {
+  /** Height above the ground. */
+  y: number;
+  size: number;
+  brightness: number;
+}
+
+export interface GlowLight extends GroundPoint { size: number; brightness: number; colour: number }
+
+/** The look of a burst of particles (Particles.burst). */
+export interface BurstLook {
+  colour: number;
+  /** Colour to fade to; default: colour. */
+  endColour?: number;
+  /** A tumbling square that shrinks, instead of a round dot. */
+  leaf?: boolean;
+  /** Sideways speed. */
+  speed: number;
+  /** Upward speed. */
+  lift: number;
+  /** Seconds. */
+  life: number;
+  gravity: number;
+  size: number;
+  /** Extra velocity along x and z (the wind). */
+  drift?: { x: number; y: number };
+}
+
+// ---- settings -----------------------------------------------------------------------------------------------------
+
+/** Atmosphere and audio settings (core/state.js). The Wind, Sky, Season and Island panels edit these. */
+export interface Environment {
+  /** Wind strength, 0..2. */
+  wind: number;
+  /** Degrees. */
+  windDirection: number;
+  /** Hour of the day, 0..24. */
+  time: number;
+  /** Degrees. */
+  sunAzimuth: number;
+  /** The day passes by itself. */
+  dayCycle: boolean;
+  /** A SEASON value. */
+  season: number;
+  /** A WEATHER_TYPE value. */
+  weather: number;
+  /** Strength of the weather, 0..1. */
+  intensity: number;
+  /** Volumes, 0..1. */
+  music: number;
+  sfx: number;
+}
+
+/** The settings of every brush, by tool id (core/state.js). `kind`, `colour`, `leafColour` and `mode` are the index of the chosen dot. */
+export interface BrushSettings {
+  grass: { size: number; length: number; kind: number };
+  flower: { size: number; flowerSize: number; colour: number };
+  plant: { size: number; kind: number };
+  tree: { size: number; kind: number; leafColour: number; fullness: number };
+  rock: { size: number };
+  path: { size: number; kind: number };
+  water: { size: number };
+  terrain: { size: number; strength: number; mode: number };
+  eraser: { size: number };
+  glow: { size: number; brightness: number; colour: number };
+  fireflies: { size: number; fireflySize: number; brightness: number };
+}
+
+// ---- tools and brushes --------------------------------------------------------------------------------------------
+
+/** One row of a tool's panel (config/tools.js). `key` names the setting it edits; `value` is that setting's starting value. */
+export type Control =
+  | { type: 'slider'; key: string; label: string; min: number; max: number; value: number }
+  | { type: 'dots'; key: string; label: string; options: { colour: string; title?: string }[]; value: number }
+  | { type: 'toggle'; key: string; label: string; value: boolean }
+  | { type: 'button'; key: string; label: string };
+
+/** One button of the toolbar (config/tools.js). */
+export interface Tool {
+  id: string;
+  label: string;
+  /** CSS colour of its button. */
+  buttonColour: string;
+  /** Brushes: radius of the brush cursor for the given settings. */
+  radius?: (settings: any) => number;
+  controls?: Control[];
+  /** Edits the shared environment instead of a brush's own settings, and does not replace the brush in hand. */
+  editsEnvironment?: boolean;
+  /** Does one thing when clicked and has no panel (undo, day / night). */
+  action?: boolean;
+}
+
+/** What a stroke may overwrite besides garden items; saved up front so undo can put it back. */
+export type UndoLayer = 'dirt' | 'water' | 'height' | 'lights';
+
+/** What a tool does to the world (brushes/). Settings: that tool's entry in BrushSettings. */
+export interface Brush<Settings> {
+  /** How far the pointer must travel between two steps. */
+  gap(settings: Settings): number;
+  /** One dab at a point on the island (position.y is always 0). */
+  step(position: GroundPoint, settings: Settings): void;
+  masks?: UndoLayer[];
+  /** Called once when the stroke ends, with every step position. */
+  end?(stroke: Vector3[]): void;
+}
+
+/** What one stroke changed (editing/undo.js). The optional parts hold the state before the stroke. */
+export interface UndoRecord {
+  added: GardenItem[];
+  removed: GardenItem[];
+  dirt?: ImageData;
+  water?: ImageData | null;
+  height?: Float32Array;
+  lights?: [Firefly[], GlowLight[]];
+}
+
+// ---- persistence --------------------------------------------------------------------------------------------------
+
+/** The autosave, format version 2 (persistence/save.js). */
+export interface SavedGarden {
+  v: number;
+  /** By model name: [x, z, rotation, scale, scaleY, tint or -1, fullness] per item. */
+  items: Record<string, number[][]>;
+  /** The paint masks as PNG data URLs. */
+  dirt?: string;
+  water?: string;
+  /** Terrain heights in steps of 2 mm, when the island is not flat. */
+  height?: number[];
+  fireflies?: Firefly[];
+  glows?: GlowLight[];
+  environment: Partial<Environment>;
+  brushSettings: Partial<BrushSettings>;
+}
+
+// ---- globals ------------------------------------------------------------------------------------------------------
+
+declare global {
+  interface Window {
+    /** The world, the settings and the brushes, published by main.js for the browser console and the smoke test. */
+    brushGarden: any;
+  }
+}

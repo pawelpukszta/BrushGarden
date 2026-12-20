@@ -30,6 +30,7 @@ function tryPond(stroke) {
   return true;
 }
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['rock']>} */
 export const rockBrush = {
   gap: (settings) => 0.22 + 0.28 * settings.size, masks: ['water', 'height'],
   step(position, settings) {

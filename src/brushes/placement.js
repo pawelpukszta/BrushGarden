@@ -7,7 +7,7 @@ import { inside } from '../world/island/outline.js';
 import { history } from '../editing/undo.js';
 import { showToast } from '../ui/toast.js';
 
-/** Model categories that paths, water and ponds clear away. */
+/** Model categories that paths, water and ponds clear away. @type {import('../types').ModelCategory[]} */
 export const SOFT_PLANTS = ['grass', 'flower', 'plant'];
 
 // The sparkle when something is planted, by model category: number of particles, colour (default: the item's tint), size.
@@ -16,7 +16,11 @@ const PLANTING_BURSTS = {
   rock: { count: 5, colour: 0xd8d0f0, size: 0.8 }, flower: { count: 2, colour: null, size: 0.6 },
 };
 
-/** Put one model on the ground at (x, z). extra overrides item fields (rotation, scaleY, tint, fullness); see Garden for their meaning. */
+/**
+ * Put one model on the ground at (x, z).
+ * @param {string} model a key of MODELS
+ * @param {Partial<import('../types').GardenItem>} [extra] overrides item fields (rotation, scaleY, tint, fullness)
+ */
 export function place(model, x, z, scale = 1, extra) {
   const { garden, island, particles } = world;
   if (garden.triangles > TRIANGLE_BUDGET) return showToast('The garden is full. Erase something to plant more.');
@@ -39,13 +43,13 @@ export function scatter(centre, radius, count, plant) {
   }
 }
 
-/** Remove one item and note it in the stroke's undo record. */
+/** Remove one item and note it in the stroke's undo record. @param {import('../types').GardenItem} item */
 export function remove(item) {
   world.garden.remove(item);
   history.current?.removed.push(item);
 }
 
-/** Remove the items within `radius` of (x, z); categories limits it to some model categories. */
+/** Remove the items within `radius` of (x, z). @param {import('../types').ModelCategory[]} [categories] limits it to these model categories */
 export function removeNear(x, z, radius, categories) {
   for (const item of world.garden.query(x, z, radius, categories && ((category) => categories.includes(category)))) remove(item);
 }

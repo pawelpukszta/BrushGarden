@@ -200,6 +200,7 @@ export class Particles {
    * Emit `count` short-lived particles at (x, y, z).
    * look: { colour, endColour?: colour to fade to, leaf?: a tumbling square that shrinks, speed: sideways, lift: upward speed,
    *         life: seconds, gravity, size, drift?: { x, y } extra velocity along x and z (the wind) }
+   * @param {import('../../types').BurstLook} look
    */
   burst(x, y, z, count, look) {
     const colour = new THREE.Color(look.colour), endColour = new THREE.Color(look.endColour ?? look.colour), now = sharedUniforms.uTime.value;

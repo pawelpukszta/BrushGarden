@@ -1,154 +1,190 @@
 // Procedural audio: generative ambient music, weather ambience and brush sounds.
 // Everything is synthesized with Web Audio, so the game ships no audio files.
 
-const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
-// Cmaj7, Am7, Fmaj7, G6 as [root Hz, ...ratios]
+const PENTATONIC_SCALE = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99]; // Hz, C major pentatonic from middle C
+// Cmaj7, Am7, Fmaj7, G6 as [root Hz, ...frequency ratios of the chord notes]
 const CHORDS = [[130.81, 1, 1.26, 1.5, 1.89], [110, 1, 1.2, 1.5, 1.8], [87.31, 1, 1.26, 1.5, 1.89], [98, 1, 1.26, 1.5, 1.68]];
-const SLOT = 0.5, SLOTS_PER_CHORD = 16;
+const SLOT_SECONDS = 0.5, SLOTS_PER_CHORD = 16; // the music moves in half-second slots; a chord lasts 8 seconds
+const SCHEDULE_AHEAD_SECONDS = 0.5, SCHEDULE_EVERY_MS = 200;
+const MIN_SECONDS_BETWEEN_PLUCKS = 0.06; // a fast stroke must not turn into a buzz
+const SILENCE = 0.0001; // exponential ramps cannot reach zero
 
 export class GardenAudio {
   constructor() {
-    this.ctx = null;
-    this.vol = { music: 0.5, sfx: 0.6 };
+    /** @type {AudioContext | null} null until start() */
+    this.context = null;
+    /** Volume of the two buses, 0..1: the music, and everything else ('sfx': ambience and brush sounds). */
+    this.volumes = { music: 0.5, sfx: 0.6 };
     this.night = 0;
-    this.lastPluck = 0;
+    this.lastPluckTime = 0;
+    // the audio graph, built in start()
+    /** @type {GainNode} */ this.musicBus = null;
+    /** @type {GainNode} */ this.sfxBus = null;
+    /** @type {DelayNode} feedback delay the bells ring into */ this.echo = null;
+    /** @type {BiquadFilterNode} low-pass filter the pad chords play through */ this.padFilter = null;
+    /** @type {AudioBuffer} two seconds of white noise: wind, rain, waterfall and thunder are filtered copies of it */ this.noiseBuffer = null;
+    /** @type {{ filter: BiquadFilterNode, gain: GainNode }} */ this.wind = null;
+    /** @type {{ filter: BiquadFilterNode, gain: GainNode }} */ this.rain = null;
+    /** @type {{ filter: BiquadFilterNode, gain: GainNode }} */ this.waterfall = null;
+    // the music scheduler
+    this.nextSlotTime = 0; // audio-clock time of the next slot to schedule
+    this.slotIndex = 0;
+    this.noteIndex = 4;    // where the bell melody is on the scale
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */
   start() {
-    if (this.ctx) return this.ctx.resume();
-    const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
-    const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
-    this.musicBus = gain(this.vol.music, ctx.destination);
-    this.sfxBus = gain(this.vol.sfx, ctx.destination);
+    if (this.context) return this.context.resume();
+    const context = (this.context = new (window.AudioContext || /** @type {any} */ (window).webkitAudioContext)());
+    const gainInto = (level, destination) => { const gain = context.createGain(); gain.gain.value = level; gain.connect(destination); return gain; };
+    this.musicBus = gainInto(this.volumes.music, context.destination);
+    this.sfxBus = gainInto(this.volumes.sfx, context.destination);
 
     // feedback delay = cheap sense of space for the bells
-    this.echo = ctx.createDelay(1);
+    this.echo = context.createDelay(1);
     this.echo.delayTime.value = 0.42;
-    const fb = gain(0.42, this.echo);
-    this.echo.connect(fb);
+    this.echo.connect(gainInto(0.42, this.echo));
     this.echo.connect(this.musicBus);
-    this.pad = ctx.createBiquadFilter();
-    this.pad.type = 'lowpass';
-    this.pad.frequency.value = 900;
-    this.pad.connect(this.musicBus);
+    this.padFilter = context.createBiquadFilter();
+    this.padFilter.type = 'lowpass';
+    this.padFilter.frequency.value = 900;
+    this.padFilter.connect(this.musicBus);
 
-    // looping noise feeds wind and rain
-    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.noiseBuf = buf;
-    const noise = (type, freq) => {
-      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = gain(0, this.sfxBus);
-      src.buffer = buf; src.loop = true;
-      f.type = type; f.frequency.value = freq; f.Q.value = 0.6;
-      src.connect(f); f.connect(g); src.start();
-      return { f, g };
+    // looping noise feeds wind, rain and the waterfall
+    this.noiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const samples = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    /** A silent, looping noise source behind a filter; update() fades it in. */
+    const noiseSource = (/** @type {BiquadFilterType} */ filterType, frequency) => {
+      const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = gainInto(0, this.sfxBus);
+      source.buffer = this.noiseBuffer; source.loop = true;
+      filter.type = filterType; filter.frequency.value = frequency; filter.Q.value = 0.6;
+      source.connect(filter); filter.connect(gain); source.start();
+      return { filter, gain };
     };
-    this.wind = noise('bandpass', 420);
-    this.rain = noise('highpass', 2200);
-    this.fall = noise('lowpass', 1100);
+    this.wind = noiseSource('bandpass', 420);
+    this.rain = noiseSource('highpass', 2200);
+    this.waterfall = noiseSource('lowpass', 1100);
 
-    this.next = ctx.currentTime + 0.3;
-    this.slot = 0;
-    this.note = 4;
+    this.nextSlotTime = context.currentTime + 0.3;
     // shortcut: setInterval scheduler pauses in background tabs, which is what we want for a toy
-    setInterval(() => this.schedule(), 200);
+    setInterval(() => this.scheduleMusic(), SCHEDULE_EVERY_MS);
   }
 
-  setVolume(kind, v) {
-    this.vol[kind] = v;
-    if (this.ctx) (kind === 'music' ? this.musicBus : this.sfxBus).gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
+  /** @param {'music' | 'sfx'} bus @param {number} volume 0..1 */
+  setVolume(bus, volume) {
+    this.volumes[bus] = volume;
+    if (this.context) (bus === 'music' ? this.musicBus : this.sfxBus).gain.setTargetAtTime(volume, this.context.currentTime, 0.1);
   }
 
-  /** Called every frame with the environment so ambience follows the weather. fallWidth: total waterfall width; rain: rain intensity in effect (0 = none). */
-  update(env, night, fallWidth = 0, rain = 0) {
-    if (!this.ctx) return;
+  /**
+   * Per frame: the ambience follows the weather.
+   * @param {{ wind: number }} environment
+   * @param {number} night 0 by day, 1 at night
+   * @param {number} waterfallWidth total width of the waterfalls
+   * @param {number} rainStrength rain in effect, 0 = none
+   */
+  update(environment, night, waterfallWidth = 0, rainStrength = 0) {
+    if (!this.context) return;
     this.night = night;
-    const t = this.ctx.currentTime;
-    this.wind.g.gain.setTargetAtTime(0.012 + env.wind * 0.05, t, 0.5);
-    this.wind.f.frequency.setTargetAtTime(320 + env.wind * 380, t, 0.5);
-    this.rain.g.gain.setTargetAtTime((0.03 + 0.09 * rain) * Math.min(1, rain * 10), t, 0.8);
-    this.fall.g.gain.setTargetAtTime(Math.min(0.08, fallWidth * 0.02), t, 0.6);
+    const now = this.context.currentTime;
+    this.wind.gain.gain.setTargetAtTime(0.012 + environment.wind * 0.05, now, 0.5);
+    this.wind.filter.frequency.setTargetAtTime(320 + environment.wind * 380, now, 0.5);
+    this.rain.gain.gain.setTargetAtTime((0.03 + 0.09 * rainStrength) * Math.min(1, rainStrength * 10), now, 0.8);
+    this.waterfall.gain.gain.setTargetAtTime(Math.min(0.08, waterfallWidth * 0.02), now, 0.6);
   }
 
-  tone(freq, t, dur, vol, type, dest, attack = 0.012) {
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(dest);
-    o.start(t); o.stop(t + dur + 0.05);
+  /**
+   * One note: an oscillator that fades in over `attack` seconds and out by the end of `duration`.
+   * @param {number} frequency Hz @param {number} startTime on the audio clock @param {number} duration seconds
+   * @param {number} volume @param {OscillatorType} waveform @param {AudioNode} destination @param {number} [attack]
+   */
+  playTone(frequency, startTime, duration, volume, waveform, destination, attack = 0.012) {
+    const oscillator = this.context.createOscillator(), envelope = this.context.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.value = frequency;
+    envelope.gain.setValueAtTime(SILENCE, startTime);
+    envelope.gain.linearRampToValueAtTime(volume, startTime + attack);
+    envelope.gain.exponentialRampToValueAtTime(SILENCE, startTime + duration);
+    oscillator.connect(envelope); envelope.connect(destination);
+    oscillator.start(startTime); oscillator.stop(startTime + duration + 0.05);
   }
 
-  schedule() {
-    const ctx = this.ctx;
-    if (ctx.state !== 'running') return;
-    if (this.next < ctx.currentTime) this.next = ctx.currentTime + 0.1; // tab was asleep
-    while (this.next < ctx.currentTime + 0.5) {
-      const t = this.next, s = this.slot++;
-      if (s % SLOTS_PER_CHORD === 0) { // slow pad chord, overlapping the previous one
-        const [root, ...ratios] = CHORDS[(s / SLOTS_PER_CHORD) % CHORDS.length];
-        for (const r of ratios) {
-          this.tone(root * r, t, 11, 0.03, 'sine', this.pad, 3.5);
-          this.tone(root * r * 2.005, t, 11, 0.008, 'triangle', this.pad, 4);
+  /** Queue the music for the next half second: pad chords, a sparse bell melody, crickets at night. */
+  scheduleMusic() {
+    const context = this.context;
+    if (context.state !== 'running') return;
+    if (this.nextSlotTime < context.currentTime) this.nextSlotTime = context.currentTime + 0.1; // tab was asleep
+    while (this.nextSlotTime < context.currentTime + SCHEDULE_AHEAD_SECONDS) {
+      const time = this.nextSlotTime, slot = this.slotIndex++, isNight = this.night > 0.5;
+      if (slot % SLOTS_PER_CHORD === 0) { // slow pad chord, overlapping the previous one
+        const [root, ...ratios] = CHORDS[(slot / SLOTS_PER_CHORD) % CHORDS.length];
+        for (const ratio of ratios) {
+          this.playTone(root * ratio, time, 11, 0.03, 'sine', this.padFilter, 3.5);
+          this.playTone(root * ratio * 2.005, time, 11, 0.008, 'triangle', this.padFilter, 4); // slightly detuned octave: shimmer
         }
       }
-      if (Math.random() < (this.night > 0.5 ? 0.16 : 0.3)) { // sparse bell melody, random walk on the scale
-        this.note = Math.max(0, Math.min(PENTA.length - 1, this.note + ((Math.random() * 5) | 0) - 2));
-        const f = PENTA[this.note] * (this.night > 0.5 ? 0.5 : 1);
-        this.tone(f, t, 2.6, 0.045, 'sine', this.musicBus);
-        this.tone(f, t, 2.6, 0.03, 'sine', this.echo);
-        this.tone(f * 2, t, 1.2, 0.008, 'sine', this.echo);
+      if (Math.random() < (isNight ? 0.16 : 0.3)) { // sparse bell melody, a random walk on the scale; an octave lower at night
+        this.noteIndex = Math.max(0, Math.min(PENTATONIC_SCALE.length - 1, this.noteIndex + ((Math.random() * 5) | 0) - 2));
+        const frequency = PENTATONIC_SCALE[this.noteIndex] * (isNight ? 0.5 : 1);
+        this.playTone(frequency, time, 2.6, 0.045, 'sine', this.musicBus);
+        this.playTone(frequency, time, 2.6, 0.03, 'sine', this.echo);
+        this.playTone(frequency * 2, time, 1.2, 0.008, 'sine', this.echo);
       }
       if (this.night > 0.6 && Math.random() < 0.2) { // crickets
-        for (let i = 0; i < 3; i++) this.tone(4300 + Math.random() * 300, t + i * 0.07, 0.05, 0.006, 'sine', this.sfxBus, 0.005);
+        for (let chirp = 0; chirp < 3; chirp++) this.playTone(4300 + Math.random() * 300, time + chirp * 0.07, 0.05, 0.006, 'sine', this.sfxBus, 0.005);
       }
-      this.next += SLOT;
+      this.nextSlotTime += SLOT_SECONDS;
     }
   }
 
   /** A roll of thunder `delay` seconds from now: low-passed noise with a first clap, a second roll and a long tail. */
-  thunder(delay, vol) {
-    if (!this.ctx || vol <= 0) return;
-    const ctx = this.ctx, t = ctx.currentTime + delay, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = this.noiseBuf; src.loop = true; src.playbackRate.value = 0.4;
-    f.type = 'lowpass';
-    f.frequency.setValueAtTime(260, t);
-    f.frequency.exponentialRampToValueAtTime(70, t + 3);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.08);
-    g.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.5);
-    g.gain.linearRampToValueAtTime(vol * 0.6, t + 0.9);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 4);
-    src.connect(f); f.connect(g); g.connect(this.sfxBus);
-    src.start(t, Math.random()); src.stop(t + 4.1);
+  thunder(delay, volume) {
+    if (!this.context || volume <= 0) return;
+    const context = this.context, start = context.currentTime + delay;
+    const source = context.createBufferSource(), filter = context.createBiquadFilter(), envelope = context.createGain();
+    source.buffer = this.noiseBuffer; source.loop = true; source.playbackRate.value = 0.4;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(260, start);
+    filter.frequency.exponentialRampToValueAtTime(70, start + 3);
+    envelope.gain.setValueAtTime(SILENCE, start);
+    envelope.gain.linearRampToValueAtTime(volume, start + 0.08);
+    envelope.gain.exponentialRampToValueAtTime(volume * 0.35, start + 0.5);
+    envelope.gain.linearRampToValueAtTime(volume * 0.6, start + 0.9);
+    envelope.gain.exponentialRampToValueAtTime(SILENCE, start + 4);
+    source.connect(filter); filter.connect(envelope); envelope.connect(this.sfxBus);
+    source.start(start, Math.random()); source.stop(start + 4.1);
   }
 
   // ---- brush sounds ---------------------------------------------------------
-  pluck(semitones = 0, dur = 0.4, vol = 0.06) {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    if (now - this.lastPluck < 0.06) return;
-    this.lastPluck = now;
-    const f = PENTA[(Math.random() * PENTA.length) | 0] * Math.pow(2, semitones / 12);
-    this.tone(f, now, dur, vol, 'sine', this.sfxBus);
+
+  /** A soft note for one brush step: a random note of the scale, shifted by `semitones`. */
+  pluck(semitones = 0, duration = 0.4, volume = 0.06) {
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    if (now - this.lastPluckTime < MIN_SECONDS_BETWEEN_PLUCKS) return;
+    this.lastPluckTime = now;
+    const frequency = PENTATONIC_SCALE[(Math.random() * PENTATONIC_SCALE.length) | 0] * Math.pow(2, semitones / 12);
+    this.playTone(frequency, now, duration, volume, 'sine', this.sfxBus);
   }
+
+  /** A rising major chord: a pond has formed. */
   chime() {
-    if (!this.ctx) return;
-    [0, 4, 7, 12].forEach((st, i) => this.tone(523.25 * Math.pow(2, st / 12), this.ctx.currentTime + i * 0.08, 1.4, 0.07, 'sine', this.sfxBus));
+    if (!this.context) return;
+    [0, 4, 7, 12].forEach((semitones, i) => this.playTone(523.25 * Math.pow(2, semitones / 12), this.context.currentTime + i * 0.08, 1.4, 0.07, 'sine', this.sfxBus));
   }
+
+  /** A short falling sweep: undo. */
   whoosh() {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(300, now);
-    o.frequency.exponentialRampToValueAtTime(135, now + 0.18);
-    g.gain.setValueAtTime(0.06, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-    o.connect(g); g.connect(this.sfxBus);
-    o.start(now); o.stop(now + 0.2);
+    if (!this.context) return;
+    const now = this.context.currentTime, oscillator = this.context.createOscillator(), envelope = this.context.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(300, now);
+    oscillator.frequency.exponentialRampToValueAtTime(135, now + 0.18);
+    envelope.gain.setValueAtTime(0.06, now);
+    envelope.gain.exponentialRampToValueAtTime(SILENCE, now + 0.18);
+    oscillator.connect(envelope); envelope.connect(this.sfxBus);
+    oscillator.start(now); oscillator.stop(now + 0.2);
   }
 }
 

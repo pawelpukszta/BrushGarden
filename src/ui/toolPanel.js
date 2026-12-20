@@ -42,7 +42,7 @@ export function showToolPanel(tool, anchor) {
       const toggle = document.createElement('button');
       toggle.className = 'toggle' + (valueOf(tool, control) ? ' on' : '');
       toggle.setAttribute('aria-label', control.label);
-      toggle.setAttribute('aria-pressed', !!valueOf(tool, control));
+      toggle.setAttribute('aria-pressed', String(!!valueOf(tool, control)));
       toggle.onclick = () => { handlers.onSettingChanged(tool, control.key, !valueOf(tool, control)); showToolPanel(tool, anchor); };
       row.append(toggle);
     } else {

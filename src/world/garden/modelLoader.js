@@ -8,6 +8,7 @@ import { applyFoliageShader } from './foliageMaterial.js';
 /**
  * Loaded models by name: { definition (its MODELS entry), parts: [{ geometry, material, depthMaterial, texture }],
  * triangles, height }. A part is one mesh of the model (trunk, leaves, ...), drawn with its own material.
+ * @type {Record<string, { definition: import('../../types').ModelDefinition, parts: any[], triangles: number, height: number }>}
  */
 export const models = {};
 
@@ -47,7 +48,8 @@ export async function loadModels(onProgress) {
     const parts = [];
     let triangles = 0, height = 0;
     gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse((object) => {
+    gltf.scene.traverse((node) => {
+      const object = /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>} */ (node);
       if (!object.isMesh) return;
       const geometry = object.geometry;
       geometry.applyMatrix4(object.matrixWorld).scale(scale, scale, scale);

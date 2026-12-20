@@ -32,7 +32,7 @@ export function scheduleSave() {
   }, SAVE_DELAY_MS);
 }
 
-/** Rebuild the garden from a save (core/state.js has already applied its settings). */
+/** Rebuild the garden from a save (core/state.js has already applied its settings). @param {import('../types').SavedGarden} saved */
 export function restoreGarden(saved) {
   const { garden, island, lights } = world;
   if (saved.height) island.terrain.setHeights(saved.height.map((steps) => steps / HEIGHT_STEPS_PER_UNIT));

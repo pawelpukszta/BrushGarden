@@ -11,8 +11,10 @@ const MAX_UNDO_STEPS = 25;
  * A record: { added: items placed, removed: items taken out, dirt?, water?: mask snapshots, height?: terrain heights,
  * lights?: [fireflies, glows] } - the optional parts hold the state before the stroke.
  */
+/** @type {{ current: import('../types').UndoRecord | null, stack: import('../types').UndoRecord[] }} */
 export const history = { current: null, stack: [] };
 
+/** @param {import('../types').UndoLayer[]} layers */
 /** Start a record. layers: what the brush may overwrite ('dirt', 'water', 'height', 'lights'), saved up front. */
 export function beginRecord(layers) {
   const { island, lights } = world;

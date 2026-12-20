@@ -5,7 +5,9 @@
  * category drives what the eraser, path and water brushes are allowed to remove.
  * wind 'grad': sway follows the base-to-tip gradient painted into the model; 'height': sway grows with height.
  */
+/** @type {Record<string, import('../types').ModelDefinition>} */
 export const MODELS = {};
+/** @param {string[]} names @param {Partial<import('../types').ModelDefinition> & { category: import('../types').ModelCategory }} definition */
 const define = (names, definition) => names.forEach((name) => (MODELS[name] = { scale: 1, wind: 'none', flex: 0, ...definition }));
 const numbered = (baseName, count) => Array.from({ length: count }, (_, i) => `${baseName}_${i + 1}`);
 

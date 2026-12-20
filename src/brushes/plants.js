@@ -4,6 +4,7 @@ import { audio } from '../audio/gardenAudio.js';
 import { place, scatter, canGrow } from './placement.js';
 import { takeNext } from './preview.js';
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['plant']>} */
 export const plantBrush = {
   gap: (settings) => 0.45 + 0.5 * settings.size,
   step(position, settings) {

@@ -20,7 +20,11 @@ const V1_LIGHT = { s: 'size', b: 'brightness', c: 'colour' };
 /** A copy of `object` with the keys listed in `names` renamed; other keys are kept. */
 const renameKeys = (object, names) => Object.fromEntries(Object.entries(object || {}).map(([key, value]) => [names[key] ?? key, value]));
 
-/** The save in the current format, or null when it is missing, damaged or from a newer version of the game. */
+/**
+ * The save in the current format, or null when it is missing, damaged or from a newer version of the game.
+ * @param {any} save whatever was found in storage
+ * @returns {import('../types').SavedGarden | null}
+ */
 export function upgradeSave(save) {
   if (save?.v === SAVE_VERSION) return save;
   if (save?.v !== 1) return null;

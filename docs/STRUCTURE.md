@@ -6,16 +6,17 @@ need to find their way around or add something.
 **Keep this file true.** Any change that adds, removes, renames, moves or splits a file or folder,
 or changes what a file is responsible for, must update this document in the same commit.
 
-Status: the structure and the names are in place (refactor stages 1 and 2, 20 December 2026). Types are
-not declared yet and the styles and icons still live in `index.html` and `icons.js`; see "Refactor plan"
-at the end.
+Status: the structure, the names and the types are in place (refactor stages 1 to 3, 20 December 2026). The
+styles and icons still live in `index.html` and `icons.js`; see "Refactor plan" at the end.
 
 ## The big picture
 
 ```
 index.html              the page: markup, styles, import map for three.js
+jsconfig.json           type checking of the JavaScript (editors and `npx tsc -p jsconfig.json`)
 src/
   main.js               entry point: load, build, start
+  types.d.ts            the shapes of the data shared between modules (types only)
   config/               static data: what exists and how it is tuned
   core/                 the machinery: renderer, frame loop, shared state
   world/                everything that is in the scene
@@ -67,6 +68,13 @@ saved garden or plants the starter garden, then starts the frame loop. Also publ
 `window.brushGarden` (the world, the settings, the brushes, `frame` and `undo`) for the console and the smoke test.
 Nothing else belongs here.
 
+### `src/types.d.ts`
+
+The shared data shapes: `GardenItem`, `PoolItem`, `ModelDefinition`, `Firefly`, `GlowLight`, `Environment`,
+`BrushSettings`, `Tool`, `Control`, `Brush`, `UndoRecord`, `SavedGarden`, `BurstLook`. Types only: the browser never
+loads it. JavaScript refers to them from JSDoc (`/** @type {import('../types').GardenItem} */`). A new setting, item
+field or control kind is declared here first.
+
 ### `src/config/`: static data
 
 | File | Responsible for |
@@ -95,7 +103,7 @@ Nothing else belongs here.
 | `shaderChunks.js` | GLSL shared by several materials: value noise, and the tail every custom fragment shader must end with. |
 | `island/outline.js` | The island outline (`edgeRadius`, `inside`) and the meshes built from it (`polarGrid`, `outlineFan`). |
 | `island/paintMask.js` | `Mask`: a canvas the brushes draw soft dots into (dirt, water), with snapshot / restore for undo. |
-| `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim and level water, ground height lookup. |
+| `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim and level water, ground height lookup. Also the height limits (`MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`) and `TERRAIN_MODE`. |
 | `island/island.js` | `Island`: ground, water surface, cliff, rim boulders and grass fringe, and their shaders. Owns the two masks and the terrain. |
 | `garden/modelLoader.js` | `loadModels()` and `models`: loads the GLB files and prepares geometry and materials for instancing. |
 | `garden/instancePool.js` | `Pool`: all copies of one model as one `InstancedMesh` per model part. |
@@ -174,6 +182,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `vendor/three/` | three.js r170, vendored. |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
+| `jsconfig.json` | Turns on type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |
 | `docs/GDD.md` | Game design document: vision, systems, milestones, decision log. |
 | `docs/STRUCTURE.md` | This file. |
 | `docs/poc/` | The original single-file prototype. |
@@ -187,7 +196,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | Reorder tools, rename them, change a slider's range or default | `src/config/tools.js` |
 | Change what a button or control does | `src/ui/interface.js` |
 | Change how a brush behaves | Its file in `src/brushes/` |
-| Add a brush | A tool entry in `src/config/tools.js`, a file in `src/brushes/`, a line in `src/brushes/index.js`, an icon in `src/ui/icons.js` |
+| Add a brush | A tool entry in `src/config/tools.js`, its settings in `BrushSettings` (`src/types.d.ts`), a file in `src/brushes/`, a line in `src/brushes/index.js`, an icon in `src/ui/icons.js` |
 | Add a 3D model | A line in `src/config/models.js`; run `tools/build_assets.py` if the `.glb` does not exist yet |
 | Tune an effect | `src/config/tuning.js`, or live in the developer panel |
 | Change how fireflies or glow lights look or behave | `src/world/sky/lights.js` |
@@ -205,6 +214,9 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 - **Named exports only**, no default exports.
 - **No properties added to objects on the fly.** Declare a class's fields in its constructor. (This is
   what the coming TypeScript migration needs most.)
+- **Types where data crosses a module boundary.** Shared shapes live in `src/types.d.ts`; exported collections,
+  class fields that start as `null` or `[]`, and functions taking those shapes say so in JSDoc. Local variables and
+  obvious number parameters need no annotation. The type check must stay clean.
 - **Comments say why**, not what. Documentation and comments are in English.
 - **Tunable numbers go in `config/tuning.js`**; other magic numbers get a named constant at the top of
   their file.
@@ -258,11 +270,12 @@ Notes written before 20 December 2026 also use names that have since been replac
 | Settings `len`, `fsize`, `psize`, `tsize`, `rsize`, `gsize`, `str`, `col`, `leaf`, `full`, `bright` | `length`, `flowerSize` / `fireflySize`, `size`, `strength`, `colour`, `leafColour`, `fullness`, `brightness` |
 | Environment `sunAz`, `auto`, `windDir` | `sunAzimuth`, `dayCycle`, `windDirection` |
 | Particle burst `{ col, col2, up, grav }` | `{ colour, endColour, lift, gravity }` |
+| `H_UP`, `H_DOWN`, `terrain.cells()`, `terrain.pins()` | `MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`, `terrain.forEachCell()`, `terrain.updateHeightLimits()` |
+| Audio: `ctx`, `vol`, `tone()`, `schedule()`, `fall` | `context`, `volumes`, `playTone()`, `scheduleMusic()`, `waterfall` |
 | `window.brushGarden` keys `fx`, `falls`, `drifts`, `breeze`, `env`, `tilt`, `shafts`, `BRUSH` | `particles`, `waterfalls`, `snowdrifts`, `pointerTrail`, `environment`, `tiltShift`, `lightShafts`, `brushes` |
 
-Still short on purpose: GLSL code and its uniform names (`uTime`, `uWind`, ...), loop counters and coordinates in
-tight maths, and the inside of `audio/gardenAudio.js` and `world/island/terrain.js`, which were not part of the
-renaming pass.
+Still short on purpose: GLSL code and its uniform names (`uTime`, `uWind`, ...), and loop counters and coordinates
+in tight maths.
 
 ## Refactor plan
 
@@ -270,8 +283,9 @@ renaming pass.
 2. **Names** (done): full names for classes, fields, garden items, tool settings and model definitions; the placed
    lights moved out of `sky.js` into `world/sky/lights.js`; save format 2 with conversion of older saves. The table
    "Old names" above lists what changed.
-3. **Types**: `jsconfig.json` with type checking, JSDoc types for the shared shapes (garden item,
-   tool definition, environment, brush).
+3. **Types** (done): `jsconfig.json` with type checking (not strict), the shared shapes in `src/types.d.ts`, JSDoc
+   where data crosses a module boundary; full names inside `gardenAudio.js` and `terrain.js`. Strict checking is left
+   for the TypeScript migration.
 4. **Interface**: CSS out of `index.html` into `styles/tokens.css` and `styles/interface.css`; icons
    as files in `assets/icons/`.
 5. **Documentation**: bring the README and the GDD fully in line.

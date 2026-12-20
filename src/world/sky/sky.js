@@ -39,10 +39,10 @@ const SEASONS = [
 const flashPulse = (seconds) => (seconds > 0 ? Math.min(1, seconds / 0.08) * Math.exp(-seconds * 7) : 0);
 
 export class Sky {
+  /** @param {THREE.Scene} scene @param {THREE.WebGLRenderer} renderer @param {import('../island/island.js').Island} island @param {import('../../types').Environment} environment */
   constructor(scene, renderer, island, environment) {
     this.environment = environment;
     this.island = island;
-    this.scene = scene;
     this.night = 0; // 0 by day, 1 at night
     this.sunDirection = new THREE.Vector3(0, 1, 0);
     /** The weather in effect right now (a WEATHER_TYPE, never CHANGING) and how strong it is, 0..1. */
@@ -51,6 +51,7 @@ export class Sky {
     this.secondsToLightning = 4; // counted down in heavy rain only
     this.lastFlashTime = -100;   // uTime of the last lightning flash
     /** Called when lightning strikes: onThunder(delaySeconds, volume). Set by world.js. */
+    /** @type {((delaySeconds: number, volume: number) => void) | null} */
     this.onThunder = null;
     // lightning: a directional light that is always in the scene (dark between strikes), so a strike never recompiles shaders
     this.lightning = new THREE.DirectionalLight(0xdfe6ff, 0);
@@ -66,7 +67,8 @@ export class Sky {
       ice: +(environment.season === SEASON.WINTER),
     };
 
-    scene.fog = new THREE.FogExp2(0x8c8db8, 0.006);
+    this.fog = new THREE.FogExp2(0x8c8db8, 0.006);
+    scene.fog = this.fog;
     this.hemisphere = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
     this.sun = new THREE.DirectionalLight(0xffffff, 2); // below the horizon the same light is the moon
     this.sun.castShadow = true;
@@ -196,8 +198,8 @@ export class Sky {
     dome.uSun.value = lightDirection;
     dome.uMoon.value = sunHeight < 0 ? 1 : 0;
     dome.uNight.value = this.night * (weather ? 1 - strength : 1); // stars
-    this.scene.fog.color.copy(this.skyBottomColour);
-    this.scene.fog.density = 0.006 + (weather === WEATHER_TYPE.MIST ? 0.06 : weather ? 0.015 : 0) * strength;
+    this.fog.color.copy(this.skyBottomColour);
+    this.fog.density = 0.006 + (weather === WEATHER_TYPE.MIST ? 0.06 : weather ? 0.015 : 0) * strength;
     const water = this.island.waterMaterial.uniforms;
     water.uSky.value.copy(this.skyTopColour);
     water.uRain.value = raining ? strength : 0;

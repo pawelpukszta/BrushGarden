@@ -126,6 +126,18 @@ node tools/smoke_test.mjs http://localhost:3000
 The test paints a tree, undoes it, draws a rock loop into a pond, makes a waterfall, erases, reloads the page and
 checks that the garden was restored and that the developer panel reports live numbers.
 
+### Type check
+
+The code is JavaScript with types written as JSDoc; the shared shapes are in `src/types.d.ts`. Editors that read
+`jsconfig.json` (VS Code does) show type errors as you type. To check the whole project from the command line:
+
+```bash
+npm i --no-save typescript @types/three@0.170.0
+npx tsc -p jsconfig.json
+```
+
+No output means no errors.
+
 ## Roadmap
 
 Done so far: the foundation (M1), the look-and-feel pass (M2) and, from M3, waterfalls, the tilt-shift look,

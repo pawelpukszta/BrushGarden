@@ -4,7 +4,10 @@
 // `key` names the setting it edits and `value` is that setting's starting value.
 // Tools with `editsEnvironment` change the shared environment (core/state.js) instead of a brush's own settings
 // and do not replace the brush in hand. Tools with `action` do one thing when clicked and have no panel.
+/** @typedef {import('../types').Control} Control */
+/** @returns {Control} */
 const slider = (key, label, min, max, value) => ({ type: 'slider', key, label, min, max, value });
+/** @returns {Control} */
 const dots = (key, label, options, value = 0) => ({ type: 'dots', key, label, options, value });
 /** One dot of a dots control: its CSS colour and the name shown on hover. */
 const option = (colour, title) => ({ colour, title });
@@ -18,6 +21,7 @@ export const FLOWER_COLOURS = [0xffffff, 0xf2a6c8, 0x9b7bea, 0xffd84a, 0xf0563c]
 export const GLOW_COLOURS = [0xffb45e, 0xff8fc0, 0x7fe0ff, 0xa8ff8a];
 const swatches = (colours) => colours.map((colour) => option('#' + colour.toString(16).padStart(6, '0')));
 
+/** @type {import('../types').Tool[]} */
 export const TOOLS = [
   { id: 'grass', label: 'Grass', buttonColour: '#8bbf3f', radius: (settings) => settings.size, controls: [
     slider('size', 'Brush', 0.3, 2.2, 0.9), slider('length', 'Length', 0, 1, 0.4),

@@ -7,6 +7,7 @@ import { takeNext } from './preview.js';
 
 const PINE = 1;
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['tree']>} */
 export const treeBrush = {
   gap: (settings) => 1.2 + settings.size,
   step(position, settings) {

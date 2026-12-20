@@ -3,6 +3,7 @@ import { world } from '../world/world.js';
 import { audio } from '../audio/gardenAudio.js';
 import { removeNear, levelWater, SOFT_PLANTS } from './placement.js';
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['water']>} */
 export const waterBrush = {
   gap: (settings) => settings.size * 0.35, masks: ['water', 'height'],
   step(position, settings) {

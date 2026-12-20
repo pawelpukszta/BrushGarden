@@ -25,10 +25,13 @@ export class PlacedLights {
   constructor(scene, renderer, island) {
     this.island = island;
     /** Fireflies: { x, y: height above the ground, z, size, brightness }. */
+    /** @type {import('../../types').Firefly[]} */
     this.fireflies = [];
     /** Glow lights, oldest first: { x, z, size, brightness, colour }. */
+    /** @type {import('../../types').GlowLight[]} */
     this.glows = [];
     /** The glow light under the cursor that the next click would place (same shape as a glow), or null. */
+    /** @type {import('../../types').GlowLight | null} */
     this.preview = null;
 
     // --- sprites: the fireflies first, then one orb per pooled light

@@ -7,6 +7,7 @@ import { place, removeNear, SOFT_PLANTS } from './placement.js';
 
 const ROUND_STONES = 1; // settings.kind: 0 dirt, 1 round stones, 2 square stones
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['path']>} */
 export const pathBrush = {
   gap: (settings) => settings.size * (settings.kind ? 0.95 : 0.35), masks: ['dirt'],
   step(position, settings) {

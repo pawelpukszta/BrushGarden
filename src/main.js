@@ -15,7 +15,7 @@ import { plantStarterGarden } from './persistence/starterGarden.js';
 import { initInterface } from './ui/interface.js';
 import { createDevPanel } from './dev/devPanel.js';
 
-const startButton = document.getElementById('start');
+const startButton = /** @type {HTMLButtonElement} */ (document.getElementById('start'));
 const paused = new URLSearchParams(location.search).has('paused'); // test hook: drive frames by hand
 
 loadModels((fraction) => { document.getElementById('progress').style.width = `${fraction * 100}%`; }).then(() => {

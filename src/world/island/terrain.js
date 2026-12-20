@@ -1,44 +1,59 @@
 // Terrain: the height of the island top.
+// Gentle hills and hollows as one height value per cell of a square grid. The rim always stays at zero (cliff, rim
+// boulders and waterfalls rely on it) and water lies flat at zero, so the ground under and around water is pressed
+// down to it. No slope is steeper than MAX_SLOPE: no walls, and no wells around water.
 import * as THREE from 'three';
 import { MASK_HALF, MASK_RES } from '../../config/island.js';
 import { edgeRadius } from './outline.js';
 
-// Terrain: gentle hills and hollows as one height value per cell. The rim always stays at zero (cliff, rim boulders
-// and waterfalls rely on it) and water lies flat at zero, so the ground under and around water is pressed down to it.
-const H_RES = 128, H_CELL = (2 * MASK_HALF) / H_RES;
-export const H_UP = 1.5, H_DOWN = 1; // highest hill, deepest hollow
-const H_SLOPE = 0.6;                 // steepest slope allowed (about 31 degrees): no walls, no wells around water
-const hillPart = new Float32Array(H_RES * H_RES), hollowPart = new Float32Array(H_RES * H_RES);
+const GRID = 128, CELL_COUNT = GRID * GRID, CELL = (2 * MASK_HALF) / GRID; // cells per side, in all, and the size of one
+export const MAX_HILL_HEIGHT = 1.5, MAX_HOLLOW_DEPTH = 1;
+const MAX_SLOPE = 0.6; // rise over run, about 31 degrees
+export const TERRAIN_MODE = { RAISE: 0, LOWER: 1, SMOOTH: 2 }; // the values of the Terrain brush's Mode control
+// scratch buffers for settle(): the terrain split into what stands above zero and what lies below
+const hills = new Float32Array(CELL_COUNT), hollows = new Float32Array(CELL_COUNT);
 
-/** Limit the slope of `a` in place. sign 1: cut down whatever stands too high above a neighbour; sign -1: lift whatever
- *  lies too far below one. Two chamfer passes (forward, backward) reach every cell. */
-function relax(a, sign) {
-  const d = H_SLOPE * H_CELL * sign, dd = d * Math.SQRT2, fit = sign > 0 ? Math.min : Math.max;
-  for (const dir of [1, -1]) {
-    for (let k = 0; k < H_RES * H_RES; k++) {
-      const p = dir > 0 ? k : H_RES * H_RES - 1 - k, i = p % H_RES, q = p - dir * H_RES; // q: the row done just before
-      let v = a[p];
-      if (i - dir >= 0 && i - dir < H_RES) v = fit(v, a[p - dir] + d);
-      if (q >= 0 && q < H_RES * H_RES) {
-        v = fit(v, a[q] + d);
-        if (i > 0) v = fit(v, a[q - 1] + dd);
-        if (i < H_RES - 1) v = fit(v, a[q + 1] + dd);
+/**
+ * Limit the slope of a height field, in place.
+ * direction 1: cut down whatever stands too high above a neighbour; -1: lift whatever lies too far below one.
+ * Two sweeps over the grid, forward and backward, each cell looking at the neighbours already visited
+ * (a chamfer distance transform), reach every cell.
+ * @param {Float32Array} heights @param {1 | -1} direction
+ */
+function limitSlope(heights, direction) {
+  const step = MAX_SLOPE * CELL * direction, diagonalStep = step * Math.SQRT2; // the most a neighbour may differ
+  const limit = direction > 0 ? Math.min : Math.max;
+  for (const sweep of [1, -1]) {
+    for (let n = 0; n < CELL_COUNT; n++) {
+      const cell = sweep > 0 ? n : CELL_COUNT - 1 - n, column = cell % GRID;
+      const previousRow = cell - sweep * GRID; // the cell beside this one in the row swept just before
+      let height = heights[cell];
+      if (column - sweep >= 0 && column - sweep < GRID) height = limit(height, heights[cell - sweep] + step);
+      if (previousRow >= 0 && previousRow < CELL_COUNT) {
+        height = limit(height, heights[previousRow] + step);
+        if (column > 0) height = limit(height, heights[previousRow - 1] + diagonalStep);
+        if (column < GRID - 1) height = limit(height, heights[previousRow + 1] + diagonalStep);
       }
-      a[p] = v;
+      heights[cell] = height;
     }
   }
 }
 
 export class Terrain {
-  /** waterMask: the ground is pressed flat under water. groundGeometry: the polar grid whose vertices follow the heights. */
+  /**
+   * @param {import('./paintMask.js').Mask} waterMask the ground is pressed flat under water
+   * @param {THREE.BufferGeometry} groundGeometry the polar grid whose vertices follow the heights
+   */
   constructor(waterMask, groundGeometry) {
     this.water = waterMask;
     this.ground = groundGeometry;
-    this.heights = new Float32Array(H_RES * H_RES); // one per cell, row by row along z
-    this.heightLimits = null;    // per cell, 0..1: how far it may leave zero (see updateHeightLimits)
+    this.heights = new Float32Array(CELL_COUNT); // one per cell, row by row along z
+    /** @type {Float32Array | null} per cell, 0..1: how far it may leave zero (see updateHeightLimits) */
+    this.heightLimits = null;
     this.limitsForWaterVersion = -1;
     this.hilly = false; // false while the top is still perfectly flat: lets callers skip terrain work
-    this.heightMap = new THREE.DataTexture(new Uint16Array(H_RES * H_RES), H_RES, H_RES, THREE.RedFormat, THREE.HalfFloatType);
+    /** The heights as a texture, for the snow sheet's shader. */
+    this.heightMap = new THREE.DataTexture(new Uint16Array(CELL_COUNT), GRID, GRID, THREE.RedFormat, THREE.HalfFloatType);
     this.heightMap.magFilter = this.heightMap.minFilter = THREE.LinearFilter;
     this.heightMap.needsUpdate = true;
   }
@@ -46,54 +61,62 @@ export class Terrain {
   /** Ground height at (x, z): bilinear, with the same texel centres the GPU uses for heightMap. */
   height(x, z) {
     if (!this.hilly) return 0;
-    const u = Math.min(Math.max((x + MASK_HALF) / H_CELL - 0.5, 0), H_RES - 1.001), v = Math.min(Math.max((z + MASK_HALF) / H_CELL - 0.5, 0), H_RES - 1.001);
-    const i = u | 0, j = v | 0, fu = u - i, fv = v - j, h = this.heights, p = j * H_RES + i;
-    return (h[p] * (1 - fu) + h[p + 1] * fu) * (1 - fv) + (h[p + H_RES] * (1 - fu) + h[p + H_RES + 1] * fu) * fv;
+    const toGrid = (coordinate) => Math.min(Math.max((coordinate + MASK_HALF) / CELL - 0.5, 0), GRID - 1.001);
+    const gridX = toGrid(x), gridZ = toGrid(z), column = gridX | 0, row = gridZ | 0, blendX = gridX - column, blendZ = gridZ - row;
+    const heights = this.heights, cell = row * GRID + column;
+    return (heights[cell] * (1 - blendX) + heights[cell + 1] * blendX) * (1 - blendZ)
+      + (heights[cell + GRID] * (1 - blendX) + heights[cell + GRID + 1] * blendX) * blendZ;
   }
 
-  /** Cells within `r` of (x, z), or all of them: fn(index, cellX, cellZ). */
-  cells(x, z, r, fn) {
-    const all = r === undefined, lo = (c) => (all ? 0 : Math.max(0, Math.floor((c - r + MASK_HALF) / H_CELL))),
-      hi = (c) => (all ? H_RES - 1 : Math.min(H_RES - 1, Math.ceil((c + r + MASK_HALF) / H_CELL)));
-    for (let j = lo(z); j <= hi(z); j++) {
-      for (let i = lo(x); i <= hi(x); i++) fn(j * H_RES + i, (i + 0.5) * H_CELL - MASK_HALF, (j + 0.5) * H_CELL - MASK_HALF);
+  /**
+   * Visit the cells within `radius` of (x, z), or every cell when radius is undefined.
+   * @param {(cell: number, cellX: number, cellZ: number) => void} visit cell: index into heights; cellX, cellZ: its centre
+   */
+  forEachCell(x, z, radius, visit) {
+    const all = radius === undefined;
+    const first = (centre) => (all ? 0 : Math.max(0, Math.floor((centre - radius + MASK_HALF) / CELL)));
+    const last = (centre) => (all ? GRID - 1 : Math.min(GRID - 1, Math.ceil((centre + radius + MASK_HALF) / CELL)));
+    for (let row = first(z); row <= last(z); row++) {
+      for (let column = first(x); column <= last(x); column++) visit(row * GRID + column, (column + 0.5) * CELL - MASK_HALF, (row + 0.5) * CELL - MASK_HALF);
     }
   }
 
-  /** One dab of the terrain brush. mode: 0 raise, 1 lower, 2 smooth. */
-  sculpt(x, z, r, amount, mode) {
-    const h = this.heights;
+  /** One dab of the terrain brush at (x, z). amount: height added or removed at the centre; mode: a TERRAIN_MODE. */
+  sculpt(x, z, radius, amount, mode) {
+    const heights = this.heights;
     this.hilly = true;
-    this.cells(x, z, r, (p, cx, cz) => {
-      const d = Math.hypot(cx - x, cz - z) / r;
-      if (d >= 1) return;
-      const w = (1 - d * d) * (1 - d * d); // soft dome: zero slope at the centre and at the edge
-      if (mode === 2) h[p] += ((h[p - 1] + h[p + 1] + h[p - H_RES] + h[p + H_RES]) / 4 - h[p]) * Math.min(1, amount * 8 * w) || 0; // || 0: map border
-      else h[p] += (mode ? -amount : amount) * w;
+    this.forEachCell(x, z, radius, (cell, cellX, cellZ) => {
+      const distance = Math.hypot(cellX - x, cellZ - z) / radius;
+      if (distance >= 1) return;
+      const falloff = (1 - distance * distance) * (1 - distance * distance); // soft dome: zero slope at the centre and at the edge
+      if (mode === TERRAIN_MODE.SMOOTH) {
+        const neighbourAverage = (heights[cell - 1] + heights[cell + 1] + heights[cell - GRID] + heights[cell + GRID]) / 4;
+        heights[cell] += (neighbourAverage - heights[cell]) * Math.min(1, amount * 8 * falloff) || 0; // || 0: no neighbours at the map border
+      } else heights[cell] += (mode === TERRAIN_MODE.LOWER ? -amount : amount) * falloff;
     });
     this.settle(mode);
   }
 
   /**
-   * Enforce the limits on the whole terrain, then show the result. Hills and hollows are handled apart, so the pinned
-   * zeros (rim, water) pull hills down and hollows up around them. mode: the brush mode that just changed the terrain,
-   * if any: a raised peak lifts the ground around it and a dug hole deepens it, like piling or scooping sand,
-   * instead of being cut off by the slope limit.
+   * Enforce the limits on the whole terrain, then show the result. Hills and hollows are handled apart, so the cells
+   * held at zero (rim, water) pull hills down and hollows up around them.
+   * @param {number} [mode] the brush mode that just changed the terrain, if any: a raised peak lifts the ground around
+   * it and a dug hole deepens it, like piling or scooping sand, instead of being cut off by the slope limit.
    */
   settle(mode) {
     if (!this.hilly) return;
-    const h = this.heights;
-    for (let p = 0; p < h.length; p++) { hillPart[p] = Math.max(h[p], 0); hollowPart[p] = Math.min(h[p], 0); }
-    if (mode === 0) relax(hillPart, -1);
-    if (mode === 1) relax(hollowPart, 1);
+    const heights = this.heights;
+    for (let cell = 0; cell < CELL_COUNT; cell++) { hills[cell] = Math.max(heights[cell], 0); hollows[cell] = Math.min(heights[cell], 0); }
+    if (mode === TERRAIN_MODE.RAISE) limitSlope(hills, -1);
+    if (mode === TERRAIN_MODE.LOWER) limitSlope(hollows, 1);
     this.updateHeightLimits();
-    for (let p = 0; p < h.length; p++) {
-      hillPart[p] = Math.min(hillPart[p], H_UP * this.heightLimits[p]);
-      hollowPart[p] = Math.max(hollowPart[p], -H_DOWN * this.heightLimits[p]);
+    for (let cell = 0; cell < CELL_COUNT; cell++) {
+      hills[cell] = Math.min(hills[cell], MAX_HILL_HEIGHT * this.heightLimits[cell]);
+      hollows[cell] = Math.max(hollows[cell], -MAX_HOLLOW_DEPTH * this.heightLimits[cell]);
     }
-    relax(hillPart, 1);
-    relax(hollowPart, -1);
-    for (let p = 0; p < h.length; p++) h[p] = hillPart[p] + hollowPart[p];
+    limitSlope(hills, 1);
+    limitSlope(hollows, -1);
+    for (let cell = 0; cell < CELL_COUNT; cell++) heights[cell] = hills[cell] + hollows[cell];
     this.refresh();
   }
 
@@ -101,36 +124,41 @@ export class Terrain {
   updateHeightLimits() {
     if (this.limitsForWaterVersion === this.water.texture.version) return;
     this.limitsForWaterVersion = this.water.texture.version;
-    this.heightLimits ??= new Float32Array(H_RES * H_RES);
-    const k = MASK_RES / H_RES, s = 1.5 * k | 0, wet = this.water.snapshot().data;
-    const wetAt = (i, j) => wet[(Math.min(Math.max(j, 0), MASK_RES - 1) * MASK_RES + Math.min(Math.max(i, 0), MASK_RES - 1)) * 4] / 255;
-    this.cells(0, 0, undefined, (p, cx, cz) => {
+    this.heightLimits ??= new Float32Array(CELL_COUNT);
+    const maskPixelsPerCell = MASK_RES / GRID, reach = 1.5 * maskPixelsPerCell | 0, waterPixels = this.water.snapshot().data;
+    const clampToMask = (pixel) => Math.min(Math.max(pixel, 0), MASK_RES - 1);
+    const waterAt = (pixelX, pixelY) => waterPixels[(clampToMask(pixelY) * MASK_RES + clampToMask(pixelX)) * 4] / 255;
+    this.forEachCell(0, 0, undefined, (cell, cellX, cellZ) => {
       // water is a flat sheet at zero: the ground under it and a little around it (1.5 cells, so no bank pokes through) is too
-      const i = (p % H_RES + 0.5) * k | 0, j = (Math.floor(p / H_RES) + 0.5) * k | 0;
-      let w = 0;
-      for (let b = -s; b <= s; b += s) for (let a = -s; a <= s; a += s) w = Math.max(w, wetAt(i + a, j + b));
+      const pixelX = (cell % GRID + 0.5) * maskPixelsPerCell | 0, pixelY = (Math.floor(cell / GRID) + 0.5) * maskPixelsPerCell | 0;
+      let wetness = 0; // the wettest of nine samples around the cell
+      for (let offsetY = -reach; offsetY <= reach; offsetY += reach) {
+        for (let offsetX = -reach; offsetX <= reach; offsetX += reach) wetness = Math.max(wetness, waterAt(pixelX + offsetX, pixelY + offsetY));
+      }
       // nothing rises or sinks at the rim, and the allowed height grows over the first two units inland
-      this.heightLimits[p] = THREE.MathUtils.smoothstep(edgeRadius(Math.atan2(cz, cx)) - Math.hypot(cx, cz), 0.3, 2.3) * (1 - THREE.MathUtils.smoothstep(w, 0.02, 0.3));
+      const distanceFromRim = edgeRadius(Math.atan2(cellZ, cellX)) - Math.hypot(cellX, cellZ);
+      this.heightLimits[cell] = THREE.MathUtils.smoothstep(distanceFromRim, 0.3, 2.3) * (1 - THREE.MathUtils.smoothstep(wetness, 0.02, 0.3));
     });
   }
 
   /** Push the height values to the ground mesh and to the texture the snow sheet reads. */
   refresh() {
-    const d = this.heightMap.image.data, pos = this.ground.attributes.position;
-    for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(this.heights[i]);
+    const texels = this.heightMap.image.data, positions = this.ground.attributes.position;
+    for (let cell = 0; cell < texels.length; cell++) texels[cell] = THREE.DataUtils.toHalfFloat(this.heights[cell]);
     this.heightMap.needsUpdate = true;
-    for (let i = 0; i < pos.count; i++) pos.setY(i, this.height(pos.getX(i), pos.getZ(i)));
-    pos.needsUpdate = true;
+    for (let vertex = 0; vertex < positions.count; vertex++) positions.setY(vertex, this.height(positions.getX(vertex), positions.getZ(vertex)));
+    positions.needsUpdate = true;
     this.ground.computeVertexNormals();
-    const n = this.ground.attributes.normal; // ring 0 is one point repeated: give all its copies the ring-1 average
-    let nx = 0, ny = 0, nz = 0, ring = 0;
-    while (pos.getX(ring) === 0 && pos.getZ(ring) === 0) ring++;
-    for (let i = ring; i < 2 * ring; i++) { nx += n.getX(i); ny += n.getY(i); nz += n.getZ(i); }
-    const len = Math.hypot(nx, ny, nz);
-    for (let i = 0; i < ring; i++) n.setXYZ(i, nx / len, ny / len, nz / len);
+    // the first ring of the polar grid is one point (the centre) repeated: give all its copies the average normal of the next ring
+    const normals = this.ground.attributes.normal;
+    let ringSize = 0, sumX = 0, sumY = 0, sumZ = 0;
+    while (positions.getX(ringSize) === 0 && positions.getZ(ringSize) === 0) ringSize++;
+    for (let vertex = ringSize; vertex < 2 * ringSize; vertex++) { sumX += normals.getX(vertex); sumY += normals.getY(vertex); sumZ += normals.getZ(vertex); }
+    const length = Math.hypot(sumX, sumY, sumZ);
+    for (let vertex = 0; vertex < ringSize; vertex++) normals.setXYZ(vertex, sumX / length, sumY / length, sumZ / length);
   }
 
-  /** Replace the whole terrain (undo, load, new island). values: Float32Array or array of heights, or null for flat. */
+  /** Replace the whole terrain (undo, load, new island). @param {ArrayLike<number> | null} values heights per cell, or null for flat */
   setHeights(values) {
     if (values) this.heights.set(values); else this.heights.fill(0);
     this.hilly = this.heights.some((height) => height !== 0);

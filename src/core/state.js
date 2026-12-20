@@ -4,16 +4,17 @@ import { SAVE_KEY } from '../config/island.js';
 import { TOOLS } from '../config/tools.js';
 import { upgradeSave } from '../persistence/saveMigration.js'; // no dependencies of its own, so safe to use this early
 
-/** Brush settings by tool id, e.g. brushSettings.grass.size. */
-export const brushSettings = {};
-/** Atmosphere and audio settings shared by the whole world. */
-export const environment = {};
+/** Brush settings by tool id, e.g. brushSettings.grass.size. @type {import('../types').BrushSettings} */
+export const brushSettings = /** @type {any} */ ({}); // filled from TOOLS just below
+/** Atmosphere and audio settings shared by the whole world. @type {import('../types').Environment} */
+export const environment = /** @type {any} */ ({});
 for (const tool of TOOLS) {
   for (const control of tool.controls || []) {
     if ('value' in control) (tool.editsEnvironment ? environment : (brushSettings[tool.id] ??= {}))[control.key] = control.value;
   }
 }
 
+/** @type {import('../types').SavedGarden | null} */
 let saved = null;
 try { saved = upgradeSave(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch { /* corrupt or blocked storage: start fresh */ }
 if (saved) {

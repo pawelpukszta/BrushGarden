@@ -5,6 +5,7 @@ import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES } from '../config/islan
 import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING } from '../config/tuning.js';
 
 const formatCount = (value) => Math.round(value).toLocaleString('en-US');
+const jsHeap = () => /** @type {any} */ (performance).memory; // Chrome and Edge only, not in the standard types
 const REFRESH_SECONDS = 0.5; // the meters show averages over this long
 
 /**
@@ -18,6 +19,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
   let fps = 0, frameMs = 0, worstFrameMs = 0;      // what the meters show
 
   // [label, value, what it is and what it affects]
+  /** @type {[label: string, read: () => string, note: string][]} */
   const meters = [
     ['FPS', () => `${fps.toFixed(0)}`,
       'Frames drawn per second, averaged over half a second. Capped by the display refresh rate; the target is 60.'],
@@ -41,7 +43,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       'The three most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
     ['GPU resources', () => `${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs.length} shaders`,
       'Objects kept in GPU memory. These should stay flat while you paint; steady growth means a leak.'],
-    ['JS memory', () => (performance.memory ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : 'not available in this browser'),
+    ['JS memory', () => (jsHeap() ? `${(jsHeap().usedJSHeapSize / 1048576).toFixed(0)} MB` : 'not available in this browser'),
       'JavaScript heap in use (Chrome and Edge only). Undo snapshots and the item list live here.'],
   ];
 
@@ -95,7 +97,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
   const meterOutputs = [...panel.querySelectorAll('output:not(.tune)')];
 
   addEventListener('keydown', (event) => {
-    if (event.key === '`' && event.target.tagName !== 'INPUT') panel.hidden = !panel.hidden;
+    if (event.key === '`' && /** @type {HTMLElement} */ (event.target).tagName !== 'INPUT') panel.hidden = !panel.hidden;
   });
 
   return {

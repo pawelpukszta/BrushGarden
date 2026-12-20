@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.23 (20 December 2026). Living document: update it together with the code.
+Version 0.24 (20 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -193,7 +193,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler. The layout and what each file is responsible for: `docs/STRUCTURE.md` (keep it in step with every structural change) |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
-| Types | JavaScript with JSDoc for now; TypeScript is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
+| Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, not strict); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
 | Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
@@ -423,7 +423,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Pros:** Clone, serve, play. Works offline and behind firewalls that block CDNs (the first
   build used a CDN and hung on the loading screen where it was unreachable). GitHub Pages can host the repo as is.
 - **Cons:** About 0.8 MB of third-party code in the repo; upgrading three.js means copying four
-  files by hand; no minification of game code, tree shaking or type checking.
+  files by hand; no minification of game code or tree shaking. (Type checking needs no build: see D19.)
 - **Long term:** The code is now about 3,600 lines in 60 modules and TypeScript is planned (D19): that
   migration is the point where a build step (Vite and npm) arrives. The module layout already matches
   what Vite expects, so the switch is mostly configuration.
@@ -612,9 +612,15 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **What was done instead:** the code was split by responsibility into `config`, `core`, `world`,
   `brushes`, `editing`, `persistence`, `audio`, `ui`, `dev` (see `docs/STRUCTURE.md`), and the
   abbreviated names were replaced with full ones (garden items, tool settings, model definitions,
-  classes and their fields), both with no change in behaviour. Next: JSDoc types checked through
-  `jsconfig.json`, then the interface (styles and icons as files). TypeScript is planned for the near
-  future; the code is being shaped for it.
+  classes and their fields), both with no change in behaviour. Then types: `jsconfig.json` turns on
+  type checking of the JavaScript, with the shared shapes in `src/types.d.ts`. Next: the interface
+  (styles and icons as files). TypeScript is planned for the near future; the code is being shaped for it.
+- **How strict the type check is, and why:** not strict. The project passes with no errors at that
+  level; strict mode reports about 370 more, nearly all parameters without a declared type. Pros of
+  stopping here: the shapes that matter are checked (a misspelt setting or item field is an error) and
+  the code is not buried under JSDoc on every parameter. Cons: untyped parameters are unchecked, and
+  `null` mistakes are not caught. Long term: the TypeScript migration is the place to go strict, where
+  a parameter type costs a few characters instead of a comment line.
 - **What the renaming cost:** the save format went to version 2 (settings and lights are stored under
   their new names). Old saves are converted on load, but a save written by the new code is not read by
   an older build: going back to an older commit starts with the starter garden.

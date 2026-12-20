@@ -113,6 +113,7 @@ export class Island {
 
     // --- rim boulders (static instances of the pack's rocks)
     /** Rim decoration ({ item, pool, angle }) that the waterfalls take away where water leaves the island. */
+    /** @type {{ item: import('../../types').PoolItem, pool: Pool, angle: number }[]} */
     this.rim = [];
     const boulderPools = [1, 2, 3].map((variant) => new Pool(`Rock_Medium_${variant}`, scene));
     const boulderCount = 2 * Math.round(48 * ISLAND_SCALE); // as many as the rim is long, in two rows

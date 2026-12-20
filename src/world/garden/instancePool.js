@@ -12,14 +12,20 @@ export class Pool {
   constructor(modelName, scene) {
     this.model = models[modelName];
     this.scene = scene;
+    /** @type {import('../../types').PoolItem[]} */
     this.items = [];
+    /** @type {THREE.InstancedMesh[]} */
     this.meshes = [];
+    /** @type {THREE.BufferGeometry[]} */
     this.geometries = [];
     this.capacity = 0;
     // per-instance buffers, shared by the meshes of all parts
-    this.matrices = null;     // 4 x 4 transform
-    this.instanceData = null; // aInst: birth time, fullness, random seed, unused
-    this.tints = null;        // aTint: rgb
+    /** @type {THREE.InstancedBufferAttribute} 4 x 4 transform */
+    this.matrices = null;
+    /** @type {THREE.InstancedBufferAttribute} aInst: birth time, fullness, random seed, unused */
+    this.instanceData = null;
+    /** @type {THREE.InstancedBufferAttribute} aTint: rgb */
+    this.tints = null;
     this.resize(INITIAL_CAPACITY);
   }
 
@@ -56,7 +62,7 @@ export class Pool {
     });
   }
 
-  /** Write an item into slot `index` of the buffers. birthTime starts its pop-in animation. */
+  /** Write an item into slot `index` of the buffers. birthTime starts its pop-in animation. @param {import('../../types').PoolItem} item */
   write(index, item, birthTime) {
     placement.position.set(item.x, item.y || 0, item.z);
     placement.rotation.set(0, item.rotation, 0);
@@ -79,7 +85,7 @@ export class Pool {
     for (const mesh of this.meshes) mesh.count = this.items.length;
   }
 
-  /** popIn: play the pop-in animation (false for items restored from a save). Sets item.pool and item.index. */
+  /** popIn: play the pop-in animation (false for items restored from a save). Sets item.pool and item.index. @param {import('../../types').PoolItem} item */
   add(item, popIn) {
     if (this.items.length === this.capacity) this.resize(this.capacity * 2);
     item.index = this.items.length;
@@ -89,6 +95,7 @@ export class Pool {
     this.upload();
   }
 
+  /** @param {import('../../types').PoolItem} item */
   remove(item) {
     const index = item.index, last = this.items.pop();
     if (last !== item) { // move the last instance into the hole

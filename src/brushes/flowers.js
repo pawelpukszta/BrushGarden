@@ -6,6 +6,7 @@ import { audio } from '../audio/gardenAudio.js';
 import { showToast } from '../ui/toast.js';
 import { place, scatter } from './placement.js';
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['flower']>} */
 export const flowerBrush = {
   gap: (settings) => settings.size * 0.6,
   step(position, settings) {

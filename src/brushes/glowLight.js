@@ -4,6 +4,7 @@ import { GLOW_COLOURS } from '../config/tools.js';
 import { world } from '../world/world.js';
 import { audio } from '../audio/gardenAudio.js';
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['glow']>} */
 export const glowLightBrush = {
   gap: () => Infinity, masks: ['lights'], // one light per click
   step(position, settings) {

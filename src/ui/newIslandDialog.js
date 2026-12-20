@@ -5,11 +5,11 @@ import { history } from '../editing/undo.js';
 import { scheduleSave, saveEmptyIslandOfSize } from '../persistence/save.js';
 import { showToast } from './toast.js';
 
-const dialog = document.getElementById('newIsland');
+const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('newIsland'));
 
 export function openNewIslandDialog() {
   dialog.returnValue = '';
-  for (const button of dialog.querySelectorAll('[value]')) button.classList.toggle('on', button.value === String(ISLAND_SIZE));
+  for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (dialog.querySelectorAll('[value]'))) button.classList.toggle('on', button.value === String(ISLAND_SIZE));
   dialog.showModal();
 }
 

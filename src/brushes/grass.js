@@ -5,6 +5,7 @@ import { models } from '../world/garden/modelLoader.js';
 import { audio } from '../audio/gardenAudio.js';
 import { place, scatter, remove } from './placement.js';
 
+/** @type {import('../types').Brush<import('../types').BrushSettings['grass']>} */
 export const grassBrush = {
   gap: (settings) => settings.size * 0.45,
   step(position, settings) {
