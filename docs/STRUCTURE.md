@@ -6,8 +6,9 @@ need to find their way around or add something.
 **Keep this file true.** Any change that adds, removes, renames, moves or splits a file or folder,
 or changes what a file is responsible for, must update this document in the same commit.
 
-Status: the structure below is in place (refactor stage 1, 20 December 2026). Names inside the older
-files are still short in places and types are not declared yet; see "Refactor plan" at the end.
+Status: the structure and the names are in place (refactor stages 1 and 2, 20 December 2026). Types are
+not declared yet and the styles and icons still live in `index.html` and `icons.js`; see "Refactor plan"
+at the end.
 
 ## The big picture
 
@@ -45,6 +46,8 @@ and deliberate; do not add new ones without a reason written next to the import:
   are the places that drive everything once per frame or on resize.
 - `brushes/placement.js` and `brushes/rocks.js` use `editing/undo.js` to record what a stroke
   changes; `brushes/preview.js` follows `editing/brushCursor.js`.
+- `core/state.js` uses `persistence/saveMigration.js` (a pure function with no imports) to read a save while the
+  game is still loading.
 - `brushes/placement.js` and `brushes/flowers.js` call `ui/toast.js` to tell the player why nothing
   happened; `editing/strokes.js` asks `ui/toolbar.js` to close an open settings panel.
 
@@ -61,16 +64,17 @@ Three folders stand beside the chain:
 
 Entry point. Loads the models, creates the world, the interface and the developer panel, restores the
 saved garden or plants the starter garden, then starts the frame loop. Also publishes
-`window.brushGarden` for the console and the smoke test. Nothing else belongs here.
+`window.brushGarden` (the world, the settings, the brushes, `frame` and `undo`) for the console and the smoke test.
+Nothing else belongs here.
 
 ### `src/config/`: static data
 
 | File | Responsible for |
 | --- | --- |
-| `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_R`, `ISLAND_K`), mask size, hard limits (`TRI_BUDGET`, `MAX_GLOWS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
-| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description]`) and the plain object the game reads (`BREEZE`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
+| `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
+| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description]`) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
 | `models.js` | `MODELS`: every 3D model the brushes can place, with its category, scale, wind behaviour and flags. |
-| `tools.js` | `TOOLS`: the toolbar. Order, labels, button colours and the controls in each tool's panel, plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`). The interface is generated from this. |
+| `tools.js` | `TOOLS`: the toolbar. Order, labels, button colours and the controls in each tool's panel, plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
 
 ### `src/core/`: machinery
 
@@ -87,23 +91,24 @@ saved garden or plants the starter garden, then starts the frame loop. Also publ
 
 | File | Responsible for |
 | --- | --- |
-| `world.js` | `world`: the one object holding the island, garden, sky and effects. `createWorld()` builds them; `settleOnTerrain()` re-seats everything after the ground has moved. |
+| `world.js` | `world`: the one object holding the island, garden, sky, placed lights and effects. `createWorld()` builds them; `settleOnTerrain()` re-seats everything after the ground has moved. |
 | `shaderChunks.js` | GLSL shared by several materials: value noise, and the tail every custom fragment shader must end with. |
-| `island/outline.js` | The island outline (`edgeR`, `inside`) and the meshes built from it (`polarGrid`, `outlineFan`). |
+| `island/outline.js` | The island outline (`edgeRadius`, `inside`) and the meshes built from it (`polarGrid`, `outlineFan`). |
 | `island/paintMask.js` | `Mask`: a canvas the brushes draw soft dots into (dirt, water), with snapshot / restore for undo. |
 | `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim and level water, ground height lookup. |
 | `island/island.js` | `Island`: ground, water surface, cliff, rim boulders and grass fringe, and their shaders. Owns the two masks and the terrain. |
 | `garden/modelLoader.js` | `loadModels()` and `models`: loads the GLB files and prepares geometry and materials for instancing. |
 | `garden/instancePool.js` | `Pool`: all copies of one model as one `InstancedMesh` per model part. |
-| `garden/garden.js` | `Garden`: every item the player has placed; add, remove, query by position. |
-| `garden/foliageMaterial.js` | `patch()`: the one shader patch applied to every model (wind, pop-in, tint, seasons, snow, pointer trail) and `U`, the uniforms shared across the whole scene. |
-| `sky/sky.js` | `Sky`: time of day, seasons, weather (including living weather and thunderstorms), and the lights the player places (fireflies, pooled glow lights). |
+| `garden/garden.js` | `Garden`: every item the player has placed; add, remove, query by position. Documents the shape of a garden item. |
+| `garden/foliageMaterial.js` | `applyFoliageShader()`: the one shader patch applied to every model (wind, pop-in, tint, seasons, snow, pointer trail) and `sharedUniforms`, the uniforms shared across the whole scene. |
+| `sky/sky.js` | `Sky`: time of day, seasons, weather (including living weather and thunderstorms) and wind. Turns the environment settings into light, sky colours, fog, falling particles and shader uniforms. |
+| `sky/lights.js` | `PlacedLights`: the fireflies and glow lights the player places, the glow preview, and the fixed pool of point lights behind the glows. |
 | `sky/timeOfDay.js` | The day / night button: glides the time of day instead of jumping. |
-| `effects/particles.js` | `Fx`: point-sprite effects. Clouds below the island, planting bursts, wind streaks, butterflies and moths. |
+| `effects/particles.js` | `Particles`: point-sprite effects. Clouds below the island, planting bursts, wind streaks, butterflies and moths. |
 | `effects/leafFlurry.js` | The flurry of leaves when the season turns to autumn or winter. |
 | `effects/waterfalls.js` | `Waterfalls`: water spilling over the rim; ice shelves and icicles in winter. |
 | `effects/snowdrifts.js` | `Snowdrifts`: the winter snow sheet with its drifts. |
-| `effects/pointerTrail.js` | `Breeze`: the field the cursor presses into plants, and the tracks it leaves in snow. |
+| `effects/pointerTrail.js` | `PointerTrail`: the field the cursor presses into plants, and the tracks it leaves in snow. |
 
 ### `src/brushes/`: what the tools do
 
@@ -131,6 +136,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | File | Responsible for |
 | --- | --- |
 | `save.js` | Autosave to `localStorage`, restoring a save, and storing a new island size. Documents the save format. |
+| `saveMigration.js` | `upgradeSave()`: converts a save written in an older format to the current one. The save version lives here. |
 | `starterGarden.js` | The ready-made garden of a first visit. |
 
 ### `src/audio/`
@@ -184,10 +190,11 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | Add a brush | A tool entry in `src/config/tools.js`, a file in `src/brushes/`, a line in `src/brushes/index.js`, an icon in `src/ui/icons.js` |
 | Add a 3D model | A line in `src/config/models.js`; run `tools/build_assets.py` if the `.glb` does not exist yet |
 | Tune an effect | `src/config/tuning.js`, or live in the developer panel |
+| Change how fireflies or glow lights look or behave | `src/world/sky/lights.js` |
 | Change a season, the weather or the light | `src/world/sky/sky.js`; leaf and plant colours are in `src/world/garden/foliageMaterial.js` |
-| Change the island's shape | `edgeR` in `src/world/island/outline.js`; sizes in `src/config/island.js` |
+| Change the island's shape | `edgeRadius` in `src/world/island/outline.js`; sizes in `src/config/island.js` |
 | Change the terrain rules (heights, slope limit) | `src/world/island/terrain.js` |
-| Change what is saved | `src/persistence/save.js` (bump the save version when the shape changes) |
+| Change what is saved, or rename a setting | `src/persistence/save.js`; raise `SAVE_VERSION` and convert old saves in `src/persistence/saveMigration.js`, or players lose their settings |
 | See what happens every frame | `src/core/frameLoop.js` |
 
 ## Conventions
@@ -216,7 +223,7 @@ old flat layout.
 | `src/island.js` | `src/world/island/island.js`, `outline.js`, `paintMask.js`, `terrain.js` |
 | `src/garden.js` | `src/world/garden/garden.js`, `instancePool.js`, `modelLoader.js` |
 | `src/materials.js` | `src/world/garden/foliageMaterial.js` |
-| `src/sky.js` | `src/world/sky/sky.js` |
+| `src/sky.js` | `src/world/sky/sky.js`, `lights.js` |
 | `src/fx.js` | `src/world/effects/particles.js` |
 | `src/waterfall.js` | `src/world/effects/waterfalls.js` |
 | `src/snow.js` | `src/world/effects/snowdrifts.js` |
@@ -225,17 +232,44 @@ old flat layout.
 | `src/ui.js` | `src/ui/toolbar.js`, `toolPanel.js`, `icons.js`, `toast.js` |
 | `src/devpanel.js` | `src/dev/devPanel.js` |
 
-Renamed along the way: `island.height()` and the other terrain methods are now on `island.terrain`;
-`BRUSH` is `BRUSHES`; `params` is `brushSettings`; `env` is `environment`; `reseat()` is
-`settleOnTerrain()`; `islandHit()` is `pickGround()`; `save()` is `scheduleSave()`.
+## Old names
+
+Notes written before 20 December 2026 also use names that have since been replaced.
+
+| Old | Now |
+| --- | --- |
+| `U` | `sharedUniforms` |
+| `patch()` | `applyFoliageShader()` |
+| `Fx`, `Breeze` | `Particles`, `PointerTrail` |
+| `BREEZE`, `BREEZE_TUNING` | `TRAIL`, `TRAIL_TUNING` |
+| `ISLAND_R`, `ISLAND_K`, `TRI_BUDGET`, `MAX_GLOWS` | `ISLAND_RADIUS`, `ISLAND_SCALE`, `TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS` |
+| `edgeR()` | `edgeRadius()` |
+| `BRUSH`, `params`, `env` | `BRUSHES`, `brushSettings`, `environment` |
+| `reseat()`, `islandHit()`, `save()` | `settleOnTerrain()`, `pickGround()`, `scheduleSave()` |
+| `island.height()` and the other terrain methods, `island.h` | `island.terrain.height()` ..., `island.terrain.heights` |
+| `island.top`, `island.waterMat`, rim entries `{ it, pool, a }` | `island.ground`, `island.waterMaterial`, `{ item, pool, angle }` |
+| `sky.fireflies`, `sky.glows`, `sky.preview`, `sky.syncLights()`, `sky.lights` | `lights.fireflies`, `lights.glows`, `lights.preview`, `lights.sync()`, `lights.pointLights` (`world.lights`) |
+| `sky.w`, `sky.wi`, `sky.sunDir`, `sky.wxT`, `sky.stormT` | `sky.weather`, `sky.weatherStrength`, `sky.sunDirection`, `sky.weatherClock`, `sky.secondsToLightning` |
+| Garden item `{ m, r, sx, sy, c, f, _pool, _i }` | `{ model, rotation, scale, scaleY, tint, fullness, pool, index }` |
+| Firefly `{ s, b }`, glow `{ s, b, c }` | `{ size, brightness }`, `{ size, brightness, colour }` |
+| Model definition `{ cat, s }`; loaded model `{ def, parts: [{ geo, mat, depth, map }], tris }` | `{ category, scale }`; `{ definition, parts: [{ geometry, material, depthMaterial, texture }], triangles }` |
+| `garden.tris` | `garden.triangles` |
+| Tool `{ hue, env, params }`, control `{ k, v, opts }`, option `{ c, t }` | `{ buttonColour, editsEnvironment, controls }`, `{ key, value, options }`, `{ colour, title }` |
+| Settings `len`, `fsize`, `psize`, `tsize`, `rsize`, `gsize`, `str`, `col`, `leaf`, `full`, `bright` | `length`, `flowerSize` / `fireflySize`, `size`, `strength`, `colour`, `leafColour`, `fullness`, `brightness` |
+| Environment `sunAz`, `auto`, `windDir` | `sunAzimuth`, `dayCycle`, `windDirection` |
+| Particle burst `{ col, col2, up, grav }` | `{ colour, endColour, lift, gravity }` |
+| `window.brushGarden` keys `fx`, `falls`, `drifts`, `breeze`, `env`, `tilt`, `shafts`, `BRUSH` | `particles`, `waterfalls`, `snowdrifts`, `pointerTrail`, `environment`, `tiltShift`, `lightShafts`, `brushes` |
+
+Still short on purpose: GLSL code and its uniform names (`uTime`, `uWind`, ...), loop counters and coordinates in
+tight maths, and the inside of `audio/gardenAudio.js` and `world/island/terrain.js`, which were not part of the
+renaming pass.
 
 ## Refactor plan
 
 1. **Structure** (done): the layout above, with no change in behaviour.
-2. **Names**: full names inside the older files (`sky.js`, `particles.js`, `foliageMaterial.js`,
-   `waterfalls.js`, `snowdrifts.js`, `pointerTrail.js`, `instancePool.js`, `devPanel.js`); `U` becomes
-   `sharedUniforms`; the short keys of garden items and tool settings (`m`, `sx`, `k`, `v`) get real
-   names; the placed lights move out of `sky.js` into `world/sky/lights.js`.
+2. **Names** (done): full names for classes, fields, garden items, tool settings and model definitions; the placed
+   lights moved out of `sky.js` into `world/sky/lights.js`; save format 2 with conversion of older saves. The table
+   "Old names" above lists what changed.
 3. **Types**: `jsconfig.json` with type checking, JSDoc types for the shared shapes (garden item,
    tool definition, environment, brush).
 4. **Interface**: CSS out of `index.html` into `styles/tokens.css` and `styles/interface.css`; icons

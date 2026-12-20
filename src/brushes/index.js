@@ -1,5 +1,5 @@
 // The brushes, by tool id (config/tools.js). A brush is an object with:
-//   gap(settings)            how far the pointer must travel between two steps
+//   gap(settings)            how far the pointer must travel between two steps (settings: that tool's entry in brushSettings)
 //   step(position, settings) one dab at a point on the island (position.y is always 0)
 //   masks                    optional: the layers a stroke may overwrite, saved for undo ('dirt', 'water', 'height', 'lights')
 //   end(stroke)              optional: called once with every step position when the stroke ends

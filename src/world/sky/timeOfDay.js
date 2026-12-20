@@ -8,7 +8,7 @@ const GLIDE_SECONDS = 1.8;
 let glide = null; // { from, span, progress }
 
 export function toggleDayNight() {
-  environment.auto = false;
+  environment.dayCycle = false;
   const target = world.sky.night > 0.5 ? 13 : 23;
   glide = { from: environment.time, span: (target - environment.time + 24) % 24, progress: 0 }; // always move forward in time
 }

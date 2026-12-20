@@ -1,94 +1,105 @@
 // One pool per model: all copies of a model are drawn as one InstancedMesh per model part.
 import * as THREE from 'three';
-import { U } from './foliageMaterial.js';
+import { sharedUniforms } from './foliageMaterial.js';
 import { models } from './modelLoader.js';
 
-const dummy = new THREE.Object3D();
-const col = new THREE.Color();
+const INITIAL_CAPACITY = 16;
+const NO_POP_IN = -10; // a birth time far in the past: the instance appears at full size at once
+const placement = new THREE.Object3D(); // scratch object for composing an instance matrix
+const colour = new THREE.Color();
 
 export class Pool {
-  constructor(name, scene) {
-    this.model = models[name];
+  constructor(modelName, scene) {
+    this.model = models[modelName];
     this.scene = scene;
     this.items = [];
     this.meshes = [];
-    this.geos = [];
-    this.grow(16);
+    this.geometries = [];
+    this.capacity = 0;
+    // per-instance buffers, shared by the meshes of all parts
+    this.matrices = null;     // 4 x 4 transform
+    this.instanceData = null; // aInst: birth time, fullness, random seed, unused
+    this.tints = null;        // aTint: rgb
+    this.resize(INITIAL_CAPACITY);
   }
 
-  grow(cap) {
-    const copy = (old, size) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size);
-      if (old) a.array.set(old.array);
-      return a;
+  /** Make room for `capacity` instances: larger buffers, and new meshes that use them. */
+  resize(capacity) {
+    const enlarged = (old, itemSize) => {
+      const attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity * itemSize), itemSize);
+      if (old) attribute.array.set(old.array);
+      return attribute;
     };
-    this.cap = cap;
-    this.matrix = copy(this.matrix, 16);
-    this.inst = copy(this.inst, 4);
-    this.tint = copy(this.tint, 3);
-    for (const m of this.meshes) this.scene.remove(m);
-    for (const g of this.geos) g.dispose();
-    this.geos = [];
-    this.meshes = this.model.parts.map((p) => {
+    this.capacity = capacity;
+    this.matrices = enlarged(this.matrices, 16);
+    this.instanceData = enlarged(this.instanceData, 4);
+    this.tints = enlarged(this.tints, 3);
+    for (const mesh of this.meshes) this.scene.remove(mesh);
+    for (const geometry of this.geometries) geometry.dispose();
+    this.geometries = [];
+    this.meshes = this.model.parts.map((part) => {
       // shallow copy: vertex buffers stay shared, only the per-instance attributes are ours
-      const g = new THREE.BufferGeometry();
-      g.index = p.geo.index;
-      for (const key in p.geo.attributes) g.setAttribute(key, p.geo.attributes[key]);
-      g.setAttribute('aInst', this.inst).setAttribute('aTint', this.tint);
-      this.geos.push(g);
-      const mesh = new THREE.InstancedMesh(g, p.mat, cap);
-      mesh.instanceMatrix = this.matrix;
+      const geometry = new THREE.BufferGeometry();
+      geometry.index = part.geometry.index;
+      for (const name in part.geometry.attributes) geometry.setAttribute(name, part.geometry.attributes[name]);
+      geometry.setAttribute('aInst', this.instanceData).setAttribute('aTint', this.tints);
+      this.geometries.push(geometry);
+      const mesh = new THREE.InstancedMesh(geometry, part.material, capacity);
+      mesh.instanceMatrix = this.matrices;
       mesh.count = this.items.length;
       mesh.frustumCulled = false; // the whole island is always on screen
-      mesh.castShadow = !!this.model.def.shadow;
+      mesh.castShadow = !!this.model.definition.shadow;
       mesh.receiveShadow = true;
-      mesh.customDepthMaterial = p.depth;
+      mesh.customDepthMaterial = part.depthMaterial;
       this.scene.add(mesh);
       return mesh;
     });
   }
 
-  write(i, it, birth) {
-    dummy.position.set(it.x, it.y || 0, it.z);
-    dummy.rotation.set(0, it.r, 0);
-    dummy.scale.set(it.sx, it.sy, it.sx);
-    dummy.updateMatrix();
-    dummy.matrix.toArray(this.matrix.array, i * 16);
-    this.inst.array.set([birth, it.f ?? 1, Math.abs(it.x * 12.9898 + it.z * 78.233) % 1, 0], i * 4);
-    col.set(it.c ?? this.model.def.tint ?? 0xffffff).toArray(this.tint.array, i * 3);
+  /** Write an item into slot `index` of the buffers. birthTime starts its pop-in animation. */
+  write(index, item, birthTime) {
+    placement.position.set(item.x, item.y || 0, item.z);
+    placement.rotation.set(0, item.rotation, 0);
+    placement.scale.set(item.scale, item.scaleY, item.scale);
+    placement.updateMatrix();
+    placement.matrix.toArray(this.matrices.array, index * 16);
+    this.instanceData.array.set([birthTime, item.fullness ?? 1, Math.abs(item.x * 12.9898 + item.z * 78.233) % 1, 0], index * 4);
+    colour.set(item.tint ?? this.model.definition.tint ?? 0xffffff).toArray(this.tints.array, index * 3);
   }
 
   /** The ground under an item moved (terrain brush): only its height changes. */
-  lift(it) {
-    this.matrix.array[it._i * 16 + 13] = it.y;
-    this.matrix.needsUpdate = true;
+  lift(item) {
+    this.matrices.array[item.index * 16 + 13] = item.y;
+    this.matrices.needsUpdate = true;
   }
 
-  sync() {
-    this.matrix.needsUpdate = this.inst.needsUpdate = this.tint.needsUpdate = true;
-    for (const m of this.meshes) m.count = this.items.length;
+  /** Tell the GPU the buffers and the instance count have changed. */
+  upload() {
+    this.matrices.needsUpdate = this.instanceData.needsUpdate = this.tints.needsUpdate = true;
+    for (const mesh of this.meshes) mesh.count = this.items.length;
   }
 
-  add(it, pop) {
-    if (this.items.length === this.cap) this.grow(this.cap * 2);
-    it._i = this.items.length;
-    it._pool = this;
-    this.items.push(it);
-    this.write(it._i, it, pop ? U.uTime.value : -10);
-    this.sync();
+  /** popIn: play the pop-in animation (false for items restored from a save). Sets item.pool and item.index. */
+  add(item, popIn) {
+    if (this.items.length === this.capacity) this.resize(this.capacity * 2);
+    item.index = this.items.length;
+    item.pool = this;
+    this.items.push(item);
+    this.write(item.index, item, popIn ? sharedUniforms.uTime.value : NO_POP_IN);
+    this.upload();
   }
 
-  remove(it) {
-    const i = it._i, last = this.items.pop();
-    if (last !== it) { // swap the last instance into the hole
-      this.items[i] = last;
-      last._i = i;
-      const n = this.items.length;
-      this.matrix.array.copyWithin(i * 16, n * 16, n * 16 + 16);
-      this.inst.array.copyWithin(i * 4, n * 4, n * 4 + 4);
-      this.tint.array.copyWithin(i * 3, n * 3, n * 3 + 3);
+  remove(item) {
+    const index = item.index, last = this.items.pop();
+    if (last !== item) { // move the last instance into the hole
+      this.items[index] = last;
+      last.index = index;
+      const from = this.items.length;
+      this.matrices.array.copyWithin(index * 16, from * 16, from * 16 + 16);
+      this.instanceData.array.copyWithin(index * 4, from * 4, from * 4 + 4);
+      this.tints.array.copyWithin(index * 3, from * 3, from * 3 + 3);
     }
-    it._pool = null;
-    this.sync();
+    item.pool = null;
+    this.upload();
   }
 }

@@ -6,12 +6,12 @@ export const SIZE_KEY = 'brush-garden-size', ISLAND_SIZES = [7, 9, 12];
 let size = null;
 try { size = localStorage.getItem(SIZE_KEY); } catch { /* blocked storage: medium */ }
 export const ISLAND_SIZE = size !== null && ISLAND_SIZES[+size] ? +size : 1;
-export const ISLAND_R = ISLAND_SIZES[ISLAND_SIZE]; // nominal island radius in world units
-export const ISLAND_K = ISLAND_R / 9;              // scale for anything laid out for the medium island
-export const MASK_HALF = ISLAND_R + 2;             // paint masks cover [-MASK_HALF, MASK_HALF] on X and Z
+export const ISLAND_RADIUS = ISLAND_SIZES[ISLAND_SIZE]; // nominal island radius in world units
+export const ISLAND_SCALE = ISLAND_RADIUS / 9;              // scale for anything laid out for the medium island
+export const MASK_HALF = ISLAND_RADIUS + 2;             // paint masks cover [-MASK_HALF, MASK_HALF] on X and Z
 export const MASK_RES = 512;
 export const MODEL_SCALE = 0.3;    // raw pack is in metres; the island is a miniature
-export const TRI_BUDGET = 2_500_000; // hard cap on painted triangles (60 fps guard)
-export const MAX_GLOWS = 6;        // pooled point lights; never changes at runtime (no shader recompiles)
+export const TRIANGLE_BUDGET = 2_500_000; // hard cap on painted triangles (60 fps guard)
+export const MAX_GLOW_LIGHTS = 6;        // pooled point lights; never changes at runtime (no shader recompiles)
 export const MAX_FIREFLIES = 1500;
 export const SAVE_KEY = 'brush-garden-v1';

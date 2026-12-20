@@ -14,14 +14,14 @@ export function buildToolbar(toolbarHandlers) {
   for (const tool of TOOLS) {
     const button = document.createElement('button');
     button.className = 'tool';
-    button.style.setProperty('--hue', tool.hue);
+    button.style.setProperty('--hue', tool.buttonColour);
     button.innerHTML = ICONS[tool.id] || ICONS.day;
     button.setAttribute('aria-label', tool.label);
     button.onmouseenter = () => { tip.textContent = tool.label; tip.hidden = false; };
     button.onmouseleave = () => { tip.hidden = true; };
     button.onclick = () => {
       if (tool.action) return handlers.onAction(tool.id);
-      if (openTool === tool && tool.env) return closeSettingsPanel(); // second click on a settings button closes it
+      if (openTool === tool && tool.editsEnvironment) return closeSettingsPanel(); // second click on a settings button closes it
       selectTool(tool.id);
     };
     buttons[tool.id] = button;
@@ -30,19 +30,19 @@ export function buildToolbar(toolbarHandlers) {
 }
 
 export function selectTool(toolId) {
-  const tool = TOOLS.find((t) => t.id === toolId);
+  const tool = TOOLS.find((candidate) => candidate.id === toolId);
   openTool = tool;
-  if (!tool.env) { // settings panels keep the current brush selected
-    for (const t of TOOLS) if (!t.env) buttons[t.id].classList.toggle('active', t === tool);
+  if (!tool.editsEnvironment) { // settings panels keep the current brush selected
+    for (const other of TOOLS) if (!other.editsEnvironment) buttons[other.id].classList.toggle('active', other === tool);
     handlers.onBrushSelected(tool);
   }
-  for (const t of TOOLS) if (t.env) buttons[t.id].classList.toggle('active', t === tool);
+  for (const other of TOOLS) if (other.editsEnvironment) buttons[other.id].classList.toggle('active', other === tool);
   showToolPanel(tool, buttons[tool.id]);
 }
 
 /** Close the panel of a settings tool (a brush panel stays with its brush). */
 export function closeSettingsPanel() {
-  if (!openTool?.env) return;
+  if (!openTool?.editsEnvironment) return;
   buttons[openTool.id].classList.remove('active');
   hideToolPanel();
   openTool = null;

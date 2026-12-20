@@ -31,6 +31,8 @@ const n0 = await count();
 assert.ok(n0 > 100, 'starter garden is planted');
 
 await tool('Trees');
+assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .dots .on').length]), [0.9, 2],
+  'the tool panel shows the settings of the brush: its size, and one chosen dot each for kind and leaves');
 await page.mouse.click(cx + 120, cy + 40);
 assert.equal(await count(), n0 + 1, 'tree brush plants exactly one tree');
 await page.keyboard.press('Control+z');
@@ -57,67 +59,67 @@ const dry = await page.evaluate(() => {
 assert.ok(wet > dry, 'closing a rock loop adds water, undo takes it away');
 
 // water painted across the rim becomes a waterfall and parts the rim decoration; erasing it removes the fall
-const rimItems = () => page.evaluate(() => brushGarden.island.rim.filter((r) => r.it._pool).length);
+const rimItems = () => page.evaluate(() => brushGarden.island.rim.filter((decoration) => decoration.item.pool).length);
 const rim0 = await rimItems();
-assert.equal(await page.evaluate(() => brushGarden.falls.count), 0, 'no waterfall on the starter island');
-await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.2); brushGarden.falls.scan(); });
-assert.equal(await page.evaluate(() => brushGarden.falls.count), 1, 'water at the rim makes one waterfall');
-assert.ok(await page.evaluate(() => brushGarden.falls.width) > 0.5, 'the fall has a width');
+assert.equal(await page.evaluate(() => brushGarden.waterfalls.count), 0, 'no waterfall on the starter island');
+await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.2); brushGarden.waterfalls.scan(); });
+assert.equal(await page.evaluate(() => brushGarden.waterfalls.count), 1, 'water at the rim makes one waterfall');
+assert.ok(await page.evaluate(() => brushGarden.waterfalls.width) > 0.5, 'the fall has a width');
 assert.ok(await rimItems() < rim0, 'rim boulders and fringe part under the fall');
 await frame();
-await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.6, false); brushGarden.falls.scan(); });
-assert.equal(await page.evaluate(() => brushGarden.falls.count), 0, 'erasing the water removes the fall');
+await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.6, false); brushGarden.waterfalls.scan(); });
+assert.equal(await page.evaluate(() => brushGarden.waterfalls.count), 0, 'erasing the water removes the fall');
 assert.equal(await rimItems(), rim0, 'the rim decoration comes back');
 
 // tracks in snow: only once snow lies on the ground does the cursor leave a track
-const tracked = () => page.evaluate(() => brushGarden.breeze.track.some((v) => v > 0.5));
+const tracked = () => page.evaluate(() => brushGarden.pointerTrail.track.some((v) => v > 0.5));
 await page.mouse.move(cx, cy);
 await frame();
 assert.equal(await tracked(), false, 'no track without snow');
-await page.evaluate(() => { brushGarden.env.season = 3; });
+await page.evaluate(() => { brushGarden.environment.season = 3; });
 for (let i = 0; i < 4; i++) { await page.waitForTimeout(100); await frame(); }
 await page.mouse.move(cx + 30, cy);
 await frame();
 assert.equal(await tracked(), true, 'the cursor presses a track into the snow');
-assert.ok(await page.evaluate(() => brushGarden.drifts.mesh.visible && Math.max(...brushGarden.drifts.sum)) > 0.2, 'winter piles drifts onto the island');
-await page.evaluate(() => { brushGarden.env.season = 1; });
+assert.ok(await page.evaluate(() => brushGarden.snowdrifts.mesh.visible && Math.max(...brushGarden.snowdrifts.heightSum)) > 0.2, 'winter piles drifts onto the island');
+await page.evaluate(() => { brushGarden.environment.season = 1; });
 
 // living weather: "Changing" turns the drifting humidity into rain (snow in winter), mist or a clear sky.
 // The clock values are moments when the humidity is high (431.5), middling (52) and low (914).
-const living = (t, season) => page.evaluate(([t, season]) => {
-  const { env, sky } = brushGarden;
-  Object.assign(env, { weather: 4, season });
-  sky.wxT = t;
+const living = (clock, season) => page.evaluate(([clock, season]) => {
+  const { environment, sky } = brushGarden;
+  Object.assign(environment, { weather: 4, season });
+  sky.weatherClock = clock;
   brushGarden.frame(performance.now());
-  return sky.w;
-}, [t, season]);
+  return sky.weather;
+}, [clock, season]);
 assert.deepEqual([await living(431.5, 1), await living(431.5, 3), await living(52, 1), await living(914, 1)], [1, 2, 0, 3],
   'changing weather: rain in summer, snow in winter, clear in between, mist when dry');
 // thunderstorm: heavy rain strikes lightning and orders thunder; light rain does not
 const storm = (intensity) => page.evaluate((intensity) => {
-  const { env, sky } = brushGarden, keep = sky.onThunder;
+  const { environment, sky } = brushGarden, keep = sky.onThunder;
   let thunder = 0;
-  sky.onThunder = (delay, vol) => { thunder = vol; keep(delay, vol); };
-  Object.assign(env, { weather: 1, intensity });
-  sky.stormT = 0;
+  sky.onThunder = (delay, volume) => { thunder = volume; keep(delay, volume); };
+  Object.assign(environment, { weather: 1, intensity });
+  sky.secondsToLightning = 0;
   brushGarden.frame(performance.now());
   sky.onThunder = keep;
   return thunder > 0;
 }, intensity);
 assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
-await page.evaluate(() => Object.assign(brushGarden.env, { weather: 0, season: 1, intensity: 0.6 }));
+await page.evaluate(() => Object.assign(brushGarden.environment, { weather: 0, season: 1, intensity: 0.6 }));
 
 // tall grass painted over short grass replaces it instead of piling on top
-const grassAt = () => page.evaluate(() => brushGarden.garden.query(-4, -4, 0.7, (c) => c === 'grass').map((it) => it.m.endsWith('Short')));
-await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); g.BRUSH.grass.step({ x: -4, z: -4 }, { size: 1, len: 0, kind: 0 }); });
+const grassAt = () => page.evaluate(() => brushGarden.garden.query(-4, -4, 0.7, (category) => category === 'grass').map((item) => item.model.endsWith('Short')));
+await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); g.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 0, kind: 0 }); });
 const short = (await grassAt()).length;
 assert.ok(short > 0, 'short grass is planted');
-await page.evaluate(() => brushGarden.BRUSH.grass.step({ x: -4, z: -4 }, { size: 1, len: 1, kind: 0 }));
+await page.evaluate(() => brushGarden.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 1, kind: 0 }));
 assert.ok((await grassAt()).every((isShort) => !isShort), 'tall grass painted over short grass replaces it');
 await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); });
 
 // terrain: the brush raises a hill, a tree planted on it stands on the ground, undo flattens it again
-const peak = () => page.evaluate(() => brushGarden.island.terrain.h.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+const peak = () => page.evaluate(() => brushGarden.island.terrain.heights.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
 await tool('Terrain');
 await page.mouse.move(cx + 150, cy - 40);
 await page.mouse.down();
@@ -131,7 +133,7 @@ assert.ok(await page.evaluate(() => brushGarden.garden.all().reduce((m, it) => M
 await tool('Water');
 await page.mouse.click(cx + 160, cy - 30);
 const land = await page.evaluate(() => {
-  const { terrain: { h }, water } = brushGarden.island, wet = water.snapshot().data, cell = 22 / 128;
+  const { terrain: { heights: h }, water } = brushGarden.island, wet = water.snapshot().data, cell = 22 / 128;
   let slope = 0, underWater = 0, pools = 0;
   for (let p = 0; p < h.length - 128; p++) {
     if (p % 128 < 127) slope = Math.max(slope, Math.abs(h[p + 1] - h[p]) / cell, Math.abs(h[p + 128] - h[p]) / cell);
@@ -145,13 +147,13 @@ for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
 assert.equal(await peak(), 0, 'undo flattens the hill again');
 
 // flowers are out of season in winter: the brush refuses and says why
-await page.evaluate(() => { brushGarden.env.season = 3; });
+await page.evaluate(() => { brushGarden.environment.season = 3; });
 await tool('Flowers');
 const nf = await count();
 await page.mouse.click(cx + 120, cy + 40);
 assert.equal(await count(), nf, 'the flower brush plants nothing in winter');
 assert.match(await page.innerText('#toast'), /winter/, 'and a hint says why');
-await page.evaluate(() => { brushGarden.env.season = 1; });
+await page.evaluate(() => { brushGarden.environment.season = 1; });
 await page.mouse.click(cx + 120, cy + 40);
 assert.ok(await count() > nf, 'in summer it plants again');
 await page.keyboard.press('Control+z');
@@ -160,13 +162,13 @@ await page.keyboard.press('Control+z');
 await tool('Glow light');
 await page.mouse.move(cx + 60, cy + 20);
 await frame();
-const lit = () => page.evaluate(() => brushGarden.sky.lights.filter((l) => l.userData.key).length);
-const g0 = await page.evaluate(() => brushGarden.sky.glows.length);
+const lit = () => page.evaluate(() => brushGarden.lights.pointLights.filter((light) => light.userData.assigned).length);
+const g0 = await page.evaluate(() => brushGarden.lights.glows.length);
 assert.equal(await lit(), Math.min(g0 + 1, 6), 'the glow brush carries a preview light');
-assert.equal(await page.evaluate(() => brushGarden.sky.glows.length), g0, 'the preview is not a placed light');
+assert.equal(await page.evaluate(() => brushGarden.lights.glows.length), g0, 'the preview is not a placed light');
 await frame();
 await frame(); // one frame to take over the light, one to start fading
-const fade = await page.evaluate(() => brushGarden.sky.lights.find((l) => l.userData.key === brushGarden.sky.preview).userData.f);
+const fade = await page.evaluate(() => brushGarden.lights.pointLights.find((light) => light.userData.assigned === brushGarden.lights.preview).userData.fade);
 assert.ok(fade > 0 && fade < 1, 'a glow light fades in instead of popping');
 await page.mouse.move(cx, 5); // onto the sky
 await frame();
@@ -193,10 +195,10 @@ await page.mouse.down({ button: 'right' });
 await page.mouse.move(cx, 330, { steps: 4 });
 await page.mouse.up({ button: 'right' });
 const shaftsAt = (time) => page.evaluate((time) => {
-  const g = brushGarden, was = { time: g.env.time, sunAz: g.env.sunAz }, on = [];
-  g.env.time = time;
-  for (let az = 0; az < 360; az += 45) { g.env.sunAz = az; g.frame(performance.now()); on.push(g.shafts.enabled); }
-  Object.assign(g.env, was);
+  const { environment, frame, lightShafts } = brushGarden, was = { time: environment.time, sunAzimuth: environment.sunAzimuth }, on = [];
+  environment.time = time;
+  for (let azimuth = 0; azimuth < 360; azimuth += 45) { environment.sunAzimuth = azimuth; frame(performance.now()); on.push(lightShafts.enabled); }
+  Object.assign(environment, was);
   return on.some(Boolean);
 }, time);
 assert.deepEqual([await shaftsAt(6.8), await shaftsAt(12)], [true, false], 'light shafts appear at dawn only');
@@ -213,7 +215,7 @@ await page.fill('#dev input[aria-label="radius"]', '2.5');
 assert.equal(await page.evaluate(() => brushGarden.sky && JSON.parse(document.querySelector('#dev textarea').value).radius), 2.5, 'tuning sliders drive the trail values');
 assert.match(await page.innerText('#dev'), /tilt-shift on/, 'tilt-shift pass is running');
 // new island in another size: the page loads again with a larger, empty island
-const reach = () => page.evaluate(() => { const p = brushGarden.island.top.geometry.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; });
+const reach = () => page.evaluate(() => { const p = brushGarden.island.ground.geometry.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; });
 const r1 = await reach();
 await page.click('#start'); // the page was loaded again above
 await tool('Island');
@@ -225,6 +227,22 @@ await Promise.all([page.waitForNavigation(), page.click('#newIsland button[value
 await ready();
 assert.ok(await reach() > r1 * 1.25, 'the large island is larger');
 assert.equal(await count(), 0, 'and starts empty');
+// a save written before the settings got their full names (save format 1) still loads, converted
+await page.evaluate(() => localStorage.setItem('brush-garden-v1', JSON.stringify({
+  v: 1, items: { Pine_1: [[1, 1, 0.5, 1.2, 1.3, -1, 0.8]] },
+  ff: [{ x: 0, y: 1, z: 0, s: 1.5, b: 0.7 }], glows: [{ x: 1, z: 1, s: 1.1, b: 0.9, c: 0xffb45e }],
+  env: { sunAz: 123, auto: false, windDir: 77, season: 2 }, params: { tree: { tsize: 1.25, leaf: 2, full: 0.5 }, glow: { gsize: 1.7, bright: 0.4, col: 3 } },
+})));
+await page.reload();
+await ready();
+assert.deepEqual(await page.evaluate(() => {
+  const { garden, lights, environment, brushSettings } = brushGarden, [tree] = garden.all();
+  return { tree: [tree.model, tree.rotation, tree.scale, tree.scaleY, tree.fullness], firefly: lights.fireflies[0], glow: lights.glows[0],
+    sky: [environment.sunAzimuth, environment.dayCycle, environment.windDirection, environment.season], treeBrush: brushSettings.tree, glowBrush: brushSettings.glow };
+}), {
+  tree: ['Pine_1', 0.5, 1.2, 1.3, 0.8], firefly: { x: 0, y: 1, z: 0, size: 1.5, brightness: 0.7 }, glow: { x: 1, z: 1, size: 1.1, brightness: 0.9, colour: 0xffb45e },
+  sky: [123, false, 77, 2], treeBrush: { size: 1.25, kind: 0, leafColour: 2, fullness: 0.5 }, glowBrush: { size: 1.7, brightness: 0.4, colour: 3 },
+}, 'a save in the old format is converted when it loads');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

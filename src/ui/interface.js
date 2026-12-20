@@ -13,9 +13,9 @@ import { initShortcuts } from './shortcuts.js';
 export function initInterface() {
   initToolPanel({
     onSettingChanged(tool, key, value) {
-      (tool.env ? environment : brushSettings[tool.id])[key] = value;
+      (tool.editsEnvironment ? environment : brushSettings[tool.id])[key] = value;
       if (key === 'music' || key === 'sfx') audio.setVolume(key, value);
-      if (key === 'time') { cancelTimeGlide(); environment.auto = false; }
+      if (key === 'time') { cancelTimeGlide(); environment.dayCycle = false; }
       scheduleSave();
     },
     onButton: (key) => (key === 'photo' ? takePhoto() : openNewIslandDialog()),

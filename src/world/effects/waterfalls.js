@@ -4,16 +4,18 @@
 // the CPU only rescans the rim when the water mask changes.
 import * as THREE from 'three';
 import { FALL, ICE } from '../../config/tuning.js';
-import { U } from '../garden/foliageMaterial.js';
-import { NOISE, TONE_MAPPING_TAIL as TAIL } from '../shaderChunks.js';
-import { edgeR } from '../island/outline.js';
+import { sharedUniforms } from '../garden/foliageMaterial.js';
+import { NOISE, TONE_MAPPING_TAIL } from '../shaderChunks.js';
+import { edgeRadius } from '../island/outline.js';
 
-const N = 256, ROWS = 12;   // rim samples, curtain rows
-const N_DROPS = 700;        // droplets + mist puffs shared by all falls
-const INSET = 0.12;         // the mask is read this far inside the rim
-const WET = 0.46;           // same threshold as the pond shader
+const RIM_SAMPLES = 256, CURTAIN_ROWS = 12, VERTICES_PER_COLUMN = CURTAIN_ROWS + 1;
+const DROPLETS = 700;        // droplets + mist puffs shared by all falls
+const MASK_INSET = 0.12;     // the mask is read this far inside the rim
+const WET_THRESHOLD = 0.46;  // same threshold as the pond shader
+const RESCAN_EVERY_FRAMES = 6;
 
-const HEAD = /* glsl */ `
+// Shared by the curtain and the droplets. uFall = (height, reach, speed, breakup), uFall2 = (foam, mist), from FALL.
+const FALL_SHAPE_GLSL = /* glsl */ `
 uniform vec4 uFall; uniform vec2 uFall2, uWindDir; uniform float uWind, uTime, uIce;
 // Point on a falling sheet: v = 0 at the lip, 1 at the bottom. Out is linear and down is
 // quadratic in v, so anything moving through v at constant speed accelerates like falling water.
@@ -24,42 +26,47 @@ vec3 fallPos(vec2 lip, float v) {
 }`;
 
 export class Waterfalls {
-  /** scale: the shared point-size uniform of Fx (device pixels per world unit at distance 1). */
-  constructor(scene, island, scale) {
+  /** pointScale: the shared point-size uniform of Particles (device pixels per world unit at distance 1). */
+  constructor(scene, island, pointScale) {
     this.island = island;
     this.width = 0;  // total width of all falls in world units (drives the sound)
     this.count = 0;  // number of separate falls
-    this.seen = -1;  // water mask texture version at the last scan
-    this.cool = 0;
-    const wu = island.waterMat.uniforms; // day / night and weather tint come from the pond
-    this.flow = { value: 0 }; // the falls' own clock: it stops when the water freezes, so the sheet stands still as ice
-    this.last = U.uTime.value;
-    const uniforms = { uIce: U.uIce, uTime: this.flow, uWind: U.uWind, uWindDir: U.uWindDir, uLight: wu.uLight, uSky: wu.uSky,
-      uFall: { value: new THREE.Vector4() }, uFall2: { value: new THREE.Vector2() }, uScale: scale,
+    this.scannedWaterVersion = -1; // water mask texture version at the last scan
+    this.framesUntilRescan = 0;
+    const pond = island.waterMaterial.uniforms; // day / night and weather tint come from the pond
+    this.flowClock = { value: 0 }; // the falls' own clock: it stops when the water freezes, so the sheet stands still as ice
+    this.lastTime = sharedUniforms.uTime.value;
+    const uniforms = { uIce: sharedUniforms.uIce, uTime: this.flowClock, uWind: sharedUniforms.uWind, uWindDir: sharedUniforms.uWindDir, uLight: pond.uLight, uSky: pond.uSky,
+      uFall: { value: new THREE.Vector4() }, uFall2: { value: new THREE.Vector2() }, uScale: pointScale,
       uIcicle: { value: new THREE.Vector3() } }; // longest icicle and shelf height (both in v), spikes around the rim
     this.uniforms = uniforms;
 
-    // --- curtain: a strip of N columns around the rim, shaped in the vertex shader
-    const pos = [], uv = [], idx = [], W = ROWS + 1;
+    // --- curtain: a strip of columns around the rim, shaped in the vertex shader
+    const positions = [], uvs = [], indices = [];
+    /** The rim samples: where the lip of a fall would be at each one. */
     this.lip = [];
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2, r = edgeR(a);
-      this.lip.push({ a, x: Math.cos(a) * r, z: Math.sin(a) * r });
-      for (let k = 0; k <= ROWS; k++) {
-        pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
-        uv.push(i / N, k / ROWS);
-        if (i < N && k < ROWS) { const p = i * W + k; idx.push(p, p + W, p + 1, p + 1, p + W, p + W + 1); }
+    for (let column = 0; column <= RIM_SAMPLES; column++) {
+      const angle = (column / RIM_SAMPLES) * Math.PI * 2, radius = edgeRadius(angle);
+      this.lip.push({ x: Math.cos(angle) * radius, z: Math.sin(angle) * radius });
+      for (let row = 0; row <= CURTAIN_ROWS; row++) {
+        positions.push(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+        uvs.push(column / RIM_SAMPLES, row / CURTAIN_ROWS);
+        if (column < RIM_SAMPLES && row < CURTAIN_ROWS) {
+          const vertex = column * VERTICES_PER_COLUMN + row, beside = vertex + VERTICES_PER_COLUMN;
+          indices.push(vertex, beside, vertex + 1, vertex + 1, beside, beside + 1);
+        }
       }
     }
-    const g = new THREE.BufferGeometry();
-    this.wet = new THREE.BufferAttribute(new Float32Array((N + 1) * W), 1);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('aWet', this.wet);
-    g.setIndex(idx);
-    const sheet = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    const curtainGeometry = new THREE.BufferGeometry();
+    /** Per curtain vertex: the water mask value at its rim sample. The shader cuts the curtain down to the wet stretches. */
+    this.wetness = new THREE.BufferAttribute(new Float32Array((RIM_SAMPLES + 1) * VERTICES_PER_COLUMN), 1);
+    curtainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    curtainGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    curtainGeometry.setAttribute('aWet', this.wetness);
+    curtainGeometry.setIndex(indices);
+    const curtain = new THREE.Mesh(curtainGeometry, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms,
-      vertexShader: HEAD + /* glsl */ `
+      vertexShader: FALL_SHAPE_GLSL + /* glsl */ `
         attribute float aWet; varying vec2 vUv; varying float vWet;
         void main() {
           vUv = uv; vWet = aWet;
@@ -81,7 +88,7 @@ export class Waterfalls {
           return smoothstep(0.0, 0.15, 1.0 - v / len - f);
         }
         void main() {
-          float e = smoothstep(${WET}, 0.8, vWet); // 0 at the sides of a fall, 1 in its middle
+          float e = smoothstep(${WET_THRESHOLD}, 0.8, vWet); // 0 at the sides of a fall, 1 in its middle
           if (e <= 0.0) discard;
           float v = vUv.y, t = uTime * uFall.z;
           // streaks: noise stretched along the fall, two layers scrolling down at different speeds
@@ -99,24 +106,24 @@ export class Waterfalls {
           a = mix(a, iceA, uIce);
           c = mix(c * uLight, uSky, 0.22);
           gl_FragColor = vec4(c, a * 0.92);
-          ${TAIL}
+          ${TONE_MAPPING_TAIL}
         }`,
     }));
-    sheet.frustumCulled = false;
-    sheet.renderOrder = 2;
-    scene.add(sheet);
+    curtain.frustumCulled = false;
+    curtain.renderOrder = 2;
+    scene.add(curtain);
 
     // --- droplets and mist: static points, re-homed to the wet stretches on every scan.
     // position = (lip x, 1 when in use, lip z); aSeed = three randoms, w: 0 droplet / 1 mist
-    const seed = new Float32Array(N_DROPS * 4);
-    for (let i = 0; i < N_DROPS; i++) seed.set([Math.random(), Math.random(), Math.random(), i % 10 < 3 ? 1 : 0], i * 4);
-    const pg = new THREE.BufferGeometry();
-    this.home = new THREE.BufferAttribute(new Float32Array(N_DROPS * 3), 3);
-    pg.setAttribute('position', this.home);
-    pg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-    const drops = new THREE.Points(pg, new THREE.ShaderMaterial({
+    const seeds = new Float32Array(DROPLETS * 4);
+    for (let i = 0; i < DROPLETS; i++) seeds.set([Math.random(), Math.random(), Math.random(), i % 10 < 3 ? 1 : 0], i * 4);
+    const dropletGeometry = new THREE.BufferGeometry();
+    this.dropletHomes = new THREE.BufferAttribute(new Float32Array(DROPLETS * 3), 3);
+    dropletGeometry.setAttribute('position', this.dropletHomes);
+    dropletGeometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+    const droplets = new THREE.Points(dropletGeometry, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms,
-      vertexShader: HEAD + /* glsl */ `
+      vertexShader: FALL_SHAPE_GLSL + /* glsl */ `
         uniform float uScale; uniform vec3 uLight, uSky; attribute vec4 aSeed; varying vec4 vC;
         void main() {
           float ph = fract(uTime * uFall.z * (0.3 + 0.3 * aSeed.x) + aSeed.y * 7.0); // life of this particle, 0..1
@@ -145,60 +152,64 @@ export class Waterfalls {
         varying vec4 vC;
         void main() {
           gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)));
-          ${TAIL}
+          ${TONE_MAPPING_TAIL}
         }`,
     }));
-    drops.frustumCulled = false;
-    drops.renderOrder = 3;
-    scene.add(drops);
+    droplets.frustumCulled = false;
+    droplets.renderOrder = 3;
+    scene.add(droplets);
   }
 
   /** Read the water mask along the rim and rebuild the falls from it. */
   scan() {
-    const { island, lip } = this, W = ROWS + 1, m = new Float32Array(N), wet = [];
-    for (let i = 0; i < N; i++) {
-      const k = 1 - INSET / Math.hypot(lip[i].x, lip[i].z);
-      m[i] = island.water.sample(lip[i].x * k, lip[i].z * k);
-      if (m[i] > WET) wet.push(i);
+    const { island, lip } = this, wetness = new Float32Array(RIM_SAMPLES), wetSamples = [];
+    for (let i = 0; i < RIM_SAMPLES; i++) {
+      const inset = 1 - MASK_INSET / Math.hypot(lip[i].x, lip[i].z);
+      wetness[i] = island.water.sample(lip[i].x * inset, lip[i].z * inset);
+      if (wetness[i] > WET_THRESHOLD) wetSamples.push(i);
     }
-    for (let i = 0; i <= N; i++) this.wet.array.fill(m[i % N], i * W, i * W + W);
-    this.wet.needsUpdate = true;
-
-    this.count = wet.filter((i) => m[(i + N - 1) % N] <= WET).length || +(wet.length > 0);
-    this.width = wet.length * (Math.PI * 2 / N) * edgeR(0); // shortcut: nominal radius, exact arc length is not needed
-
-    // droplets: more of them for wider falls, each homed at a random wet rim sample
-    const on = Math.min(N_DROPS, Math.ceil(this.width * 110)), h = this.home.array;
-    for (let i = 0; i < N_DROPS; i++) {
-      const j = wet.length && i < on ? wet[(Math.random() * wet.length) | 0] : -1;
-      if (j < 0) { h[i * 3 + 1] = 0; continue; }
-      const a = lip[j], b = lip[j + 1], t = Math.random();
-      h.set([a.x + (b.x - a.x) * t, 1, a.z + (b.z - a.z) * t], i * 3);
+    for (let column = 0; column <= RIM_SAMPLES; column++) {
+      this.wetness.array.fill(wetness[column % RIM_SAMPLES], column * VERTICES_PER_COLUMN, (column + 1) * VERTICES_PER_COLUMN);
     }
-    this.home.needsUpdate = true;
+    this.wetness.needsUpdate = true;
+
+    // a fall starts wherever a wet sample follows a dry one; water all the way round is one fall
+    this.count = wetSamples.filter((i) => wetness[(i + RIM_SAMPLES - 1) % RIM_SAMPLES] <= WET_THRESHOLD).length || +(wetSamples.length > 0);
+    this.width = wetSamples.length * (Math.PI * 2 / RIM_SAMPLES) * edgeRadius(0); // shortcut: nominal radius, exact arc length is not needed
+
+    // droplets: more of them for wider falls, each homed at a random spot on a wet stretch of the rim
+    const inUse = Math.min(DROPLETS, Math.ceil(this.width * 110)), homes = this.dropletHomes.array;
+    for (let i = 0; i < DROPLETS; i++) {
+      const sample = wetSamples.length && i < inUse ? wetSamples[(Math.random() * wetSamples.length) | 0] : -1;
+      if (sample < 0) { homes[i * 3 + 1] = 0; continue; }
+      const from = lip[sample], to = lip[sample + 1], along = Math.random();
+      homes.set([from.x + (to.x - from.x) * along, 1, from.z + (to.z - from.z) * along], i * 3);
+    }
+    this.dropletHomes.needsUpdate = true;
 
     // part the rim boulders and the grass fringe where water leaves the island
-    for (const r of island.rim) {
-      const dry = m[Math.round(r.a / (Math.PI * 2) * N) % N] < 0.6;
-      if (dry && !r.it._pool) r.pool.add(r.it, false);
-      else if (!dry && r.it._pool) r.pool.remove(r.it);
+    for (const decoration of island.rim) {
+      const dry = wetness[Math.round(decoration.angle / (Math.PI * 2) * RIM_SAMPLES) % RIM_SAMPLES] < 0.6;
+      if (dry && !decoration.item.pool) decoration.pool.add(decoration.item, false);
+      else if (!dry && decoration.item.pool) decoration.pool.remove(decoration.item);
     }
   }
 
-  /** Call every frame: rescans only when the water mask changed, at most every 6th frame. */
+  /** Per frame: rescans only when the water mask changed, at most every few frames. */
   update() {
-    this.flow.value += (U.uTime.value - this.last) * (1 - U.uIce.value);
-    this.last = U.uTime.value;
+    this.flowClock.value += (sharedUniforms.uTime.value - this.lastTime) * (1 - sharedUniforms.uIce.value);
+    this.lastTime = sharedUniforms.uTime.value;
     this.uniforms.uFall.value.set(FALL.height, FALL.reach, FALL.speed, FALL.breakup);
     this.uniforms.uFall2.value.set(FALL.foam, FALL.mist);
-    // world units -> v (height falls with v squared); a whole number of spikes keeps the pattern seamless around the rim
-    const toV = (len) => Math.min(0.95, Math.sqrt(len / FALL.height));
-    this.uniforms.uIcicle.value.set(toV(ICE.length), toV(Math.max(ICE.shelf, 0.01)), Math.round(2 * Math.PI * edgeR(0) / ICE.thickness));
-    this.cool = Math.max(0, this.cool - 1);
-    const v = this.island.water.texture.version;
-    if (v === this.seen || this.cool) return;
-    this.seen = v;
-    this.cool = 6;
+    // world units -> v, the shader's 0..1 position down the fall (height falls with v squared);
+    // a whole number of icicles keeps the pattern seamless around the rim
+    const toV = (length) => Math.min(0.95, Math.sqrt(length / FALL.height));
+    this.uniforms.uIcicle.value.set(toV(ICE.length), toV(Math.max(ICE.shelf, 0.01)), Math.round(2 * Math.PI * edgeRadius(0) / ICE.thickness));
+    this.framesUntilRescan = Math.max(0, this.framesUntilRescan - 1);
+    const waterVersion = this.island.water.texture.version;
+    if (waterVersion === this.scannedWaterVersion || this.framesUntilRescan) return;
+    this.scannedWaterVersion = waterVersion;
+    this.framesUntilRescan = RESCAN_EVERY_FRAMES;
     this.scan();
   }
 }

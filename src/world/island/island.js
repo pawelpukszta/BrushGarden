@@ -1,10 +1,10 @@
 // The floating island: ground, water surface, cliff, rim boulders and grass fringe.
 import * as THREE from 'three';
-import { ISLAND_K, MASK_HALF } from '../../config/island.js';
-import { U } from '../garden/foliageMaterial.js';
+import { ISLAND_SCALE, MASK_HALF } from '../../config/island.js';
+import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { Pool } from '../garden/instancePool.js';
 import { NOISE } from '../shaderChunks.js';
-import { edgeR, outlineFan, polarGrid } from './outline.js';
+import { edgeRadius, outlineFan, polarGrid } from './outline.js';
 import { Mask } from './paintMask.js';
 import { Terrain } from './terrain.js';
 
@@ -12,17 +12,17 @@ export class Island {
   constructor(scene) {
     this.dirt = new Mask();
     this.water = new Mask();
-    this.groundColor = new THREE.Color(0x4f8f34);
+    this.groundColour = new THREE.Color(0x4f8f34);
     const maskUniforms = { uDirt: { value: this.dirt.texture }, uWater: { value: this.water.texture } };
 
     // --- ground: grass / soil blend driven by the masks
-    const ground = new THREE.MeshLambertMaterial();
-    ground.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, maskUniforms, { uSnow: U.uSnow, uTrack: U.uTrack, uTrackDepth: U.uTrackDepth, uGround: { value: this.groundColor } });
-      s.vertexShader = 'varying vec2 vXZ;\n' + s.vertexShader.replace('#include <begin_vertex>',
+    const groundMaterial = new THREE.MeshLambertMaterial();
+    groundMaterial.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, maskUniforms, { uSnow: sharedUniforms.uSnow, uTrack: sharedUniforms.uTrack, uTrackDepth: sharedUniforms.uTrackDepth, uGround: { value: this.groundColour } });
+      shader.vertexShader = 'varying vec2 vXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nvXZ = position.xz;');
-      s.fragmentShader = `uniform sampler2D uDirt, uWater, uTrack; uniform float uSnow, uTrackDepth; uniform vec3 uGround; varying vec2 vXZ;${NOISE}\n`
-        + s.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
+      shader.fragmentShader = `uniform sampler2D uDirt, uWater, uTrack; uniform float uSnow, uTrackDepth; uniform vec3 uGround; varying vec2 vXZ;${NOISE}\n`
+        + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
         vec2 muv = vXZ / ${(2 * MASK_HALF).toFixed(1)} + 0.5;
         float n = bgNoise(vXZ * 1.6) * 0.6 + bgNoise(vXZ * 6.0) * 0.4;
         vec3 soil = vec3(0.56, 0.34, 0.19) * (0.85 + 0.3 * n);
@@ -40,16 +40,16 @@ export class Island {
         c = mix(c, vec3(0.2, 0.3, 0.28), smoothstep(0.3, 0.5, wet)); // pond bed
         diffuseColor.rgb = c;`);
     };
-    this.top = new THREE.Mesh(polarGrid(), ground);
-    this.top.receiveShadow = true;
-    scene.add(this.top);
-    this.terrain = new Terrain(this.water, this.top.geometry);
+    this.ground = new THREE.Mesh(polarGrid(), groundMaterial);
+    this.ground.receiveShadow = true;
+    scene.add(this.ground);
+    this.terrain = new Terrain(this.water, this.ground.geometry);
 
     // --- water surface: only drawn where the water mask is set
-    this.waterMat = new THREE.ShaderMaterial({
+    this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { ...maskUniforms, uTime: U.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
-        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: U.uIce },
+      uniforms: { ...maskUniforms, uTime: sharedUniforms.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
+        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: sharedUniforms.uIce },
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
         uniform sampler2D uWater; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}
@@ -83,54 +83,55 @@ export class Island {
           #include <colorspace_fragment>
         }`,
     });
-    const water = new THREE.Mesh(outlineFan(0.03), this.waterMat);
-    water.renderOrder = 1;
-    scene.add(water);
+    const waterSurface = new THREE.Mesh(outlineFan(0.03), this.waterMaterial);
+    waterSurface.renderOrder = 1;
+    scene.add(waterSurface);
 
     // --- cliff: rings shrinking downwards, soil band on top, lavender rock below
-    const RINGS = 7, SEG = 56, pos = [], colr = [], idx = [];
-    const soil = new THREE.Color(0x9a6a45), rock = new THREE.Color(0x8d83cf), deep = new THREE.Color(0x4b437f), c = new THREE.Color();
-    for (let k = 0; k <= RINGS; k++) {
-      const t = k / RINGS, shrink = 1 - Math.pow(t, 2.4) * 0.93;
-      for (let i = 0; i < SEG; i++) {
-        const a = (i / SEG) * Math.PI * 2;
-        const jitter = k === 0 ? 1 : 0.9 + 0.2 * Math.abs(Math.sin(i * 12.3 + k * 4.1));
-        const r = edgeR(a) * shrink * jitter;
-        pos.push(Math.cos(a) * r, -t * 6.5 * ISLAND_K - (k ? 0.2 * Math.sin(i * 7.7 + k) : 0), Math.sin(a) * r);
-        c.copy(k === 0 ? soil : rock).lerp(deep, Math.max(0, t - 0.25));
-        colr.push(c.r, c.g, c.b);
-        if (k < RINGS) {
-          const p = k * SEG + i, q = k * SEG + ((i + 1) % SEG);
-          idx.push(p, q, p + SEG, q, q + SEG, p + SEG);
+    const RINGS = 7, SEGMENTS = 56, CLIFF_DEPTH = 6.5 * ISLAND_SCALE, positions = [], colours = [], indices = [];
+    const soil = new THREE.Color(0x9a6a45), rock = new THREE.Color(0x8d83cf), deepRock = new THREE.Color(0x4b437f), colour = new THREE.Color();
+    for (let ring = 0; ring <= RINGS; ring++) {
+      const depth = ring / RINGS, shrink = 1 - Math.pow(depth, 2.4) * 0.93;
+      for (let i = 0; i < SEGMENTS; i++) {
+        const angle = (i / SEGMENTS) * Math.PI * 2;
+        const jitter = ring === 0 ? 1 : 0.9 + 0.2 * Math.abs(Math.sin(i * 12.3 + ring * 4.1));
+        const radius = edgeRadius(angle) * shrink * jitter;
+        positions.push(Math.cos(angle) * radius, -depth * CLIFF_DEPTH - (ring ? 0.2 * Math.sin(i * 7.7 + ring) : 0), Math.sin(angle) * radius);
+        colour.copy(ring === 0 ? soil : rock).lerp(deepRock, Math.max(0, depth - 0.25));
+        colours.push(colour.r, colour.g, colour.b);
+        if (ring < RINGS) {
+          const here = ring * SEGMENTS + i, next = ring * SEGMENTS + ((i + 1) % SEGMENTS);
+          indices.push(here, next, here + SEGMENTS, next, next + SEGMENTS, here + SEGMENTS);
         }
       }
     }
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    cg.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
-    cg.setIndex(idx);
-    scene.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+    const cliffGeometry = new THREE.BufferGeometry();
+    cliffGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    cliffGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    cliffGeometry.setIndex(indices);
+    scene.add(new THREE.Mesh(cliffGeometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
 
     // --- rim boulders (static instances of the pack's rocks)
-    this.rim = []; // { it, pool, a }: rim decoration that waterfalls remove where water leaves the island
-    const pools = [1, 2, 3].map((i) => new Pool(`Rock_Medium_${i}`, scene));
-    const boulders = 2 * Math.round(48 * ISLAND_K); // as many as the rim is long, in two rows
-    for (let i = 0; i < boulders; i++) {
-      const row = i % 2, a = (i / boulders) * Math.PI * 2;
-      const s = 1.5 + 1.1 * Math.abs(Math.sin(i * 5.3)), r = edgeR(a) * (row ? 0.94 : 1) - 0.12 * s;
-      const it = { x: Math.cos(a) * r, z: Math.sin(a) * r, y: -0.36 * s - 0.08 - row * 0.8, r: i * 2.4, sx: s, sy: s };
-      pools[i % 3].add(it, false);
-      if (!row) this.rim.push({ it, pool: pools[i % 3], a });
+    /** Rim decoration ({ item, pool, angle }) that the waterfalls take away where water leaves the island. */
+    this.rim = [];
+    const boulderPools = [1, 2, 3].map((variant) => new Pool(`Rock_Medium_${variant}`, scene));
+    const boulderCount = 2 * Math.round(48 * ISLAND_SCALE); // as many as the rim is long, in two rows
+    for (let i = 0; i < boulderCount; i++) {
+      const lowerRow = i % 2, angle = (i / boulderCount) * Math.PI * 2;
+      const scale = 1.5 + 1.1 * Math.abs(Math.sin(i * 5.3)), radius = edgeRadius(angle) * (lowerRow ? 0.94 : 1) - 0.12 * scale;
+      const item = { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, y: -0.36 * scale - 0.08 - lowerRow * 0.8, rotation: i * 2.4, scale, scaleY: scale };
+      boulderPools[i % 3].add(item, false);
+      if (!lowerRow) this.rim.push({ item, pool: boulderPools[i % 3], angle });
     }
 
     // --- grass fringe hanging over the rim, so the island edge is never a hard line
-    const fringe = ['Grass_Common_Tall', 'Grass_Common_Short'].map((n) => new Pool(n, scene));
-    const tufts = Math.round(170 * ISLAND_K);
-    for (let i = 0; i < tufts; i++) {
-      const a = (i / tufts) * Math.PI * 2, r = edgeR(a) * (0.97 + 0.025 * Math.sin(i * 9.1));
-      const it = { x: Math.cos(a) * r, z: Math.sin(a) * r, r: i * 1.7, sx: 1.5 + 0.5 * Math.sin(i * 3.7), sy: 0.6 + 0.3 * Math.abs(Math.sin(i * 2.3)) };
-      fringe[i % 2].add(it, false);
-      this.rim.push({ it, pool: fringe[i % 2], a });
+    const fringePools = ['Grass_Common_Tall', 'Grass_Common_Short'].map((modelName) => new Pool(modelName, scene));
+    const tuftCount = Math.round(170 * ISLAND_SCALE);
+    for (let i = 0; i < tuftCount; i++) {
+      const angle = (i / tuftCount) * Math.PI * 2, radius = edgeRadius(angle) * (0.97 + 0.025 * Math.sin(i * 9.1));
+      const item = { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, rotation: i * 1.7, scale: 1.5 + 0.5 * Math.sin(i * 3.7), scaleY: 0.6 + 0.3 * Math.abs(Math.sin(i * 2.3)) };
+      fringePools[i % 2].add(item, false);
+      this.rim.push({ item, pool: fringePools[i % 2], angle });
     }
   }
 }

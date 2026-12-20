@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.22 (20 December 2026). Living document: update it together with the code.
+Version 0.23 (20 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -98,9 +98,9 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 ### 5.1 Island
 
-A top with a wobbly outline (`edgeR()`), a low-poly cliff underneath and a ring of boulders.
+A top with a wobbly outline (`edgeRadius()`), a low-poly cliff underneath and a ring of boulders.
 The top starts flat and the Terrain brush shapes it into gentle hills and hollows (decision D17):
-one height value per cell of a 128 x 128 grid (`island.terrain.h`, 17 cm cells), at most 1.5 units up and
+one height value per cell of a 128 x 128 grid (`island.terrain.heights`, 17 cm cells), at most 1.5 units up and
 1 unit down. The rim always stays at zero, so the cliff, the rim boulders, the grass fringe and the
 waterfalls are untouched, and water is a flat sheet at zero: the ground under it and a little around
 it is pressed down to that level. No slope is steeper than 0.6 (about 31 degrees): a raised peak
@@ -166,6 +166,8 @@ noise that follow the weather, crickets at night and a soft pluck for every brus
 
 The garden autosaves to `localStorage` about a second after each change (items, both masks,
 lights, environment, brush settings). The first visit gets a small ready-made garden.
+The save carries a format version; a save in an older format is converted when it loads
+(`persistence/saveMigration.js`), so renaming a setting never costs the player a garden.
 
 ## 6. Art direction
 
@@ -192,15 +194,15 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
 | Types | JavaScript with JSDoc for now; TypeScript is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
 | Budget | Limit | Enforced by |
 | --- | --- | --- |
-| Painted triangles | 2.5 M | `TRI_BUDGET`, brushes stop and show a hint |
+| Painted triangles | 2.5 M | `TRIANGLE_BUDGET`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
-| Point lights | 6, fixed; the glow preview borrows one of them | `MAX_GLOWS` pool |
+| Point lights | 6, fixed; the glow preview borrows one of them | `MAX_GLOW_LIGHTS` pool (`world/sky/lights.js`) |
 | Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `world/sky/sky.js` |
 | Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `world/effects/particles.js` |
 | Fireflies | 1500 | `MAX_FIREFLIES` |
@@ -265,7 +267,7 @@ Kept in `docs/poc/index.html`.
   threshold and decay are live sliders in the developer panel (`SHAFT_TUNING`).
 - Hand-drawn icon set (moved from M2: needs an illustrator or a dedicated pass).
 - Waterfalls (done, tuned by the author): where painted water reaches the island rim, it spills over the edge.
-  - Detection: sample the water mask along the rim (`edgeR()`); each contiguous wet stretch becomes
+  - Detection: sample the water mask along the rim (`edgeRadius()`); each contiguous wet stretch becomes
     one fall whose width follows the stretch. Recomputed when water is painted, erased or undone.
   - Look: a falling sheet with scrolling streaks that thins and breaks up on the way down, foam at
     the lip and along the sheet edges, fine droplets and mist that drift with the wind and fade
@@ -342,7 +344,7 @@ Kept in `docs/poc/index.html`.
 - Glow light preview (author's idea; built, waiting for the author's verdict): with the Glow light
   brush selected, the cursor carries a live light and orb over the island, using the current size,
   brightness and colour, so the result is visible before the click. It borrows a pooled light
-  (`sky.preview`, assigned in `syncLights`): a free one, or with all six placed the oldest, which is
+  (`lights.preview`, assigned in `PlacedLights.sync()`): a free one, or with all six placed the oldest, which is
   the one the click would recycle, so the preview also shows which light will go out. Glow lights
   no longer pop (the author's request): a light that is placed, erased, recycled or lent to the
   preview fades over `fade` seconds (`GLOW_TUNING`, slider in the developer panel); with six placed
@@ -373,7 +375,7 @@ Kept in `docs/poc/index.html`.
   three sizes and "Keep my garden"; the size applies to the new, empty island only. Cliff depth, rim
   boulders, grass fringe, camera range, shadow area, weather box, clouds, butterflies, wind streaks,
   open-ground drifts and the starter garden scale with the radius. A choice of island shapes is not
-  built: it can follow, the outline is one function (`edgeR`).
+  built: it can follow, the outline is one function (`edgeRadius`).
 - Lanterns, fences, benches (needs new models).
 
 ### M4: Custom models (roadmap item)
@@ -596,7 +598,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   third softer and terrain cells are 22 cm. The triangle budget is the same for every size: the
   large island has 1.8 times the area, so a densely planted one reaches the budget sooner. The
   shadow map covers a larger area there, so shadows are slightly softer.
-- **Long term:** Island shapes need `edgeR` to depend on a stored shape the same way. Exporting a
+- **Long term:** Island shapes need `edgeRadius` to depend on a stored shape the same way. Exporting a
   garden (M5) must write the size with it. Resizing a garden in progress would need the runtime
   rebuild this decision avoids.
 
@@ -608,9 +610,14 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   declarative instancing costs CPU where this game needs none (thousands of grass clumps). The custom
   shaders, masks, terrain and pools would stay imperative inside it. It needs a build step (against D2).
 - **What was done instead:** the code was split by responsibility into `config`, `core`, `world`,
-  `brushes`, `editing`, `persistence`, `audio`, `ui`, `dev` (see `docs/STRUCTURE.md`), with no change
-  in behaviour. Next: full names, JSDoc types checked through `jsconfig.json`, then the interface
-  (styles and icons as files). TypeScript is planned for the near future; the code is being shaped for it.
+  `brushes`, `editing`, `persistence`, `audio`, `ui`, `dev` (see `docs/STRUCTURE.md`), and the
+  abbreviated names were replaced with full ones (garden items, tool settings, model definitions,
+  classes and their fields), both with no change in behaviour. Next: JSDoc types checked through
+  `jsconfig.json`, then the interface (styles and icons as files). TypeScript is planned for the near
+  future; the code is being shaped for it.
+- **What the renaming cost:** the save format went to version 2 (settings and lights are stored under
+  their new names). Old saves are converted on load, but a save written by the new code is not read by
+  an older build: going back to an older commit starts with the starter garden.
 - **Cons:** about 60 files instead of 13; `git blame` starts over; no drei components.
 - **Long term:** React for the interface only stays possible: it would replace `src/ui/` and nothing else.
 

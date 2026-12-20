@@ -11,32 +11,32 @@ function tryPond(stroke) {
   const { island, garden } = world;
   if (stroke.length < 8 || stroke[0].distanceTo(stroke.at(-1)) > 1.4) return false;
   let area = 0;
-  stroke.forEach((p, i) => { const q = stroke[(i + 1) % stroke.length]; area += p.x * q.z - q.x * p.z; });
+  stroke.forEach((point, i) => { const next = stroke[(i + 1) % stroke.length]; area += point.x * next.z - next.x * point.z; });
   if (Math.abs(area) / 2 < 1.2) return false;
   island.water.fillPolygon(stroke);
   levelWater();
   const inLoop = (item) => { // even-odd rule
-    let hit = false;
+    let isInside = false;
     for (let i = 0, j = stroke.length - 1; i < stroke.length; j = i++) {
-      const a = stroke[i], b = stroke[j];
-      if ((a.z > item.z) !== (b.z > item.z) && item.x < ((b.x - a.x) * (item.z - a.z)) / (b.z - a.z) + a.x) hit = !hit;
+      const a = stroke[i], b = stroke[j]; // one edge of the loop
+      if ((a.z > item.z) !== (b.z > item.z) && item.x < ((b.x - a.x) * (item.z - a.z)) / (b.z - a.z) + a.x) isInside = !isInside;
     }
-    return hit;
+    return isInside;
   };
   for (const item of garden.all()) {
-    if (SOFT_PLANTS.includes(MODELS[item.m].cat) && inLoop(item)) remove(item);
+    if (SOFT_PLANTS.includes(MODELS[item.model].category) && inLoop(item)) remove(item);
   }
   audio.chime();
   return true;
 }
 
 export const rockBrush = {
-  gap: (settings) => 0.22 + 0.28 * settings.rsize, masks: ['water', 'height'],
+  gap: (settings) => 0.22 + 0.28 * settings.size, masks: ['water', 'height'],
   step(position, settings) {
-    place(randomVariant('Rock_Medium', 3), position.x, position.z, settings.rsize * randomBetween(0.7, 1.15), { sy: settings.rsize * randomBetween(0.75, 1.1) });
+    place(randomVariant('Rock_Medium', 3), position.x, position.z, settings.size * randomBetween(0.7, 1.15), { scaleY: settings.size * randomBetween(0.75, 1.1) });
     if (Math.random() < 0.5) { // a tuft of grass settles against the rock
-      const angle = randomBetween(0, 6.283), x = position.x + Math.cos(angle) * 0.4 * settings.rsize, z = position.z + Math.sin(angle) * 0.4 * settings.rsize;
-      if (canGrow(x, z)) place('Grass_Common_Short', x, z, randomBetween(0.9, 1.3), { sy: randomBetween(0.4, 0.7) });
+      const angle = randomBetween(0, 6.283), x = position.x + Math.cos(angle) * 0.4 * settings.size, z = position.z + Math.sin(angle) * 0.4 * settings.size;
+      if (canGrow(x, z)) place('Grass_Common_Short', x, z, randomBetween(0.9, 1.3), { scaleY: randomBetween(0.4, 0.7) });
     }
     audio.pluck(-7, 0.4, 0.07);
   },

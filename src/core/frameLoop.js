@@ -1,11 +1,12 @@
 // The frame loop: everything that happens once per frame, in order.
-import { BREEZE, WIND } from '../config/tuning.js';
+import { WEATHER_TYPE } from '../config/tools.js';
+import { TRAIL, WIND } from '../config/tuning.js';
 import { renderer, controls } from './renderer.js';
 import { updatePostprocessing, renderFrame } from './postprocessing.js';
 import { adaptQuality } from './quality.js';
 import { environment, editing } from './state.js';
 import { world } from '../world/world.js';
-import { U } from '../world/garden/foliageMaterial.js';
+import { sharedUniforms } from '../world/garden/foliageMaterial.js';
 import { updateTimeGlide } from '../world/sky/timeOfDay.js';
 import { updateLeafFlurry } from '../world/effects/leafFlurry.js';
 import { audio } from '../audio/gardenAudio.js';
@@ -21,40 +22,41 @@ const MAX_FRAME_SECONDS = 0.1; // a longer gap (tab in the background) is treate
 let lastFrameTime = performance.now(), frameNumber = 0, wasNight = null;
 
 /** Pointer trail: feed the lean field (effects/pointerTrail.js) with the cursor position and its smoothed speed. */
-const cursor = { x: 0, z: 0, vx: 0, vz: 0, on: false };
+const pointer = { x: 0, z: 0, velocityX: 0, velocityZ: 0, over: false }; // over: the pointer was over the island last frame
 function feedPointerTrail(dt) {
-  const x = brushCursor.position.x, z = brushCursor.position.z, on = brushCursor.visible && dt > 0;
-  if (on && cursor.on) {
-    cursor.vx += ((x - cursor.x) / dt - cursor.vx) * 0.25;
-    cursor.vz += ((z - cursor.z) / dt - cursor.vz) * 0.25;
-  } else cursor.vx = cursor.vz = 0; // pointer just arrived or left: no phantom fling
-  Object.assign(cursor, { x, z, on });
+  const x = brushCursor.position.x, z = brushCursor.position.z, over = brushCursor.visible && dt > 0;
+  if (over && pointer.over) {
+    pointer.velocityX += ((x - pointer.x) / dt - pointer.velocityX) * 0.25;
+    pointer.velocityZ += ((z - pointer.z) / dt - pointer.velocityZ) * 0.25;
+  } else pointer.velocityX = pointer.velocityZ = 0; // pointer just arrived or left: no phantom fling
+  Object.assign(pointer, { x, z, over });
   // the eraser sweeps large areas, so while it is selected tracks in snow fill in 5 times faster (about 4 s)
-  world.pointerTrail.update(dt, on, x, z, cursor.vx, cursor.vz, editing.tool.id === 'eraser' ? 0.2 : 1);
-  U.uBreeze.value.set(BREEZE.jitter, BREEZE.strength, BREEZE.bend, BREEZE.flutter);
+  world.pointerTrail.update(dt, over, x, z, pointer.velocityX, pointer.velocityZ, editing.tool.id === 'eraser' ? 0.2 : 1);
+  sharedUniforms.uBreeze.value.set(TRAIL.jitter, TRAIL.strength, TRAIL.bend, TRAIL.flutter);
 }
 
 /** One frame. now: a timestamp in milliseconds, as requestAnimationFrame gives it. */
 export function frame(now) {
-  const { sky, particles, waterfalls, snowdrifts } = world;
+  const { sky, lights, particles, waterfalls, snowdrifts } = world;
   const frameSeconds = (now - lastFrameTime) / 1000, dt = Math.min(frameSeconds, MAX_FRAME_SECONDS);
   lastFrameTime = now;
   frameTimer.begin();
-  U.uTime.value += dt;
+  sharedUniforms.uTime.value += dt;
 
   const gliding = updateTimeGlide(dt);
   controls.update();
   sky.update(dt);
-  U.uGust.value.set(WIND.gust, WIND.size, WIND.stretch, WIND.sway);
-  U.uGustPos.value.addScaledVector(U.uWindDir.value, U.uWind.value * WIND.speed * dt); // accumulated, so changing the wind never makes the gusts jump
-  particles.update(sky);
+  lights.update(dt, sky.night);
+  sharedUniforms.uGust.value.set(WIND.gust, WIND.size, WIND.stretch, WIND.sway);
+  sharedUniforms.uGustPos.value.addScaledVector(sharedUniforms.uWindDir.value, sharedUniforms.uWind.value * WIND.speed * dt); // accumulated, so changing the wind never makes the gusts jump
+  particles.update(sky, lights);
   waterfalls.update();
   snowdrifts.update();
   updateLeafFlurry(dt);
   updatePreview();
-  audio.update(environment, sky.night, waterfalls.width * (1 - U.uIce.value), sky.w === 1 ? sky.wi : 0); // a frozen fall is silent
+  audio.update(environment, sky.night, waterfalls.width * (1 - sharedUniforms.uIce.value), sky.weather === WEATHER_TYPE.RAIN ? sky.weatherStrength : 0); // a frozen fall is silent
   if (sky.night > 0.5 !== wasNight) showNightIcon((wasNight = sky.night > 0.5));
-  if (environment.auto || gliding) refreshToolPanel();
+  if (environment.dayCycle || gliding) refreshToolPanel();
 
   feedPointerTrail(dt);
   updateBrushCursor();

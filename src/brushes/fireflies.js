@@ -7,13 +7,14 @@ import { audio } from '../audio/gardenAudio.js';
 export const firefliesBrush = {
   gap: (settings) => settings.size * 0.5, masks: ['lights'],
   step(position, settings) {
-    const sky = world.sky;
-    for (let i = 0; i < 3 && sky.fireflies.length < MAX_FIREFLIES; i++) {
+    const lights = world.lights;
+    for (let i = 0; i < 3 && lights.fireflies.length < MAX_FIREFLIES; i++) {
       const angle = randomBetween(0, 6.283), distance = settings.size * Math.sqrt(Math.random());
       // y is the height above the ground
-      sky.fireflies.push({ x: position.x + Math.cos(angle) * distance, y: randomBetween(0.3, 2.4), z: position.z + Math.sin(angle) * distance, s: settings.fsize * randomBetween(0.7, 1.3), b: settings.bright });
+      lights.fireflies.push({ x: position.x + Math.cos(angle) * distance, y: randomBetween(0.3, 2.4), z: position.z + Math.sin(angle) * distance,
+        size: settings.fireflySize * randomBetween(0.7, 1.3), brightness: settings.brightness });
     }
-    sky.syncLights();
+    lights.sync();
     audio.pluck(9, 0.5, 0.03);
   },
 };

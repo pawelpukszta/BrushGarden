@@ -8,45 +8,48 @@ export class Mask {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.canvas.height = MASK_RES;
-    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    this.context = this.canvas.getContext('2d', { willReadFrequently: true });
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.flipY = false;
     this.clear();
   }
-  px(v) { return (v + MASK_HALF) / (2 * MASK_HALF) * MASK_RES; }
+  /** World coordinate (x or z) to mask pixel. */
+  toPixel(coordinate) { return (coordinate + MASK_HALF) / (2 * MASK_HALF) * MASK_RES; }
   clear() {
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, MASK_RES, MASK_RES);
+    this.context.fillStyle = '#000';
+    this.context.fillRect(0, 0, MASK_RES, MASK_RES);
     this.texture.needsUpdate = true;
   }
   /** Soft dot; on = paint, off = erase. */
   stamp(x, z, radius, on = true) {
-    const cx = this.px(x), cy = this.px(z), r = radius / (2 * MASK_HALF) * MASK_RES;
-    const v = on ? 255 : 0, g = this.ctx.createRadialGradient(cx, cy, r * 0.45, cx, cy, r);
-    g.addColorStop(0, `rgba(${v},${v},${v},1)`);
-    g.addColorStop(1, `rgba(${v},${v},${v},0)`);
-    this.ctx.fillStyle = g;
-    this.ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    const centreX = this.toPixel(x), centreY = this.toPixel(z), radiusPixels = radius / (2 * MASK_HALF) * MASK_RES;
+    const grey = on ? 255 : 0, gradient = this.context.createRadialGradient(centreX, centreY, radiusPixels * 0.45, centreX, centreY, radiusPixels);
+    gradient.addColorStop(0, `rgba(${grey},${grey},${grey},1)`);
+    gradient.addColorStop(1, `rgba(${grey},${grey},${grey},0)`);
+    this.context.fillStyle = gradient;
+    this.context.fillRect(centreX - radiusPixels, centreY - radiusPixels, 2 * radiusPixels, 2 * radiusPixels);
     this.texture.needsUpdate = true;
   }
+  /** Fill the polygon through `points` ({ x, z }), with a soft edge. */
   fillPolygon(points) {
-    const c = this.ctx;
-    c.save();
-    c.fillStyle = c.shadowColor = '#fff';
-    c.shadowBlur = 10;
-    c.beginPath();
-    points.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](this.px(p.x), this.px(p.z)));
-    c.fill();
-    c.restore();
+    const context = this.context;
+    context.save();
+    context.fillStyle = context.shadowColor = '#fff';
+    context.shadowBlur = 10;
+    context.beginPath();
+    points.forEach((point, i) => context[i ? 'lineTo' : 'moveTo'](this.toPixel(point.x), this.toPixel(point.z)));
+    context.fill();
+    context.restore();
     this.texture.needsUpdate = true;
   }
-  sample(x, z) { return this.ctx.getImageData(this.px(x) | 0, this.px(z) | 0, 1, 1).data[0] / 255; }
-  snapshot() { return this.ctx.getImageData(0, 0, MASK_RES, MASK_RES); }
-  restore(img) { this.ctx.putImageData(img, 0, 0); this.texture.needsUpdate = true; }
+  /** The mask value at (x, z), 0..1. */
+  sample(x, z) { return this.context.getImageData(this.toPixel(x) | 0, this.toPixel(z) | 0, 1, 1).data[0] / 255; }
+  snapshot() { return this.context.getImageData(0, 0, MASK_RES, MASK_RES); }
+  restore(snapshot) { this.context.putImageData(snapshot, 0, 0); this.texture.needsUpdate = true; }
   toURL() { return this.canvas.toDataURL('image/png'); }
   fromURL(url) {
-    const img = new Image();
-    img.onload = () => { this.ctx.drawImage(img, 0, 0); this.texture.needsUpdate = true; };
-    img.src = url;
+    const image = new Image();
+    image.onload = () => { this.context.drawImage(image, 0, 0); this.texture.needsUpdate = true; };
+    image.src = url;
   }
 }

@@ -7,7 +7,7 @@ const LOWER = 1; // settings.mode: 0 raise, 1 lower, 2 smooth
 export const terrainBrush = {
   gap: (settings) => settings.size * 0.2, masks: ['height'],
   step(position, settings) {
-    world.island.terrain.sculpt(position.x, position.z, settings.size, 0.03 + 0.12 * settings.str, settings.mode);
+    world.island.terrain.sculpt(position.x, position.z, settings.size, 0.03 + 0.12 * settings.strength, settings.mode);
     settleOnTerrain();
     audio.pluck(settings.mode === LOWER ? -9 : -4, 0.3, 0.03);
   },

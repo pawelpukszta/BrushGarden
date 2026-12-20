@@ -8,13 +8,13 @@ let handlers = { onSettingChanged: (tool, key, value) => {}, onButton: (key) => 
 /** handlers: onSettingChanged(tool, key, value) and onButton(key). */
 export function initToolPanel(panelHandlers) { handlers = panelHandlers; }
 
-const valueOf = (tool, control) => (tool.env ? environment[control.k] : brushSettings[tool.id][control.k]);
+const valueOf = (tool, control) => (tool.editsEnvironment ? environment : brushSettings[tool.id])[control.key];
 
 /** Show the controls of `tool`, centred above `anchor` (its toolbar button). */
 export function showToolPanel(tool, anchor) {
   shownTool = tool;
   panel.innerHTML = '';
-  for (const control of tool.params) {
+  for (const control of tool.controls) {
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `<span>${control.label}</span>`;
@@ -22,19 +22,19 @@ export function showToolPanel(tool, anchor) {
       const slider = document.createElement('input');
       Object.assign(slider, { type: 'range', min: control.min, max: control.max, step: 'any', value: valueOf(tool, control) });
       slider.setAttribute('aria-label', control.label);
-      slider.dataset.k = control.k;
-      slider.oninput = () => handlers.onSettingChanged(tool, control.k, +slider.value);
+      slider.dataset.key = control.key;
+      slider.oninput = () => handlers.onSettingChanged(tool, control.key, +slider.value);
       row.append(slider);
     } else if (control.type === 'dots') {
       const dots = document.createElement('div');
       dots.className = 'dots';
-      control.opts.forEach((option, index) => {
+      control.options.forEach((option, index) => {
         const dot = document.createElement('button');
-        dot.style.background = option.c;
-        dot.title = option.t || '';
-        dot.setAttribute('aria-label', option.t || `${control.label} ${index + 1}`);
+        dot.style.background = option.colour;
+        dot.title = option.title || '';
+        dot.setAttribute('aria-label', option.title || `${control.label} ${index + 1}`);
         dot.classList.toggle('on', valueOf(tool, control) === index);
-        dot.onclick = () => { handlers.onSettingChanged(tool, control.k, index); showToolPanel(tool, anchor); };
+        dot.onclick = () => { handlers.onSettingChanged(tool, control.key, index); showToolPanel(tool, anchor); };
         dots.append(dot);
       });
       row.append(dots);
@@ -43,14 +43,14 @@ export function showToolPanel(tool, anchor) {
       toggle.className = 'toggle' + (valueOf(tool, control) ? ' on' : '');
       toggle.setAttribute('aria-label', control.label);
       toggle.setAttribute('aria-pressed', !!valueOf(tool, control));
-      toggle.onclick = () => { handlers.onSettingChanged(tool, control.k, !valueOf(tool, control)); showToolPanel(tool, anchor); };
+      toggle.onclick = () => { handlers.onSettingChanged(tool, control.key, !valueOf(tool, control)); showToolPanel(tool, anchor); };
       row.append(toggle);
     } else {
       row.innerHTML = '';
       const button = document.createElement('button');
       button.className = 'wide';
       button.textContent = control.label;
-      button.onclick = () => handlers.onButton(control.k);
+      button.onclick = () => handlers.onButton(control.key);
       row.append(button);
     }
     panel.append(row);
@@ -70,7 +70,7 @@ export function hideToolPanel() {
 export function refreshToolPanel() {
   if (!shownTool) return;
   for (const slider of panel.querySelectorAll('input')) {
-    const control = shownTool.params.find((c) => c.k === slider.dataset.k);
+    const control = shownTool.controls.find((candidate) => candidate.key === slider.dataset.key);
     if (document.activeElement !== slider) slider.value = valueOf(shownTool, control);
   }
 }

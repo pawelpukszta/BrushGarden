@@ -3,7 +3,7 @@ import { renderer, controls, view } from './core/renderer.js';
 import { effects, tiltShift, lightShafts } from './core/postprocessing.js';
 import { resize } from './core/quality.js';
 import { frame, frameTimer } from './core/frameLoop.js';
-import { environment, savedGarden } from './core/state.js';
+import { environment, brushSettings, savedGarden } from './core/state.js';
 import { loadModels } from './world/garden/modelLoader.js';
 import { world, createWorld } from './world/world.js';
 import { audio } from './audio/gardenAudio.js';
@@ -25,16 +25,15 @@ loadModels((fraction) => { document.getElementById('progress').style.width = `${
   initInterface();
   initStrokes();
   Object.assign(frameTimer, createDevPanel({
-    renderer, garden: world.garden, sky: world.sky, falls: world.waterfalls,
-    state: () => ({ pixelRatio: view.pixelRatio, bloom: effects.bloom, tilt: tiltShift.enabled && effects.bloom, shafts: lightShafts.enabled && effects.bloom }),
+    renderer, garden: world.garden, sky: world.sky, lights: world.lights, waterfalls: world.waterfalls,
+    quality: () => ({ pixelRatio: view.pixelRatio, bloom: effects.bloom, tiltShift: tiltShift.enabled && effects.bloom, lightShafts: lightShafts.enabled && effects.bloom }),
   }));
   if (savedGarden) restoreGarden(savedGarden); else plantStarterGarden();
   startButton.disabled = false;
   startButton.textContent = 'Enter the garden';
   // console and test access (tools/smoke_test.mjs)
   window.brushGarden = {
-    frame, garden: world.garden, island: world.island, sky: world.sky, fx: world.particles, falls: world.waterfalls, drifts: world.snowdrifts,
-    tilt: tiltShift, shafts: lightShafts, controls, breeze: world.pointerTrail, env: environment, renderer, BRUSH: BRUSHES, undo,
+    ...world, frame, tiltShift, lightShafts, controls, environment, brushSettings, renderer, brushes: BRUSHES, undo,
   };
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {

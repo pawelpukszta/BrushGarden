@@ -14,14 +14,14 @@ export function openNewIslandDialog() {
 }
 
 function clearIsland() {
-  const { garden, island, sky } = world;
+  const { garden, island, lights } = world;
   garden.clear();
   island.dirt.clear();
   island.water.clear();
   island.terrain.setHeights(null);
-  sky.fireflies = [];
-  sky.glows = [];
-  sky.syncLights();
+  lights.fireflies = [];
+  lights.glows = [];
+  lights.sync();
   history.stack.length = 0;
   scheduleSave();
 }

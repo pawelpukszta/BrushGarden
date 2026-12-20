@@ -8,12 +8,12 @@ import { takeNext } from './preview.js';
 const PINE = 1;
 
 export const treeBrush = {
-  gap: (settings) => 1.2 + settings.tsize,
+  gap: (settings) => 1.2 + settings.size,
   step(position, settings) {
     if (!canGrow(position.x, position.z)) return;
-    const leafColour = new THREE.Color(LEAF_COLOURS[settings.leaf]).multiplyScalar(settings.kind === PINE ? 0.7 : 1).getHex();
+    const leafColour = new THREE.Color(LEAF_COLOURS[settings.leafColour]).multiplyScalar(settings.kind === PINE ? 0.7 : 1).getHex();
     const next = takeNext('tree', settings);
-    place(next.m, position.x, position.z, settings.tsize * next.k, { c: leafColour, f: settings.full, r: next.r });
+    place(next.model, position.x, position.z, settings.size * next.sizeFactor, { tint: leafColour, fullness: settings.fullness, rotation: next.rotation });
     audio.pluck(-5, 0.8, 0.07);
   },
 };

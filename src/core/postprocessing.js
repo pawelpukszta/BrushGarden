@@ -72,10 +72,10 @@ const sunOnScreen = new THREE.Vector3();
 export function updatePostprocessing(sky) {
   tiltShift.uniforms.uTilt.value.set(TILT.blur, TILT.focus, TILT.band, TILT.falloff);
   // light shafts: only while the sun is low, in front of the camera and not far off screen; weaker in rain, snow and mist
-  const sunHeight = sky.sunDir.y, smooth = THREE.MathUtils.smoothstep;
-  const sun = sunOnScreen.copy(sky.sunDir).multiplyScalar(80).add(camera.position).project(camera);
+  const sunHeight = sky.sunDirection.y, smooth = THREE.MathUtils.smoothstep;
+  const sun = sunOnScreen.copy(sky.sunDirection).multiplyScalar(80).add(camera.position).project(camera);
   const strength = !effects.lightShafts || sun.z > 1 ? 0 : SHAFT.strength * smooth(sunHeight, -0.02, 0.08) * (1 - smooth(sunHeight, 0.3, 0.5))
-    * (1 - smooth(Math.max(Math.abs(sun.x), Math.abs(sun.y)), 1, 2)) * (1 - 0.8 * (sky.w ? sky.wi : 0));
+    * (1 - smooth(Math.max(Math.abs(sun.x), Math.abs(sun.y)), 1, 2)) * (1 - 0.8 * sky.weatherStrength);
   lightShafts.enabled = strength > 0.01;
   lightShafts.uniforms.uSun.value.set(sun.x * 0.5 + 0.5, sun.y * 0.5 + 0.5);
   lightShafts.uniforms.uShaft.value.set(strength, SHAFT.length, SHAFT.threshold, SHAFT.decay);

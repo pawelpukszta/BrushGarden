@@ -35,10 +35,10 @@ function endStroke() {
 
 /** Start listening to the pointer. Call once, after the world exists. */
 export function initStrokes() {
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
     closeSettingsPanel();
-    const hit = pickGround(e);
+    const hit = pickGround(event);
     if (hit) {
       editing.painting = true;
       controls.enabled = false;
@@ -50,8 +50,8 @@ export function initStrokes() {
       controls.touches.ONE = THREE.TOUCH.ROTATE;
     }
   }, { capture: true }); // before OrbitControls' own listener on the canvas: it reads these settings on the same event
-  addEventListener('pointermove', (e) => {
-    const hit = e.target === canvas && pickGround(e);
+  addEventListener('pointermove', (event) => {
+    const hit = event.target === canvas && pickGround(event);
     brushCursor.visible = !!hit;
     if (!hit) return;
     brushCursor.position.set(hit.x, 0.06 + world.island.terrain.height(hit.x, hit.z), hit.z);

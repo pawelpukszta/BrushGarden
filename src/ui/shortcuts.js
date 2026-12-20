@@ -8,14 +8,14 @@ import { refreshToolPanel } from './toolPanel.js';
 const BRUSH_SIZE_STEP = 0.08; // of the slider's range per key press
 
 export function initShortcuts() {
-  addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
-    const key = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && key === 'z') { e.preventDefault(); undo(); }
+  addEventListener('keydown', (event) => {
+    if (event.target.tagName === 'INPUT') return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && key === 'z') { event.preventDefault(); undo(); }
     else if (key === 'd') toggleDayNight();
     else if (key === '[' || key === ']') { // the first control of every brush is its size
-      const control = editing.tool.params[0], settings = brushSettings[editing.tool.id];
-      settings[control.k] = THREE.MathUtils.clamp(settings[control.k] + (key === ']' ? BRUSH_SIZE_STEP : -BRUSH_SIZE_STEP) * (control.max - control.min), control.min, control.max);
+      const control = editing.tool.controls[0], settings = brushSettings[editing.tool.id];
+      settings[control.key] = THREE.MathUtils.clamp(settings[control.key] + (key === ']' ? BRUSH_SIZE_STEP : -BRUSH_SIZE_STEP) * (control.max - control.min), control.min, control.max);
       refreshToolPanel();
     }
   });

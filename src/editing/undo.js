@@ -8,19 +8,19 @@ const MAX_UNDO_STEPS = 25;
 /**
  * current: the record of the stroke in progress, or null between strokes (the starter garden and a restored save are
  * planted without a record). stack: finished strokes, newest last.
- * A record: { add: items placed, rem: items removed, dirt?, water?: mask snapshots, height?: terrain heights,
+ * A record: { added: items placed, removed: items taken out, dirt?, water?: mask snapshots, height?: terrain heights,
  * lights?: [fireflies, glows] } - the optional parts hold the state before the stroke.
  */
 export const history = { current: null, stack: [] };
 
 /** Start a record. layers: what the brush may overwrite ('dirt', 'water', 'height', 'lights'), saved up front. */
 export function beginRecord(layers) {
-  const { island, sky } = world;
-  const record = { add: [], rem: [] };
+  const { island, lights } = world;
+  const record = { added: [], removed: [] };
   if (layers.includes('dirt')) record.dirt = island.dirt.snapshot();
   if (layers.includes('water')) record.water = island.water.snapshot();
-  if (layers.includes('height')) record.height = island.terrain.h.slice();
-  if (layers.includes('lights')) record.lights = [sky.fireflies.slice(), sky.glows.slice()];
+  if (layers.includes('height')) record.height = island.terrain.heights.slice();
+  if (layers.includes('lights')) record.lights = [lights.fireflies.slice(), lights.glows.slice()];
   history.current = record;
 }
 
@@ -34,15 +34,15 @@ export function endRecord(keep) {
 }
 
 export function undo() {
-  const { garden, island, sky } = world;
+  const { garden, island, lights } = world;
   const record = history.stack.pop();
   if (!record) return;
-  for (const item of record.add) garden.remove(item);
-  for (const item of record.rem) garden.add(item);
+  for (const item of record.added) garden.remove(item);
+  for (const item of record.removed) garden.add(item);
   if (record.dirt) island.dirt.restore(record.dirt);
   if (record.water) island.water.restore(record.water);
   if (record.height) { island.terrain.setHeights(record.height); settleOnTerrain(); }
-  if (record.lights) { [sky.fireflies, sky.glows] = record.lights; sky.syncLights(); }
+  if (record.lights) { [lights.fireflies, lights.glows] = record.lights; lights.sync(); }
   audio.whoosh();
   scheduleSave();
 }

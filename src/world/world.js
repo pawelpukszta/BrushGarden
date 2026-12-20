@@ -5,34 +5,37 @@ import { audio } from '../audio/gardenAudio.js';
 import { Island } from './island/island.js';
 import { Garden } from './garden/garden.js';
 import { Sky } from './sky/sky.js';
-import { Fx } from './effects/particles.js';
+import { PlacedLights } from './sky/lights.js';
+import { Particles } from './effects/particles.js';
 import { Waterfalls } from './effects/waterfalls.js';
 import { Snowdrifts } from './effects/snowdrifts.js';
-import { Breeze } from './effects/pointerTrail.js';
+import { PointerTrail } from './effects/pointerTrail.js';
 
 /**
- * @type {{ island: Island, garden: Garden, sky: Sky, particles: Fx, waterfalls: Waterfalls, snowdrifts: Snowdrifts, pointerTrail: Breeze }}
+ * The one object holding the parts of the scene. Everything but pointerTrail is null until createWorld() has run.
+ * @type {{ island: Island, garden: Garden, sky: Sky, lights: PlacedLights, particles: Particles, waterfalls: Waterfalls, snowdrifts: Snowdrifts, pointerTrail: PointerTrail }}
  */
-export const world = /** @type {any} */ ({ pointerTrail: new Breeze() });
+export const world = { island: null, garden: null, sky: null, lights: null, particles: null, waterfalls: null, snowdrifts: null, pointerTrail: new PointerTrail() };
 
 export function createWorld() {
   world.island = new Island(scene);
   world.garden = new Garden(scene);
   world.sky = new Sky(scene, renderer, world.island, environment);
   world.sky.onThunder = (delay, volume) => audio.thunder(delay, volume);
-  world.particles = new Fx(scene);
-  world.waterfalls = new Waterfalls(scene, world.island, world.particles.scale);
+  world.lights = new PlacedLights(scene, renderer, world.island);
+  world.particles = new Particles(scene);
+  world.waterfalls = new Waterfalls(scene, world.island, world.particles.pointScale);
   world.snowdrifts = new Snowdrifts(scene, world.island, world.garden);
 }
 
 /** The terrain changed (a dab can reshape slopes well beyond the brush): whatever stands on it follows the ground. */
 export function settleOnTerrain() {
-  const { garden, island, sky } = world;
+  const { garden, island, lights } = world;
   for (const item of garden.all()) {
-    const y = island.terrain.height(item.x, item.z);
-    if (y === item.y) continue;
-    item.y = y;
-    item._pool.lift(item);
+    const groundHeight = island.terrain.height(item.x, item.z);
+    if (groundHeight === item.y) continue;
+    item.y = groundHeight;
+    item.pool.lift(item);
   }
-  sky.syncLights(); // fireflies and glow orbs ride on the ground height too
+  lights.sync(); // fireflies and glow orbs ride on the ground height too
 }

@@ -13,6 +13,7 @@ export function resize() {
   composer.setSize(innerWidth, innerHeight);
   tiltShift.uniforms.uAspect.value = camera.aspect;
   world.sky?.resize(renderer);
+  world.lights?.resize(renderer);
   world.particles?.resize(renderer, camera);
 }
 

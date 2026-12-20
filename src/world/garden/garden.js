@@ -3,44 +3,48 @@ import { MODELS } from '../../config/models.js';
 import { models } from './modelLoader.js';
 import { Pool } from './instancePool.js';
 
+/**
+ * A garden item: { model: name in MODELS, x, z, y: ground height under it, rotation: radians around the vertical,
+ * scale: width and depth, scaleY: height, tint?: colour (default: the model's), fullness?: share of leaf clumps shown, 0..1 }.
+ * While an item is in the garden its pool adds `pool` and `index` (its slot in the pool's buffers).
+ */
 export class Garden {
   constructor(scene) {
     this.scene = scene;
-    this.pools = {};
-    this.tris = 0;
+    this.pools = {}; // by model name
+    this.triangles = 0; // of everything placed, checked against TRIANGLE_BUDGET
     this.version = 0; // bumped on every add / remove, so observers (snowdrifts) know when to rebuild
   }
 
-  /** it: { m: model name, x, z, r, sx, sy, c?: tint, f?: fullness, y? } */
-  add(it, pop = true) {
-    (this.pools[it.m] ??= new Pool(it.m, this.scene)).add(it, pop);
-    this.tris += models[it.m].tris;
+  add(item, popIn = true) {
+    (this.pools[item.model] ??= new Pool(item.model, this.scene)).add(item, popIn);
+    this.triangles += models[item.model].triangles;
     this.version++;
-    return it;
+    return item;
   }
 
-  remove(it) {
-    if (!it._pool) return false; // already gone (e.g. erased, then undone twice)
-    it._pool.remove(it);
-    this.tris -= models[it.m].tris;
+  remove(item) {
+    if (!item.pool) return false; // already gone (e.g. erased, then undone twice)
+    item.pool.remove(item);
+    this.triangles -= models[item.model].triangles;
     this.version++;
     return true;
   }
 
-  /** Items within `r` of (x, z) whose category passes `test`. */
-  query(x, z, r, test) {
-    const out = [], r2 = r * r;
-    for (const name in this.pools) {
-      if (test && !test(MODELS[name].cat)) continue;
-      for (const it of this.pools[name].items) {
-        const dx = it.x - x, dz = it.z - z;
-        if (dx * dx + dz * dz < r2) out.push(it);
+  /** Items within `radius` of (x, z); with `acceptCategory`, only models whose category it returns true for. */
+  query(x, z, radius, acceptCategory) {
+    const found = [], radiusSquared = radius * radius;
+    for (const modelName in this.pools) {
+      if (acceptCategory && !acceptCategory(MODELS[modelName].category)) continue;
+      for (const item of this.pools[modelName].items) {
+        const dx = item.x - x, dz = item.z - z;
+        if (dx * dx + dz * dz < radiusSquared) found.push(item);
       }
     }
-    return out;
+    return found;
   }
 
-  all() { return Object.values(this.pools).flatMap((p) => p.items); }
+  all() { return Object.values(this.pools).flatMap((pool) => pool.items); }
 
-  clear() { for (const it of this.all()) this.remove(it); }
+  clear() { for (const item of this.all()) this.remove(item); }
 }

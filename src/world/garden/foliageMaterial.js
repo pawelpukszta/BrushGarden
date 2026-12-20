@@ -1,4 +1,4 @@
-// Shared shader uniforms and the single material patch used by every painted model.
+// The shader uniforms shared across the scene, and the one shader patch applied to every painted model.
 // All animation (wind sway, pop-in, leaf thinning, season tint) runs on the GPU:
 // the CPU only writes instance buffers when something is painted or erased.
 import * as THREE from 'three';
@@ -10,7 +10,8 @@ gustMap.wrapS = gustMap.wrapT = THREE.RepeatWrapping;
 gustMap.magFilter = gustMap.minFilter = THREE.LinearFilter;
 gustMap.needsUpdate = true;
 
-export const U = {
+/** Uniforms shared by every material in the scene: one object per value, so setting it once reaches all shaders. */
+export const sharedUniforms = {
   uTime: { value: 0 },
   uWind: { value: 0.5 },
   uWindDir: { value: new THREE.Vector2(1, 0) },
@@ -198,42 +199,44 @@ vec3 nonPerturbedNormal = normal;
 `;
 
 /**
- * Inject wind / pop-in / tint code into a built-in three.js material.
- * o: { kind: 'leaf'|'flower'|'grad'|'solid', wind: 'grad'|'height'|'none',
- *      windH, flex, grass, stone, tinted, evergreen, bush, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
+ * Add wind, pop-in, tint, season and snow code to a built-in three.js material. Returns the material.
+ * options: {
+ *   kind: 'leaf' (tree crowns and bushes) | 'flower' | 'grad' (grass, stems: shaded from base to tip) | 'solid' (trunks, rocks),
+ *   wind: 'grad' | 'height' | 'none', windHeight: height of the model, flex: how far it bends,
+ *   grass, stone, tinted, evergreen, bush: flags, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
  */
-export function patch(mat, o) {
-  const d = [];
-  if (o.wind === 'none') d.push('BG_NOWIND');
-  if (o.wind === 'grad') d.push('BG_GRADW');
-  if (o.kind === 'leaf') d.push('BG_LEAF', `BG_DECID ${o.evergreen ? '0.12' : '1.0'}`);
-  if (o.kind === 'leaf' && o.evergreen) d.push('BG_EVERGREEN');
+export function applyFoliageShader(material, options) {
+  const defines = [];
+  if (options.wind === 'none') defines.push('BG_NOWIND');
+  if (options.wind === 'grad') defines.push('BG_GRADW');
+  if (options.kind === 'leaf') defines.push('BG_LEAF', `BG_DECID ${options.evergreen ? '0.12' : '1.0'}`);
+  if (options.kind === 'leaf' && options.evergreen) defines.push('BG_EVERGREEN');
   // bushes are leaf clumps with no branches underneath: each keeps its own share of leaves, so none vanishes in winter
-  if (o.kind === 'leaf') d.push(`BG_SHED ${o.bush ? '(0.2 + 0.4 * aInst.z)' : '1.0'}`);
-  if (o.kind === 'flower' && o.tinted) d.push('BG_FLOWER');
-  if (o.kind === 'grad') d.push('BG_GRAD');
-  if (o.grass) d.push('BG_GRASS');
-  if (o.stone) d.push('BG_STONE');
-  if (o.bloom) d.push(`BG_BLOOM uBloom.${o.bloom === 1 ? 'x' : 'y'}`);
-  const soft = o.kind !== 'solid';
+  if (options.kind === 'leaf') defines.push(`BG_SHED ${options.bush ? '(0.2 + 0.4 * aInst.z)' : '1.0'}`);
+  if (options.kind === 'flower' && options.tinted) defines.push('BG_FLOWER');
+  if (options.kind === 'grad') defines.push('BG_GRAD');
+  if (options.grass) defines.push('BG_GRASS');
+  if (options.stone) defines.push('BG_STONE');
+  if (options.bloom) defines.push(`BG_BLOOM uBloom.${options.bloom === 1 ? 'x' : 'y'}`);
+  const softNormals = options.kind !== 'solid';
   // conifers carry less snow than other leaves, so their green stays strong in winter (the author's request)
-  d.push(`BG_SNOW ${o.evergreen ? 0.22 : { leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[o.kind]}`);
-  d.push(`BG_CAP ${{ leaf: '0.4', flower: '0.4', grad: '0.5', solid: '2.2' }[o.kind]}`); // how much the snow prefers upward faces
-  const defines = d.map((x) => `#define ${x}\n`).join('');
+  defines.push(`BG_SNOW ${options.evergreen ? 0.22 : { leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[options.kind]}`);
+  defines.push(`BG_CAP ${{ leaf: '0.4', flower: '0.4', grad: '0.5', solid: '2.2' }[options.kind]}`); // how much the snow prefers upward faces
+  const defineLines = defines.map((define) => `#define ${define}\n`).join('');
 
-  mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uWindH: { value: o.windH }, uFlex: { value: o.flex } });
-    s.vertexShader = defines + VERT_HEAD + s.vertexShader
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, sharedUniforms, { uWindH: { value: options.windHeight }, uFlex: { value: options.flex } });
+    shader.vertexShader = defineLines + VERT_HEAD + shader.vertexShader
       .replace('#include <begin_vertex>', VERT_BEGIN)
       .replace('#include <project_vertex>', VERT_PROJECT);
-    if (soft) {
-      s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>',
+    if (softNormals) {
+      shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>',
         '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(0.0, 1.2, 0.0));');
     }
-    s.fragmentShader = defines + FRAG_HEAD + s.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR);
-    if (soft) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', FRAG_SOFT_NORMAL);
+    shader.fragmentShader = defineLines + FRAG_HEAD + shader.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR);
+    if (softNormals) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', FRAG_SOFT_NORMAL);
   };
   // Materials with identical defines share one compiled program.
-  mat.customProgramCacheKey = () => defines;
-  return mat;
+  material.customProgramCacheKey = () => defineLines;
+  return material;
 }

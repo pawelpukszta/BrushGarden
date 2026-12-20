@@ -2,10 +2,11 @@
 // Deciduous trees and bushes then drop them in one short flurry, the same one every time (the author's rule;
 // the single large leaves that used to come off in strong wind looked artificial and are gone).
 import { MODELS } from '../../config/models.js';
+import { SEASON } from '../../config/tools.js';
 import { environment } from '../../core/state.js';
 import { randomBetween, pickOne } from '../../core/random.js';
 import { world } from '../world.js';
-import { U } from '../garden/foliageMaterial.js';
+import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { models } from '../garden/modelLoader.js';
 
 const AUTUMN_LEAVES = [0xd97a2b, 0x8f5a2a, 0xb8442c]; // orange, brown, red
@@ -14,21 +15,21 @@ const LEAVES_PER_SECOND = 500;  // 800 in all; the burst pool holds 1024
 
 /** One leaf comes off a tree or bush and sails away downwind in autumn colours. */
 function shedLeaf(item) {
-  const wind = U.uWindDir.value, speed = Math.max(U.uWind.value, 0.6) * 1.6; // even on a calm day a falling leaf drifts
-  world.particles.burst(item.x + randomBetween(-0.6, 0.6), (item.y || 0) + models[item.m].height * item.sy * randomBetween(0.45, 0.9), item.z + randomBetween(-0.6, 0.6), 1, {
-    col: pickOne(AUTUMN_LEAVES), col2: pickOne(AUTUMN_LEAVES), leaf: true, speed: 0.3, up: 0.2, life: 3.2, grav: 0.5, size: 0.3, drift: { x: wind.x * speed, y: wind.y * speed } });
+  const wind = sharedUniforms.uWindDir.value, speed = Math.max(sharedUniforms.uWind.value, 0.6) * 1.6; // even on a calm day a falling leaf drifts
+  world.particles.burst(item.x + randomBetween(-0.6, 0.6), (item.y || 0) + models[item.model].height * item.scaleY * randomBetween(0.45, 0.9), item.z + randomBetween(-0.6, 0.6), 1, {
+    colour: pickOne(AUTUMN_LEAVES), endColour: pickOne(AUTUMN_LEAVES), leaf: true, speed: 0.3, lift: 0.2, life: 3.2, gravity: 0.5, size: 0.3, drift: { x: wind.x * speed, y: wind.y * speed } });
 }
 
 let lastSeason = null, secondsLeft = 0, leavesDue = 0;
 
 export function updateLeafFlurry(dt) {
   const pools = world.garden.pools;
-  if (lastSeason !== null && environment.season > 1 && environment.season > lastSeason) secondsLeft = FLURRY_SECONDS;
+  if (lastSeason !== null && environment.season >= SEASON.AUTUMN && environment.season > lastSeason) secondsLeft = FLURRY_SECONDS;
   lastSeason = environment.season;
   if (!secondsLeft) return;
   secondsLeft = Math.max(0, secondsLeft - dt);
   const leafy = Object.keys(pools).filter((name) => MODELS[name].tint && !MODELS[name].evergreen && pools[name].items.length
-    && (MODELS[name].cat === 'tree' || name.startsWith('Bush')));
+    && (MODELS[name].category === 'tree' || name.startsWith('Bush')));
   if (!leafy.length) return;
   // the same number of leaves per second whatever the frame rate
   for (leavesDue = Math.min(leavesDue + dt * LEAVES_PER_SECOND, 14); leavesDue >= 1; leavesDue--) shedLeaf(pickOne(pools[pickOne(leafy)].items));

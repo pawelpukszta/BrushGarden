@@ -8,46 +8,51 @@
 // Purely visual: painting hits the ground under the snow. The map is rebuilt only in winter, when the
 // garden or the wind direction changes.
 import * as THREE from 'three';
-import { MASK_HALF, ISLAND_K } from '../../config/island.js';
+import { MASK_HALF, ISLAND_SCALE } from '../../config/island.js';
 import { MODELS } from '../../config/models.js';
-import { U } from '../garden/foliageMaterial.js';
+import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { NOISE } from '../shaderChunks.js';
-import { edgeR, polarGrid } from '../island/outline.js';
+import { edgeRadius, polarGrid } from '../island/outline.js';
 
-const RES = 128, CELL = (2 * MASK_HALF) / RES;
-const FREE = Math.round(20 * ISLAND_K * ISLAND_K), MAX = FREE + 200;  // shortcut: at most 200 obstacles get a drift, raise MAX if big gardens look bare
-const H_MAX = 0.75;          // overlapping drifts saturate softly towards this height
-// drift radius and height per unit of item scale
-const SIZE = { tree: [0.95, 0.36], rock: [0.7, 0.26], plant: [0.65, 0.22] };
+const GRID = 128, CELL = (2 * MASK_HALF) / GRID; // cells per side of the height map, and the size of one in world units
+const OPEN_GROUND_DRIFTS = Math.round(20 * ISLAND_SCALE * ISLAND_SCALE);
+const MAX_DRIFTS = OPEN_GROUND_DRIFTS + 200; // shortcut: at most 200 obstacles get a drift, raise this if big gardens look bare
+const MAX_HEIGHT = 0.75;          // overlapping drifts saturate softly towards this height
+const REBUILD_EVERY_FRAMES = 10;
+// radius and height of the drift blown against a model of each category, per unit of the item's scale
+const BLOWN_DRIFT_SIZE = { tree: [0.95, 0.36], rock: [0.7, 0.26], plant: [0.65, 0.22] };
+/** A fixed pseudo-random number, 0..1, so the open-ground drifts lie in the same places every time. */
+const fixedRandom = (index, salt) => Math.abs(Math.sin(index * salt) * 43758.5453) % 1;
 
 export class Snowdrifts {
   constructor(scene, island, garden) {
     this.garden = garden;
-    this.seen = -1; // garden version at the last rebuild
-    this.wind = new THREE.Vector2(9, 9); // wind direction at the last rebuild
-    this.cool = 0;
-    this.warm = 2; // drawn (empty) for the first frames so its shader compiles behind the intro, not on the first winter
-    this.sum = new Float32Array(RES * RES);
-    this.map = new THREE.DataTexture(new Uint16Array(RES * RES), RES, RES, THREE.RedFormat, THREE.HalfFloatType);
-    this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
+    this.builtForGardenVersion = -1;
+    this.builtForWind = new THREE.Vector2(9, 9); // wind direction at the last rebuild (9, 9: never yet)
+    this.framesUntilRebuild = 0;
+    this.warmUpFrames = 2; // drawn (empty) for the first frames so its shader compiles behind the intro, not on the first winter
+    this.heightSum = new Float32Array(GRID * GRID); // all drifts added up, before the soft limit
+    this.heightMap = new THREE.DataTexture(new Uint16Array(GRID * GRID), GRID, GRID, THREE.RedFormat, THREE.HalfFloatType);
+    this.heightMap.magFilter = this.heightMap.minFilter = THREE.LinearFilter;
 
-    const h = (i, k) => Math.abs(Math.sin(i * k) * 43758.5453) % 1; // fixed pseudo-random layout
-    this.free = Array.from({ length: FREE }, (_, i) => {
-      const a = i * 2.39996, r = edgeR(a) * 0.8 * Math.sqrt(h(i + 1, 9.3));
-      return [Math.cos(a) * r, Math.sin(a) * r, 1.3 + 1.1 * h(i + 1, 2.3), 0.16 + 0.14 * h(i + 1, 6.1), 0, h(i + 1, 4.4)];
+    /** The drifts on open ground: { x, z, radius, height, seed }. */
+    this.openGroundDrifts = Array.from({ length: OPEN_GROUND_DRIFTS }, (_, i) => {
+      const angle = i * 2.39996, distance = edgeRadius(angle) * 0.8 * Math.sqrt(fixedRandom(i + 1, 9.3));
+      return { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance, radius: 1.3 + 1.1 * fixedRandom(i + 1, 2.3), height: 0.16 + 0.14 * fixedRandom(i + 1, 6.1), seed: fixedRandom(i + 1, 4.4) };
     });
 
-    const g = polarGrid(); // the same grid as the ground, so the sheet follows the terrain point for point
+    const geometry = polarGrid(); // the same grid as the ground, so the sheet follows the terrain point for point
 
-    const mat = new THREE.MeshLambertMaterial({ transparent: true }); // transparent: thin edges fade out, see below
-    mat.color.setRGB(0.89, 0.92, 1.0); // linear, matching the ground's snow cover in island/island.js so sheet and ground read as one surface
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uDrift: { value: this.map }, uHeight: { value: island.terrain.heightMap }, uWater: { value: island.water.texture }, uTrack: U.uTrack, uIce: U.uIce, uSnowLook: U.uSnowLook });
-      s.vertexShader = /* glsl */ `
+    const material = new THREE.MeshLambertMaterial({ transparent: true }); // transparent: thin edges fade out, see below
+    material.color.setRGB(0.89, 0.92, 1.0); // linear, matching the ground's snow cover in island/island.js so sheet and ground read as one surface
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { uDrift: { value: this.heightMap }, uHeight: { value: island.terrain.heightMap }, uWater: { value: island.water.texture },
+        uTrack: sharedUniforms.uTrack, uIce: sharedUniforms.uIce, uSnowLook: sharedUniforms.uSnowLook });
+      shader.vertexShader = /* glsl */ `
         uniform sampler2D uDrift, uHeight, uWater, uTrack; uniform float uIce; uniform vec2 uSnowLook;
         varying float vDriftH;${NOISE}
         float driftH(vec2 w) { return texture2D(uDrift, w / ${(2 * MASK_HALF).toFixed(1)} + 0.5).r; }
-      ` + s.vertexShader.replace('#include <beginnormal_vertex>', /* glsl */ `
+      ` + shader.vertexShader.replace('#include <beginnormal_vertex>', /* glsl */ `
         vec2 dW = position.xz, dUv = dW / ${(2 * MASK_HALF).toFixed(1)} + 0.5;
         // grows with winter; no snow sheet on water or ice; the pointer track carves a groove; it thins out
         // to nothing at the rim; a little noise keeps the crests uneven
@@ -61,65 +66,65 @@ export class Snowdrifts {
       // where there is no drift the sheet is not drawn at all (the ground, with its own snow and tracks, shows),
       // and a thin sheet fades in instead of starting at a hard line: no outline around a drift, and no
       // jagged cut where the pointer track or the eraser has pressed it down
-      s.fragmentShader = 'varying float vDriftH;\n' + s.fragmentShader
+      shader.fragmentShader = 'varying float vDriftH;\n' + shader.fragmentShader
         .replace('void main() {', 'void main() {\n  if (vDriftH < 0.003) discard;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= smoothstep(0.0, 0.08, vDriftH);');
     };
-    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
 
-  /** Add one drift to the height sum. kind 1 = blown: stretched along the wind (wx, wz). */
-  stamp(x, z, R, H, kind, seed, wx, wz) {
-    const reach = R * (kind ? 2.9 : 1.3), sum = this.sum;
-    const i0 = Math.max(0, Math.floor((x - reach + MASK_HALF) / CELL)), i1 = Math.min(RES - 1, Math.ceil((x + reach + MASK_HALF) / CELL));
-    const j0 = Math.max(0, Math.floor((z - reach + MASK_HALF) / CELL)), j1 = Math.min(RES - 1, Math.ceil((z + reach + MASK_HALF) / CELL));
-    for (let j = j0; j <= j1; j++) {
-      for (let i = i0; i <= i1; i++) {
-        const px = (i + 0.5) * CELL - MASK_HALF, pz = (j + 0.5) * CELL - MASK_HALF, dx = px - x, dz = pz - z;
-        const along = dx * wx + dz * wz, across = dz * wx - dx * wz;
+  /** Add one drift to the height sum. blown: stretched along the wind (windX, windZ) instead of round. */
+  addDrift(x, z, radius, height, blown, seed, windX, windZ) {
+    const reach = radius * (blown ? 2.9 : 1.3), heightSum = this.heightSum;
+    const firstCell = (centre) => Math.max(0, Math.floor((centre - reach + MASK_HALF) / CELL)), lastCell = (centre) => Math.min(GRID - 1, Math.ceil((centre + reach + MASK_HALF) / CELL));
+    for (let row = firstCell(z); row <= lastCell(z); row++) {
+      for (let column = firstCell(x); column <= lastCell(x); column++) {
+        const cellX = (column + 0.5) * CELL - MASK_HALF, cellZ = (row + 0.5) * CELL - MASK_HALF, dx = cellX - x, dz = cellZ - z;
+        const along = dx * windX + dz * windZ, across = dz * windX - dx * windZ;
         // blown drifts: short on the windward side of the obstacle, a long tail downwind
-        let r = Math.hypot(kind ? along / (along > 0 ? 2.2 : 0.7) : along, across) / R;
-        r *= 1 + 0.22 * Math.sin(px * 1.9 + seed * 40) * Math.sin(pz * 1.7 + seed * 17); // wobbly outline
-        if (r >= 1) continue;
-        const b = 1 - r * r * (3 - 2 * r); // zero slope at the crest and at the foot
-        sum[j * RES + i] += H * b * b;
+        let distance = Math.hypot(blown ? along / (along > 0 ? 2.2 : 0.7) : along, across) / radius; // 0 at the crest, 1 at the foot
+        distance *= 1 + 0.22 * Math.sin(cellX * 1.9 + seed * 40) * Math.sin(cellZ * 1.7 + seed * 17); // wobbly outline
+        if (distance >= 1) continue;
+        const profile = 1 - distance * distance * (3 - 2 * distance); // zero slope at the crest and at the foot
+        heightSum[row * GRID + column] += height * profile * profile;
       }
     }
   }
 
-  /** Rebuild the height map: the free drifts plus one blown drift per tree, bush and rock. */
+  /** Rebuild the height map: the open-ground drifts plus one blown drift per tree, bush and rock. */
   rebuild() {
-    const { x: wx, y: wz } = U.uWindDir.value;
-    this.sum.fill(0);
-    for (const f of this.free) this.stamp(...f, wx, wz);
-    let n = FREE;
-    for (const name in this.garden.pools) {
-      const def = MODELS[name], size = (def.cat !== 'plant' || def.shadow) && SIZE[def.cat]; // small plants get none
+    const { x: windX, y: windZ } = sharedUniforms.uWindDir.value;
+    this.heightSum.fill(0);
+    for (const drift of this.openGroundDrifts) this.addDrift(drift.x, drift.z, drift.radius, drift.height, false, drift.seed, windX, windZ);
+    let driftCount = OPEN_GROUND_DRIFTS;
+    for (const modelName in this.garden.pools) {
+      const definition = MODELS[modelName];
+      const size = (definition.category !== 'plant' || definition.shadow) && BLOWN_DRIFT_SIZE[definition.category]; // small plants get none
       if (!size) continue;
-      for (const it of this.garden.pools[name].items) {
-        if (n >= MAX) break;
-        n++;
-        this.stamp(it.x, it.z, size[0] * it.sx, size[1] * it.sx, 1, Math.abs(it.x * 12.9898 + it.z * 78.233) % 1, wx, wz);
+      for (const item of this.garden.pools[modelName].items) {
+        if (driftCount >= MAX_DRIFTS) break;
+        driftCount++;
+        this.addDrift(item.x, item.z, size[0] * item.scale, size[1] * item.scale, true, Math.abs(item.x * 12.9898 + item.z * 78.233) % 1, windX, windZ);
       }
     }
-    const d = this.map.image.data;
-    for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(H_MAX * (1 - Math.exp(-this.sum[i] / H_MAX)));
-    this.map.needsUpdate = true;
+    const texels = this.heightMap.image.data;
+    for (let i = 0; i < texels.length; i++) texels[i] = THREE.DataUtils.toHalfFloat(MAX_HEIGHT * (1 - Math.exp(-this.heightSum[i] / MAX_HEIGHT)));
+    this.heightMap.needsUpdate = true;
   }
 
-  /** Call every frame: hidden outside winter; rebuilt when the garden or the wind changed, at most every 10th frame. */
+  /** Per frame: hidden outside winter; rebuilt when the garden or the wind changed, at most every few frames. */
   update() {
-    this.mesh.visible = U.uIce.value > 0.01 || this.warm-- > 0;
-    this.cool = Math.max(0, this.cool - 1);
-    const w = U.uWindDir.value;
-    if (!this.mesh.visible || this.cool || (this.garden.version === this.seen && this.wind.distanceTo(w) < 0.02)) return;
-    this.seen = this.garden.version;
-    this.wind.copy(w);
-    this.cool = 10;
+    this.mesh.visible = sharedUniforms.uIce.value > 0.01 || this.warmUpFrames-- > 0;
+    this.framesUntilRebuild = Math.max(0, this.framesUntilRebuild - 1);
+    const wind = sharedUniforms.uWindDir.value;
+    if (!this.mesh.visible || this.framesUntilRebuild || (this.garden.version === this.builtForGardenVersion && this.builtForWind.distanceTo(wind) < 0.02)) return;
+    this.builtForGardenVersion = this.garden.version;
+    this.builtForWind.copy(wind);
+    this.framesUntilRebuild = REBUILD_EVERY_FRAMES;
     this.rebuild();
   }
 }

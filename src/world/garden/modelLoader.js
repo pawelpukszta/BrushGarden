@@ -3,68 +3,76 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MODEL_SCALE } from '../../config/island.js';
 import { MODELS } from '../../config/models.js';
-import { patch } from './foliageMaterial.js';
+import { applyFoliageShader } from './foliageMaterial.js';
 
-export const models = {}; // name -> { def, parts: [{ geo, mat, depth }], tris, height }
+/**
+ * Loaded models by name: { definition (its MODELS entry), parts: [{ geometry, material, depthMaterial, texture }],
+ * triangles, height }. A part is one mesh of the model (trunk, leaves, ...), drawn with its own material.
+ */
+export const models = {};
 
 THREE.Cache.enabled = true; // every model references the same few textures: fetch and decode each once
 
 const textures = {}; // one THREE.Texture per image file, shared by all models
-const matKind = (n) => (/^Leaves_(NormalTree|TwistedTree|Pine)$/.test(n) ? 'leaf'
-  : n === 'Flowers' ? 'flower' : n === 'Grass' || n === 'Leaves' ? 'grad' : 'solid');
+
+/** How a part is shaded, from the name of its material in the pack (see applyFoliageShader). */
+const shadingKind = (materialName) => (/^Leaves_(NormalTree|TwistedTree|Pine)$/.test(materialName) ? 'leaf'
+  : materialName === 'Flowers' ? 'flower' : materialName === 'Grass' || materialName === 'Leaves' ? 'grad' : 'solid');
 
 // Random id per connected group of triangles (= one leaf card / leaf clump).
 // The vertex shader hides clusters above the tree's "fullness".
-function clusterAttribute(geo) {
-  const idx = geo.index.array, n = geo.attributes.position.count;
-  const parent = new Int32Array(n).map((_, i) => i);
+function clusterAttribute(geometry) {
+  const indices = geometry.index.array, vertexCount = geometry.attributes.position.count;
+  const parent = new Int32Array(vertexCount).map((_, i) => i); // union-find over vertices joined by a triangle
   const find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = find(idx[i]);
-    parent[find(idx[i + 1])] = a;
-    parent[find(idx[i + 2])] = a;
+  for (let i = 0; i < indices.length; i += 3) {
+    const root = find(indices[i]);
+    parent[find(indices[i + 1])] = root;
+    parent[find(indices[i + 2])] = root;
   }
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) out[i] = Math.abs(Math.sin(find(i) * 12.9898) * 43758.5453) % 1;
-  return new THREE.BufferAttribute(out, 1);
+  const clusterIds = new Float32Array(vertexCount);
+  for (let i = 0; i < vertexCount; i++) clusterIds[i] = Math.abs(Math.sin(find(i) * 12.9898) * 43758.5453) % 1;
+  return new THREE.BufferAttribute(clusterIds, 1);
 }
 
+/** Load every model; onProgress(fraction) is called as each one arrives. */
 export async function loadModels(onProgress) {
   const loader = new GLTFLoader();
   const names = Object.keys(MODELS);
-  let done = 0;
+  let loaded = 0;
   await Promise.all(names.map(async (name) => {
     const gltf = await loader.loadAsync(`assets/models/${name}.glb`);
-    const def = MODELS[name];
-    const k = MODEL_SCALE * def.s;
+    const definition = MODELS[name];
+    const scale = MODEL_SCALE * definition.scale;
     const parts = [];
-    let tris = 0, height = 0;
+    let triangles = 0, height = 0;
     gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      const geo = o.geometry;
-      geo.applyMatrix4(o.matrixWorld).scale(k, k, k);
-      geo.computeBoundingBox();
-      height = Math.max(height, geo.boundingBox.max.y);
-      tris += geo.index.count / 3;
-      const src = o.material, kind = matKind(src.name);
-      const map = src.map && (textures[src.map.name] ??= src.map);
-      if (kind === 'leaf') geo.setAttribute('aCluster', clusterAttribute(geo));
-      parts.push({ geo, kind, map, alphaTest: src.alphaTest });
+    gltf.scene.traverse((object) => {
+      if (!object.isMesh) return;
+      const geometry = object.geometry;
+      geometry.applyMatrix4(object.matrixWorld).scale(scale, scale, scale);
+      geometry.computeBoundingBox();
+      height = Math.max(height, geometry.boundingBox.max.y);
+      triangles += geometry.index.count / 3;
+      const source = object.material, kind = shadingKind(source.name);
+      const texture = source.map && (textures[source.map.name] ??= source.map);
+      if (kind === 'leaf') geometry.setAttribute('aCluster', clusterAttribute(geometry));
+      parts.push({ geometry, kind, texture, alphaTest: source.alphaTest });
     });
-    for (const p of parts) {
-      const o = { kind: p.kind, wind: def.wind, windH: height, flex: def.flex,
-        grass: def.cat === 'grass', stone: def.cat === 'stone', tinted: def.cat === 'flower', evergreen: def.evergreen, bush: def.cat === 'plant',
+    for (const part of parts) {
+      const shaderOptions = { kind: part.kind, wind: definition.wind, windHeight: height, flex: definition.flex,
+        grass: definition.category === 'grass', stone: definition.category === 'stone', tinted: definition.category === 'flower',
+        evergreen: definition.evergreen, bush: definition.category === 'plant',
         // whole flower plants follow the bloom calendar; on other plants (flowering bush) only the blossoms do
-        bloom: def.cat === 'flower' ? (def.late ? 1 : 2) : p.kind === 'flower' ? 2 : 0 };
-      const tex = p.map ? { map: p.map, alphaTest: p.alphaTest } : {};
-      p.mat = patch(new THREE.MeshLambertMaterial({
-        ...tex, side: THREE.DoubleSide, vertexColors: p.kind === 'solid' && !!p.geo.attributes.color,
-      }), o);
-      if (def.cat === 'rock') p.mat.color.setRGB(2.1, 1.9, 2.9); // lavender boulders
-      p.depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...tex }), o);
+        bloom: definition.category === 'flower' ? (definition.late ? 1 : 2) : part.kind === 'flower' ? 2 : 0 };
+      const textureOptions = part.texture ? { map: part.texture, alphaTest: part.alphaTest } : {};
+      part.material = applyFoliageShader(new THREE.MeshLambertMaterial({
+        ...textureOptions, side: THREE.DoubleSide, vertexColors: part.kind === 'solid' && !!part.geometry.attributes.color,
+      }), shaderOptions);
+      if (definition.category === 'rock') part.material.color.setRGB(2.1, 1.9, 2.9); // lavender boulders
+      part.depthMaterial = applyFoliageShader(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...textureOptions }), shaderOptions);
     }
-    models[name] = { def, parts, tris, height };
-    onProgress(++done / names.length);
+    models[name] = { definition, parts, triangles, height };
+    onProgress(++loaded / names.length);
   }));
 }

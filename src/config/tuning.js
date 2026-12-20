@@ -1,8 +1,11 @@
 // Values tuned by eye in the developer panel (src/dev/devPanel.js). Each entry: [default, min, max, what it does].
-// The game reads the plain objects (BREEZE, FALL, ...); the *_TUNING tables only describe the sliders.
+// The game reads the plain objects (TRAIL, FALL, ...); the *_TUNING tables only describe the sliders.
+
+/** The plain object the game reads: every entry of a tuning table at its default value. */
+const defaultsOf = (table) => Object.fromEntries(Object.entries(table).map(([name, [defaultValue]]) => [name, defaultValue]));
 
 // Pointer trail (world/effects/pointerTrail.js): the cursor presses the plants under it down; they rise again slowly.
-export const BREEZE_TUNING = {
+export const TRAIL_TUNING = {
   radius: [1.29, 0.3, 3, 'Size of the pressed area around the cursor (world units).'],
   strength: [3.75, 0, 8, 'How far plants lean. Around 5 lays grass almost flat; trees get a fraction through their stiffness.'],
   idle: [0.8, 0, 1, 'Press under a cursor that is not moving. 0 = only movement flattens the grass.'],
@@ -16,9 +19,9 @@ export const BREEZE_TUNING = {
   treeAttack: [20, 0.3, 40, 'How fast trees and bushes lean. Low = they ease into the motion.'],
   treeRelease: [1.2, 0.1, 8, 'How fast trees and bushes straighten again.'],
 };
-export const BREEZE = Object.fromEntries(Object.entries(BREEZE_TUNING).map(([k, v]) => [k, v[0]]));
+export const TRAIL = defaultsOf(TRAIL_TUNING);
 
-// Waterfalls (world/effects/waterfalls.js). Same format as BREEZE_TUNING, tunable live in the developer panel.
+// Waterfalls (world/effects/waterfalls.js). Same format as TRAIL_TUNING, tunable live in the developer panel.
 export const FALL_TUNING = {
   height: [14.43, 2, 16, 'How far the water falls before it fades into the clouds (world units).'],
   reach: [3, 0.2, 5, 'How far the sheet arcs out from the rim on the way down.'],
@@ -27,7 +30,7 @@ export const FALL_TUNING = {
   foam: [1.5, 0, 2.5, 'Amount of white: lip, sheet edges and streaks.'],
   mist: [2, 0, 3, 'Opacity of the mist puffs around the lower half of the fall.'],
 };
-export const FALL = Object.fromEntries(Object.entries(FALL_TUNING).map(([k, v]) => [k, v[0]]));
+export const FALL = defaultsOf(FALL_TUNING);
 
 // Frozen waterfalls (world/effects/waterfalls.js): the icicles that replace the falling sheet in winter.
 export const ICE_TUNING = {
@@ -35,7 +38,7 @@ export const ICE_TUNING = {
   thickness: [0.27, 0.1, 0.8, 'Width of one icicle at its root (world units).'],
   shelf: [0.2, 0, 1, 'Height of the solid ice shelf along the lip (world units).'],
 };
-export const ICE = Object.fromEntries(Object.entries(ICE_TUNING).map(([k, v]) => [k, v[0]]));
+export const ICE = defaultsOf(ICE_TUNING);
 
 // Light shafts (core/postprocessing.js): at dawn and dusk the glow around the low sun is smeared along rays from it.
 export const SHAFT_TUNING = {
@@ -44,7 +47,7 @@ export const SHAFT_TUNING = {
   threshold: [1, 0.3, 3, 'Only sky brighter than this throws shafts. Lower = wider, hazier glow; higher = only the sun itself.'],
   decay: [0.95, 0.8, 1, 'How quickly a ray fades with distance from the pixel. 1 = no fading.'],
 };
-export const SHAFT = Object.fromEntries(Object.entries(SHAFT_TUNING).map(([k, v]) => [k, v[0]]));
+export const SHAFT = defaultsOf(SHAFT_TUNING);
 
 // Tilt-shift (core/postprocessing.js): blur at the top and bottom of the screen so the island reads as a miniature.
 export const TILT_TUNING = {
@@ -53,7 +56,7 @@ export const TILT_TUNING = {
   band: [0.05, 0, 0.4, 'Half-height of the band that stays fully sharp, as a fraction of the screen.'],
   falloff: [0.6, 0.05, 1, 'How gradually the blur grows outside the sharp band.'],
 };
-export const TILT = Object.fromEntries(Object.entries(TILT_TUNING).map(([k, v]) => [k, v[0]]));
+export const TILT = defaultsOf(TILT_TUNING);
 
 // Travelling wind (world/garden/foliageMaterial.js): gusts roll across the island as waves, read from a scrolling noise map.
 export const WIND_TUNING = {
@@ -63,7 +66,7 @@ export const WIND_TUNING = {
   speed: [0.65, 0, 6, 'How fast gusts travel at wind strength 1 (world units per second).'],
   sway: [0.56, 0, 1.5, 'Each plant\'s own back-and-forth sway on top of the gusts.'],
 };
-export const WIND = Object.fromEntries(Object.entries(WIND_TUNING).map(([k, v]) => [k, v[0]]));
+export const WIND = defaultsOf(WIND_TUNING);
 
 // Wind streaks (world/effects/particles.js): thin white ribbons that drift across the island along the wind. Defaults tuned by the author.
 export const STREAK_TUNING = {
@@ -75,7 +78,7 @@ export const STREAK_TUNING = {
   opacity: [0.19, 0, 1, 'How visible the ribbons are. 0 = off.'],
   height: [4.09, 0.5, 8, 'How high above the ground the highest ribbons fly (world units).'],
 };
-export const STREAK = Object.fromEntries(Object.entries(STREAK_TUNING).map(([k, v]) => [k, v[0]]));
+export const STREAK = defaultsOf(STREAK_TUNING);
 
 // Living weather (world/sky/sky.js): with Weather set to "Changing", rain (snow in winter) and mist come and go by themselves.
 export const WEATHER_TUNING = {
@@ -83,7 +86,7 @@ export const WEATHER_TUNING = {
   wet: [0.35, 0, 1, 'How readily it rains or snows: 0 = never, 0.35 = roughly a quarter of the time.'],
   mist: [0.25, 0, 0.5, 'How readily mist forms in the dry spells. 0 = never.'],
 };
-export const WEATHER = Object.fromEntries(Object.entries(WEATHER_TUNING).map(([k, v]) => [k, v[0]]));
+export const WEATHER = defaultsOf(WEATHER_TUNING);
 
 // Thunderstorms (world/sky/sky.js, audio/gardenAudio.js): in heavy rain, lightning lights one side of the island and thunder follows. Defaults tuned by the author.
 export const STORM_TUNING = {
@@ -92,13 +95,13 @@ export const STORM_TUNING = {
   flash: [1.8, 0, 3, 'Brightness of a flash: the light from the side of the strike and the glow of the sky. 0 = thunder only. Always off when the system asks for reduced motion.'],
   thunder: [0.8, 0, 1.5, 'Loudness of the thunder. 0 = silent lightning.'],
 };
-export const STORM = Object.fromEntries(Object.entries(STORM_TUNING).map(([k, v]) => [k, v[0]]));
+export const STORM = defaultsOf(STORM_TUNING);
 
 // Glow lights (world/sky/sky.js): a light that is placed, erased, recycled or lent to the preview fades instead of popping.
 export const GLOW_TUNING = {
   fade: [0.5, 0, 3, 'Seconds a glow light takes to fade out or in. With six lights placed, the oldest fades out first and only then the new one fades in. 0 = instant.'],
 };
-export const GLOW = Object.fromEntries(Object.entries(GLOW_TUNING).map(([k, v]) => [k, v[0]]));
+export const GLOW = defaultsOf(GLOW_TUNING);
 
 // Tracks in snow (world/effects/pointerTrail.js): while there is snow on the ground the cursor presses a track into it.
 export const SNOW_TUNING = {
@@ -108,4 +111,4 @@ export const SNOW_TUNING = {
   caps: [1, 0, 1.5, 'How much extra snow sits on whatever faces the sky: rock tops, branches, leaf clumps, grass tips. 0 = an even dusting.'],
   drifts: [1, 0, 2.5, 'Height of the snowdrifts: open mounds and the ones blown against trees, bushes and rocks. 0 = none.'],
 };
-export const SNOW = Object.fromEntries(Object.entries(SNOW_TUNING).map(([k, v]) => [k, v[0]]));
+export const SNOW = defaultsOf(SNOW_TUNING);
