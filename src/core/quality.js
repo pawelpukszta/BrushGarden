@@ -20,6 +20,7 @@ export function resize() {
 let slowSeconds = 0;
 
 /** 60 fps guard: when frames stay slow, lower the resolution, then drop light shafts (if showing), tilt-shift, bloom and shadows. */
+/** @param {number} frameSeconds */
 export function adaptQuality(frameSeconds) {
   slowSeconds = frameSeconds > 1 / 48 ? slowSeconds + frameSeconds : Math.max(0, slowSeconds - frameSeconds * 0.5);
   if (slowSeconds < 2.5) return;

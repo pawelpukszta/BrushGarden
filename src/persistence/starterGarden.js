@@ -6,6 +6,7 @@ import { world } from '../world/world.js';
 import { BRUSHES } from '../brushes/index.js';
 
 export function plantStarterGarden() {
+  /** @param {number} x @param {number} z */
   const at = (x, z) => new THREE.Vector3(x * ISLAND_SCALE, 0, z * ISLAND_SCALE); // laid out for the medium island
   const pond = Array.from({ length: 16 }, (_, i) => at(-1.6 + Math.cos(i * 0.3927) * 2.1, 1.4 + Math.sin(i * 0.3927) * 1.3));
   world.island.water.fillPolygon(pond);

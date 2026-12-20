@@ -1,8 +1,13 @@
 // Values tuned by eye in the developer panel (src/dev/devPanel.js). Each entry: [default, min, max, what it does].
 // The game reads the plain objects (TRAIL, FALL, ...); the *_TUNING tables only describe the sliders.
 
-/** The plain object the game reads: every entry of a tuning table at its default value. */
-const defaultsOf = (table) => Object.fromEntries(Object.entries(table).map(([name, [defaultValue]]) => [name, defaultValue]));
+/**
+ * The plain object the game reads: every entry of a tuning table at its default value.
+ * @template {string} Name
+ * @param {Record<Name, (string | number)[]>} table each entry: [default, min, max, note]
+ * @returns {Record<Name, number>}
+ */
+const defaultsOf = (table) => /** @type {any} */ (Object.fromEntries(Object.entries(table).map(([name, entry]) => [name, entry[0]])));
 
 // Pointer trail (world/effects/pointerTrail.js): the cursor presses the plants under it down; they rise again slowly.
 export const TRAIL_TUNING = {

@@ -68,7 +68,7 @@ composer.addPass(new OutputPass());
 
 const sunOnScreen = new THREE.Vector3();
 
-/** Per frame: feed the tuning values to the passes and decide whether light shafts show. */
+/** Per frame: feed the tuning values to the passes and decide whether light shafts show. @param {import('../world/sky/sky.js').Sky} sky */
 export function updatePostprocessing(sky) {
   tiltShift.uniforms.uTilt.value.set(TILT.blur, TILT.focus, TILT.band, TILT.falloff);
   // light shafts: only while the sun is low, in front of the camera and not far off screen; weaker in rain, snow and mist

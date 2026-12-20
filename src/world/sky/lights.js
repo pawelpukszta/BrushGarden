@@ -12,7 +12,7 @@ const ORB_HEIGHT = 0.55; // a glow light floats this far above the ground
 function glowSprite() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
-  const context = canvas.getContext('2d'), gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')), gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
   gradient.addColorStop(0, 'rgba(255,255,255,1)');
   gradient.addColorStop(0.25, 'rgba(255,255,255,0.55)');
   gradient.addColorStop(1, 'rgba(255,255,255,0)');
@@ -22,6 +22,7 @@ function glowSprite() {
 }
 
 export class PlacedLights {
+  /** @param {THREE.Scene} scene @param {THREE.WebGLRenderer} renderer @param {import('../island/island.js').Island} island */
   constructor(scene, renderer, island) {
     this.island = island;
     /** Fireflies: { x, y: height above the ground, z, size, brightness }. */
@@ -86,6 +87,7 @@ export class PlacedLights {
     this.resize(renderer);
   }
 
+  /** @param {THREE.WebGLRenderer} renderer */
   resize(renderer) {
     this.spriteMaterial.uniforms.uScale.value = renderer.domElement.height * 0.5; // point sprites are sized in device pixels
   }
@@ -103,14 +105,14 @@ export class PlacedLights {
     // A light keeps its glow while others come and go; only a light handed to another glow fades (update()).
     const free = this.pointLights.filter((light) => !wanted.includes(light.userData.assigned));
     for (const light of free) light.userData.assigned = null;
-    for (const glow of wanted) if (!this.pointLights.some((light) => light.userData.assigned === glow)) free.shift().userData.assigned = glow;
+    for (const glow of wanted) if (!this.pointLights.some((light) => light.userData.assigned === glow)) /** @type {THREE.PointLight} */ (free.shift()).userData.assigned = glow; // free cannot run out: wanted holds at most as many glows as there are lights
     this.firstOrbIndex = index;
     this.orbsNeedUpload = true;
     this.spritePositions.needsUpdate = this.spriteData.needsUpdate = true;
     this.sprites.geometry.setDrawRange(0, index + MAX_GLOW_LIGHTS);
   }
 
-  /** Per frame. night: 0 by day, 1 at night (fireflies and glows come alive at dusk). */
+  /** Per frame. night: 0 by day, 1 at night (fireflies and glows come alive at dusk). @param {number} dt @param {number} night */
   update(dt, night) {
     const duskGlow = 0.25 + 0.75 * night;
     this.spriteMaterial.uniforms.uGlow.value = duskGlow;

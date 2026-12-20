@@ -5,6 +5,7 @@ export const SAVE_VERSION = 2;
 
 // Version 1 used abbreviated names. Version 2 renamed them; the values are unchanged.
 const V1_ENVIRONMENT = { windDir: 'windDirection', sunAz: 'sunAzimuth', auto: 'dayCycle' };
+/** @type {Record<string, Record<string, string>>} */
 const V1_BRUSH_SETTINGS = {
   grass: { len: 'length' },
   flower: { fsize: 'flowerSize', col: 'colour' },
@@ -17,7 +18,7 @@ const V1_BRUSH_SETTINGS = {
 };
 const V1_LIGHT = { s: 'size', b: 'brightness', c: 'colour' };
 
-/** A copy of `object` with the keys listed in `names` renamed; other keys are kept. */
+/** A copy of `object` with the keys listed in `names` renamed; other keys are kept. @param {Record<string, any> | undefined} object @param {Record<string, string>} names */
 const renameKeys = (object, names) => Object.fromEntries(Object.entries(object || {}).map(([key, value]) => [names[key] ?? key, value]));
 
 /**
@@ -32,9 +33,9 @@ export function upgradeSave(save) {
   return {
     ...rest,
     v: SAVE_VERSION,
-    fireflies: (ff || []).map((firefly) => renameKeys(firefly, V1_LIGHT)),
-    glows: (save.glows || []).map((glow) => renameKeys(glow, V1_LIGHT)),
+    fireflies: (ff || []).map((/** @type {Record<string, any>} */ firefly) => renameKeys(firefly, V1_LIGHT)),
+    glows: (save.glows || []).map((/** @type {Record<string, any>} */ glow) => renameKeys(glow, V1_LIGHT)),
     environment: renameKeys(env, V1_ENVIRONMENT),
-    brushSettings: Object.fromEntries(Object.entries(params || {}).map(([toolId, settings]) => [toolId, renameKeys(settings, V1_BRUSH_SETTINGS[toolId] || {})])),
+    brushSettings: Object.fromEntries(Object.entries(/** @type {Record<string, Record<string, any>>} */ (params || {})).map(([toolId, settings]) => [toolId, renameKeys(settings, V1_BRUSH_SETTINGS[toolId] || {})])),
   };
 }

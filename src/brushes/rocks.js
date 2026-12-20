@@ -6,16 +6,16 @@ import { audio } from '../audio/gardenAudio.js';
 import { history } from '../editing/undo.js';
 import { place, canGrow, remove, levelWater, SOFT_PLANTS } from './placement.js';
 
-/** If the stroke closes on itself around enough ground, fill it with water. Returns whether a pond was made. */
+/** If the stroke closes on itself around enough ground, fill it with water. Returns whether a pond was made. @param {import('three').Vector3[]} stroke */
 function tryPond(stroke) {
   const { island, garden } = world;
-  if (stroke.length < 8 || stroke[0].distanceTo(stroke.at(-1)) > 1.4) return false;
+  if (stroke.length < 8 || stroke[0].distanceTo(stroke[stroke.length - 1]) > 1.4) return false;
   let area = 0;
   stroke.forEach((point, i) => { const next = stroke[(i + 1) % stroke.length]; area += point.x * next.z - next.x * point.z; });
   if (Math.abs(area) / 2 < 1.2) return false;
   island.water.fillPolygon(stroke);
   levelWater();
-  const inLoop = (item) => { // even-odd rule
+  const inLoop = (/** @type {import('../types').GroundPoint} */ item) => { // even-odd rule
     let isInside = false;
     for (let i = 0, j = stroke.length - 1; i < stroke.length; j = i++) {
       const a = stroke[i], b = stroke[j]; // one edge of the loop
@@ -41,5 +41,5 @@ export const rockBrush = {
     }
     audio.pluck(-7, 0.4, 0.07);
   },
-  end(stroke) { if (!tryPond(stroke)) history.current.water = null; }, // no pond: nothing to undo on the mask
+  end(stroke) { if (!tryPond(stroke) && history.current) history.current.water = null; }, // no pond: nothing to undo on the mask
 };

@@ -1,4 +1,5 @@
 // The garden: every item the player has placed, stored in one instance pool per model.
+import * as THREE from 'three';
 import { MODELS } from '../../config/models.js';
 import { models } from './modelLoader.js';
 import { Pool } from './instancePool.js';
@@ -9,6 +10,7 @@ import { Pool } from './instancePool.js';
  * While an item is in the garden its pool adds `pool` and `index` (its slot in the pool's buffers).
  */
 export class Garden {
+  /** @param {THREE.Scene} scene */
   constructor(scene) {
     this.scene = scene;
     /** @type {Record<string, Pool>} by model name */
@@ -35,7 +37,7 @@ export class Garden {
   }
 
   /** Items within `radius` of (x, z); with `acceptCategory`, only models whose category it returns true for. */
-  /** @param {(category: import('../../types').ModelCategory) => boolean} [acceptCategory] @returns {import('../../types').GardenItem[]} */
+  /** @param {number} x @param {number} z @param {number} radius @param {(category: import('../../types').ModelCategory) => boolean} [acceptCategory] @returns {import('../../types').GardenItem[]} */
   query(x, z, radius, acceptCategory) {
     const found = [], radiusSquared = radius * radius;
     for (const modelName in this.pools) {

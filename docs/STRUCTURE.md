@@ -13,7 +13,7 @@ styles and icons still live in `index.html` and `icons.js`; see "Refactor plan" 
 
 ```
 index.html              the page: markup, styles, import map for three.js
-jsconfig.json           type checking of the JavaScript (editors and `npx tsc -p jsconfig.json`)
+jsconfig.json           strict type checking of the JavaScript (editors and `npx tsc -p jsconfig.json`)
 src/
   main.js               entry point: load, build, start
   types.d.ts            the shapes of the data shared between modules (types only)
@@ -71,7 +71,8 @@ Nothing else belongs here.
 ### `src/types.d.ts`
 
 The shared data shapes: `GardenItem`, `PoolItem`, `ModelDefinition`, `Firefly`, `GlowLight`, `Environment`,
-`BrushSettings`, `Tool`, `Control`, `Brush`, `UndoRecord`, `SavedGarden`, `BurstLook`. Types only: the browser never
+`BrushSettings`, `Tool`, `Control`, `Brush`, `UndoRecord`, `SavedGarden`, `BurstLook`, `LoadedModel`, `ModelPart`,
+`FoliageShaderOptions`. Types only: the browser never
 loads it. JavaScript refers to them from JSDoc (`/** @type {import('../types').GardenItem} */`). A new setting, item
 field or control kind is declared here first.
 
@@ -88,11 +89,12 @@ field or control kind is declared here first.
 
 | File | Responsible for |
 | --- | --- |
+| `dom.js` | `elementById()`: an element of `index.html`, or an error at start-up when the page has none. |
 | `renderer.js` | The WebGL renderer, canvas, scene, camera, orbit controls and the current pixel ratio (`view`). |
 | `postprocessing.js` | The effect composer: bloom, light shafts, tilt-shift. `renderFrame()` draws a frame; `effects` holds what adaptive quality has switched off. |
 | `quality.js` | `resize()` and `adaptQuality()`: render resolution follows the window and steps down when frames stay slow. |
 | `frameLoop.js` | `frame(now)`: everything that happens once per frame, in order. Read this to see how the parts fit together. |
-| `state.js` | What the player has set: `environment` (time, season, weather, wind, volumes), `brushSettings` (per tool), `editing` (tool in hand, painting or not) and `savedGarden` (the save read at start-up). |
+| `state.js` | What the player has set: `environment` (time, season, weather, wind, volumes), `brushSettings` (per tool), `editing` (tool in hand, painting or not) and `savedGarden` (the save read at start-up). `brushSettingsOf(toolId)` and `settingsEditedBy(tool)` give the settings of whichever tool is in hand. |
 | `random.js` | `randomBetween`, `pickOne`, `randomVariant`. |
 
 ### `src/world/`: the scene
@@ -151,7 +153,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | File | Responsible for |
 | --- | --- |
-| `gardenAudio.js` | `GardenAudio` and its one instance `audio`: generative music, weather ambience, brush sounds, thunder. All synthesized. |
+| `gardenAudio.js` | `GardenAudio` and its one instance `audio`: generative music, weather ambience, brush sounds, thunder. All synthesized. The Web Audio nodes live in one `AudioGraph`, built on the first click. |
 
 ### `src/ui/`: the interface
 
@@ -182,7 +184,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `vendor/three/` | three.js r170, vendored. |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
-| `jsconfig.json` | Turns on type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |
+| `jsconfig.json` | Turns on strict type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |
 | `docs/GDD.md` | Game design document: vision, systems, milestones, decision log. |
 | `docs/STRUCTURE.md` | This file. |
 | `docs/poc/` | The original single-file prototype. |
@@ -214,9 +216,10 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 - **Named exports only**, no default exports.
 - **No properties added to objects on the fly.** Declare a class's fields in its constructor. (This is
   what the coming TypeScript migration needs most.)
-- **Types where data crosses a module boundary.** Shared shapes live in `src/types.d.ts`; exported collections,
-  class fields that start as `null` or `[]`, and functions taking those shapes say so in JSDoc. Local variables and
-  obvious number parameters need no annotation. The type check must stay clean.
+- **Strict types.** Every parameter has a type (`@param` in JSDoc); shared shapes live in `src/types.d.ts`; a value
+  that can be `null` is typed so and handled. Local variables need no annotation: the checker infers them. Do not
+  silence an error with `any`: the few `any` casts in the code each carry a comment or an obvious reason. The type
+  check must stay clean.
 - **Comments say why**, not what. Documentation and comments are in English.
 - **Tunable numbers go in `config/tuning.js`**; other magic numbers get a named constant at the top of
   their file.
@@ -271,7 +274,7 @@ Notes written before 20 December 2026 also use names that have since been replac
 | Environment `sunAz`, `auto`, `windDir` | `sunAzimuth`, `dayCycle`, `windDirection` |
 | Particle burst `{ col, col2, up, grav }` | `{ colour, endColour, lift, gravity }` |
 | `H_UP`, `H_DOWN`, `terrain.cells()`, `terrain.pins()` | `MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`, `terrain.forEachCell()`, `terrain.updateHeightLimits()` |
-| Audio: `ctx`, `vol`, `tone()`, `schedule()`, `fall` | `context`, `volumes`, `playTone()`, `scheduleMusic()`, `waterfall` |
+| Audio: `ctx`, `vol`, `tone()`, `schedule()`, `fall` | `graph.context`, `volumes`, `playTone()`, `scheduleMusic()`, `graph.waterfall` |
 | `window.brushGarden` keys `fx`, `falls`, `drifts`, `breeze`, `env`, `tilt`, `shafts`, `BRUSH` | `particles`, `waterfalls`, `snowdrifts`, `pointerTrail`, `environment`, `tiltShift`, `lightShafts`, `brushes` |
 
 Still short on purpose: GLSL code and its uniform names (`uTime`, `uWind`, ...), and loop counters and coordinates
@@ -283,9 +286,8 @@ in tight maths.
 2. **Names** (done): full names for classes, fields, garden items, tool settings and model definitions; the placed
    lights moved out of `sky.js` into `world/sky/lights.js`; save format 2 with conversion of older saves. The table
    "Old names" above lists what changed.
-3. **Types** (done): `jsconfig.json` with type checking (not strict), the shared shapes in `src/types.d.ts`, JSDoc
-   where data crosses a module boundary; full names inside `gardenAudio.js` and `terrain.js`. Strict checking is left
-   for the TypeScript migration.
+3. **Types** (done): `jsconfig.json` with strict type checking, the shared shapes in `src/types.d.ts`, JSDoc types on
+   every parameter; full names inside `gardenAudio.js` and `terrain.js`.
 4. **Interface**: CSS out of `index.html` into `styles/tokens.css` and `styles/interface.css`; icons
    as files in `assets/icons/`.
 5. **Documentation**: bring the README and the GDD fully in line.

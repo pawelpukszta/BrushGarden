@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.24 (20 December 2026). Living document: update it together with the code.
+Version 0.25 (20 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -193,7 +193,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Modules | Plain ES modules, import map to `vendor/three`, no bundler. The layout and what each file is responsible for: `docs/STRUCTURE.md` (keep it in step with every structural change) |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
-| Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, not strict); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
+| Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, strict mode); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
 | Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
@@ -615,12 +615,13 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   classes and their fields), both with no change in behaviour. Then types: `jsconfig.json` turns on
   type checking of the JavaScript, with the shared shapes in `src/types.d.ts`. Next: the interface
   (styles and icons as files). TypeScript is planned for the near future; the code is being shaped for it.
-- **How strict the type check is, and why:** not strict. The project passes with no errors at that
-  level; strict mode reports about 370 more, nearly all parameters without a declared type. Pros of
-  stopping here: the shapes that matter are checked (a misspelt setting or item field is an error) and
-  the code is not buried under JSDoc on every parameter. Cons: untyped parameters are unchecked, and
-  `null` mistakes are not caught. Long term: the TypeScript migration is the place to go strict, where
-  a parameter type costs a few characters instead of a comment line.
+- **Strict type checking** (the author asked for it on 20 December, right after the first, non-strict
+  pass): every parameter has a declared type and `null` has to be handled. Pros: a misspelt field, a
+  wrong argument or a forgotten `null` is an error in the editor, and the move to TypeScript becomes a
+  change of syntax, not of substance. Cons: a JSDoc line on most functions; a handful of deliberate
+  `any` casts remain where a value is built in two steps or the browser API is not in the standard
+  types (`world`, the two settings objects, `performance.memory`, `webkitAudioContext`). Long term:
+  in TypeScript the same types cost a few characters each and the casts can become proper types.
 - **What the renaming cost:** the save format went to version 2 (settings and lights are stored under
   their new names). Old saves are converted on load, but a save written by the new code is not read by
   an older build: going back to an older commit starts with the starter garden.

@@ -7,6 +7,7 @@ import { SAVE_VERSION } from './saveMigration.js';
 
 const SAVE_DELAY_MS = 1200;
 const HEIGHT_STEPS_PER_UNIT = 500; // terrain heights are stored as whole numbers of 2 mm
+/** @param {number} value */
 const round3 = (value) => Math.round(value * 1000) / 1000;
 let saveTimer = 0;
 
@@ -22,6 +23,7 @@ export function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const { garden, island, lights } = world;
+    /** @type {Record<string, number[][]>} */
     const items = {};
     for (const item of garden.all()) {
       (items[item.model] ??= []).push([round3(item.x), round3(item.z), round3(item.rotation), round3(item.scale), round3(item.scaleY), item.tint ?? -1, round3(item.fullness ?? 1)]);
@@ -52,6 +54,7 @@ export function restoreGarden(saved) {
 /**
  * Store an island size together with an empty garden. The island is built at load (config/island.js), so the caller
  * reloads the page afterwards. Throws when the browser refuses to store.
+ * @param {string} size an index into ISLAND_SIZES, as text
  */
 export function saveEmptyIslandOfSize(size) {
   clearTimeout(saveTimer);

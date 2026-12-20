@@ -9,6 +9,7 @@
 export const MODELS = {};
 /** @param {string[]} names @param {Partial<import('../types').ModelDefinition> & { category: import('../types').ModelCategory }} definition */
 const define = (names, definition) => names.forEach((name) => (MODELS[name] = { scale: 1, wind: 'none', flex: 0, ...definition }));
+/** @param {string} baseName @param {number} count */
 const numbered = (baseName, count) => Array.from({ length: count }, (_, i) => `${baseName}_${i + 1}`);
 
 define(['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall'],

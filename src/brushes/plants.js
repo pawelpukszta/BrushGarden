@@ -10,7 +10,7 @@ export const plantBrush = {
   step(position, settings) {
     if (!canGrow(position.x, position.z)) return;
     const next = takeNext('plant', settings), scale = settings.size * (next ? next.sizeFactor : randomBetween(0.85, 1.15));
-    const single = () => place(next.model, position.x, position.z, scale, { rotation: next.rotation });
+    const single = () => { if (next) place(next.model, position.x, position.z, scale, { rotation: next.rotation }); };
     // by settings.kind: bush, flowering bush, fern, clover, leafy plant, mushrooms
     [single, single, single,
       () => scatter(position, 0.4 * settings.size, 4, (x, z) => place(randomVariant('Clover', 2), x, z, scale)),

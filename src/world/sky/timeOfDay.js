@@ -5,7 +5,8 @@ import { world } from '../world.js';
 import { scheduleSave } from '../../persistence/save.js';
 
 const GLIDE_SECONDS = 1.8;
-let glide = null; // { from, span, progress }
+/** @type {{ from: number, span: number, progress: number } | null} hours, and progress 0..1 */
+let glide = null;
 
 export function toggleDayNight() {
   environment.dayCycle = false;
@@ -16,7 +17,7 @@ export function toggleDayNight() {
 /** The player moved the time slider: their value wins. */
 export function cancelTimeGlide() { glide = null; }
 
-/** Per frame. Returns true while the time of day is gliding. */
+/** Per frame. Returns true while the time of day is gliding. @param {number} dt */
 export function updateTimeGlide(dt) {
   if (!glide) return false;
   glide.progress = Math.min(1, glide.progress + dt / GLIDE_SECONDS);

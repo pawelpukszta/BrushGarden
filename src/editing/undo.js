@@ -14,10 +14,10 @@ const MAX_UNDO_STEPS = 25;
 /** @type {{ current: import('../types').UndoRecord | null, stack: import('../types').UndoRecord[] }} */
 export const history = { current: null, stack: [] };
 
-/** @param {import('../types').UndoLayer[]} layers */
-/** Start a record. layers: what the brush may overwrite ('dirt', 'water', 'height', 'lights'), saved up front. */
+/** Start a record. @param {import('../types').UndoLayer[]} layers what the brush may overwrite, saved up front */
 export function beginRecord(layers) {
   const { island, lights } = world;
+  /** @type {import('../types').UndoRecord} */
   const record = { added: [], removed: [] };
   if (layers.includes('dirt')) record.dirt = island.dirt.snapshot();
   if (layers.includes('water')) record.water = island.water.snapshot();
@@ -26,9 +26,9 @@ export function beginRecord(layers) {
   history.current = record;
 }
 
-/** Close the record; keep: false drops it (the stroke never touched the island). */
+/** Close the record; keep: false drops it (the stroke never touched the island). @param {boolean} keep */
 export function endRecord(keep) {
-  if (keep) {
+  if (keep && history.current) {
     history.stack.push(history.current);
     if (history.stack.length > MAX_UNDO_STEPS) history.stack.shift();
   }

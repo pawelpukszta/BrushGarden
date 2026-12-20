@@ -1,20 +1,28 @@
 // The small floating panel with a tool's controls (sliders, colour dots, toggles, buttons), built from config/tools.js.
-import { brushSettings, environment } from '../core/state.js';
+import { elementById } from '../core/dom.js';
+import { settingsEditedBy } from '../core/state.js';
 
-const panel = document.getElementById('panel');
+/** @typedef {import('../types').Tool} Tool */
+/** @typedef {import('../types').Control} Control */
+/** @typedef {{ onSettingChanged: (tool: Tool, key: string, value: number | boolean) => void, onButton: (key: string) => void }} PanelHandlers */
+
+const panel = elementById('panel');
+/** @type {Tool | null} */
 let shownTool = null;
-let handlers = { onSettingChanged: (tool, key, value) => {}, onButton: (key) => {} };
+/** @type {PanelHandlers} */
+let handlers = { onSettingChanged() {}, onButton() {} };
 
-/** handlers: onSettingChanged(tool, key, value) and onButton(key). */
+/** @param {PanelHandlers} panelHandlers */
 export function initToolPanel(panelHandlers) { handlers = panelHandlers; }
 
-const valueOf = (tool, control) => (tool.editsEnvironment ? environment : brushSettings[tool.id])[control.key];
+/** The current value of the setting a control edits. @param {Tool} tool @param {Control} control */
+const valueOf = (tool, control) => settingsEditedBy(tool)[control.key];
 
-/** Show the controls of `tool`, centred above `anchor` (its toolbar button). */
+/** Show the controls of `tool`, centred above `anchor` (its toolbar button). @param {Tool} tool @param {HTMLElement} anchor */
 export function showToolPanel(tool, anchor) {
   shownTool = tool;
   panel.innerHTML = '';
-  for (const control of tool.controls) {
+  for (const control of tool.controls ?? []) {
     const row = document.createElement('div');
     row.className = 'row';
     row.innerHTML = `<span>${control.label}</span>`;
@@ -70,7 +78,7 @@ export function hideToolPanel() {
 export function refreshToolPanel() {
   if (!shownTool) return;
   for (const slider of panel.querySelectorAll('input')) {
-    const control = shownTool.controls.find((candidate) => candidate.key === slider.dataset.key);
-    if (document.activeElement !== slider) slider.value = valueOf(shownTool, control);
+    const control = shownTool.controls?.find((candidate) => candidate.key === slider.dataset.key);
+    if (control && document.activeElement !== slider) slider.value = valueOf(shownTool, control);
   }
 }

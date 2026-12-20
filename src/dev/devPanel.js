@@ -4,13 +4,19 @@
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES } from '../config/island.js';
 import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING } from '../config/tuning.js';
 
-const formatCount = (value) => Math.round(value).toLocaleString('en-US');
+const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
 const jsHeap = () => /** @type {any} */ (performance).memory; // Chrome and Edge only, not in the standard types
 const REFRESH_SECONDS = 0.5; // the meters show averages over this long
 
 /**
  * Builds the panel and returns the frame timer the frame loop calls: { begin(), end(frameSeconds) }.
- * quality: () => ({ pixelRatio, bloom, tiltShift, lightShafts }), what adaptive quality has left switched on.
+ * @param {object} game
+ * @param {import('three').WebGLRenderer} game.renderer
+ * @param {import('../world/garden/garden.js').Garden} game.garden
+ * @param {import('../world/sky/sky.js').Sky} game.sky
+ * @param {import('../world/sky/lights.js').PlacedLights} game.lights
+ * @param {import('../world/effects/waterfalls.js').Waterfalls} game.waterfalls
+ * @param {() => { pixelRatio: number, bloom: boolean, tiltShift: boolean, lightShafts: boolean }} game.quality what adaptive quality has left switched on
  */
 export function createDevPanel({ renderer, garden, sky, lights, waterfalls, quality }) {
   const info = renderer.info;
@@ -41,7 +47,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       'Size of the rendered image. The game lowers the pixel ratio by itself when frames stay slow.'],
     ['Effects', () => `tilt-shift ${quality().tiltShift ? 'on' : 'off'}, bloom ${quality().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}, light shafts ${quality().lightShafts ? 'on' : 'off'}`,
       'The three most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
-    ['GPU resources', () => `${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs.length} shaders`,
+    ['GPU resources', () => `${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs?.length ?? 0} shaders`,
       'Objects kept in GPU memory. These should stay flat while you paint; steady growth means a leak.'],
     ['JS memory', () => (jsHeap() ? `${(jsHeap().usedJSHeapSize / 1048576).toFixed(0)} MB` : 'not available in this browser'),
       'JavaScript heap in use (Chrome and Edge only). Undo snapshots and the item list live here.'],
@@ -54,22 +60,27 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
     + meters.map(([label, , note]) => `<div><b>${label}</b><output></output><p>${note}</p></div>`).join('');
 
   // --- live tuning: sliders write straight into the values the game reads; they survive a reload so you can iterate
-  /** table: a *_TUNING table from config/tuning.js; values: the object the game reads; storageKey: where the changes are kept. */
+  /**
+   * @param {string} title @param {string} storageKey where the changes are kept
+   * @param {Record<string, (string | number)[]>} table a *_TUNING table from config/tuning.js
+   * @param {Record<string, number>} values the object the game reads
+   */
   const addTuningSection = (title, storageKey, table, values) => {
-    try { Object.assign(values, JSON.parse(localStorage.getItem(storageKey))); } catch { /* nothing stored */ }
+    try { Object.assign(values, JSON.parse(localStorage.getItem(storageKey) ?? 'null')); } catch { /* nothing stored */ }
     const section = document.createElement('section');
     const json = document.createElement('textarea'); // the current values, ready to copy into config/tuning.js
     const showJson = () => { json.value = JSON.stringify(values); };
+    /** @type {(() => void)[]} */
     const resets = [];
     section.innerHTML = `<h2>${title} <small>changes apply at once</small></h2>`;
     for (const [name, [defaultValue, min, max, note]] of Object.entries(table)) {
       const row = document.createElement('div');
       row.innerHTML = `<b>${name}</b><span><input type="range" min="${min}" max="${max}" step="any" aria-label="${name}"><output class="tune"></output></span><p>${note}</p>`;
-      const input = row.querySelector('input'), readout = row.querySelector('output');
-      const setValue = (value) => { values[name] = value; input.value = value; readout.textContent = (+value).toFixed(2); };
+      const input = /** @type {HTMLInputElement} */ (row.querySelector('input')), readout = /** @type {HTMLOutputElement} */ (row.querySelector('output'));
+      const setValue = (/** @type {number} */ value) => { values[name] = value; input.value = String(value); readout.textContent = value.toFixed(2); };
       setValue(values[name]);
       input.oninput = () => { setValue(+input.value); localStorage.setItem(storageKey, JSON.stringify(values)); showJson(); };
-      resets.push(() => setValue(defaultValue));
+      resets.push(() => setValue(+defaultValue));
       section.append(row);
     }
     const resetButton = document.createElement('button');
@@ -104,6 +115,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
     /** Call at the start of every frame, before rendering. */
     begin() { info.reset(); },
     /** Call after rendering, with the unclamped frame time in seconds. */
+    /** @param {number} frameSeconds */
     end(frameSeconds) {
       frameCount++; elapsed += frameSeconds; worstFrame = Math.max(worstFrame, frameSeconds);
       if (elapsed < REFRESH_SECONDS) return;

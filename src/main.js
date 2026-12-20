@@ -1,4 +1,5 @@
 // Entry point: loads the models, builds the world and the interface, then starts the frame loop.
+import { elementById } from './core/dom.js';
 import { renderer, controls, view } from './core/renderer.js';
 import { effects, tiltShift, lightShafts } from './core/postprocessing.js';
 import { resize } from './core/quality.js';
@@ -15,10 +16,10 @@ import { plantStarterGarden } from './persistence/starterGarden.js';
 import { initInterface } from './ui/interface.js';
 import { createDevPanel } from './dev/devPanel.js';
 
-const startButton = /** @type {HTMLButtonElement} */ (document.getElementById('start'));
+const startButton = /** @type {HTMLButtonElement} */ (elementById('start'));
 const paused = new URLSearchParams(location.search).has('paused'); // test hook: drive frames by hand
 
-loadModels((fraction) => { document.getElementById('progress').style.width = `${fraction * 100}%`; }).then(() => {
+loadModels((fraction) => { elementById('progress').style.width = `${fraction * 100}%`; }).then(() => {
   createWorld();
   resize();
   addEventListener('resize', resize);
@@ -43,5 +44,5 @@ loadModels((fraction) => { document.getElementById('progress').style.width = `${
 
 startButton.onclick = () => {
   audio.start();
-  document.getElementById('intro').classList.add('gone');
+  elementById('intro').classList.add('gone');
 };

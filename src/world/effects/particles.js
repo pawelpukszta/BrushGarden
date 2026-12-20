@@ -15,6 +15,7 @@ const STREAK_RIBBONS = 12, STREAK_SEGMENTS = 24;
 const WHITE = new THREE.Color(1, 1, 1);
 
 export class Particles {
+  /** @param {THREE.Scene} scene */
   constructor(scene) {
     /** Uniform shared with every point-sprite shader: device pixels per world unit at distance 1 (set in resize). */
     this.pointScale = { value: 500 };
@@ -184,6 +185,7 @@ export class Particles {
     this.addPoints(scene, insectGeometry, this.insectMaterial, 3);
   }
 
+  /** @param {THREE.Scene} scene @param {THREE.BufferGeometry} geometry @param {THREE.Material} material @param {number} renderOrder */
   addPoints(scene, geometry, material, renderOrder) {
     const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;
@@ -191,6 +193,7 @@ export class Particles {
     scene.add(points);
   }
 
+  /** @param {THREE.WebGLRenderer} renderer @param {THREE.PerspectiveCamera} camera */
   resize(renderer, camera) {
     // world size -> device pixels for gl_PointSize (divided by view depth in the shaders)
     this.pointScale.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -201,6 +204,7 @@ export class Particles {
    * look: { colour, endColour?: colour to fade to, leaf?: a tumbling square that shrinks, speed: sideways, lift: upward speed,
    *         life: seconds, gravity, size, drift?: { x, y } extra velocity along x and z (the wind) }
    * @param {import('../../types').BurstLook} look
+   * @param {number} x @param {number} y @param {number} z @param {number} count
    */
   burst(x, y, z, count, look) {
     const colour = new THREE.Color(look.colour), endColour = new THREE.Color(look.endColour ?? look.colour), now = sharedUniforms.uTime.value;
@@ -215,7 +219,7 @@ export class Particles {
     this.burstPositions.needsUpdate = this.burstVelocities.needsUpdate = this.burstColours.needsUpdate = this.burstEndColours.needsUpdate = this.burstInfo.needsUpdate = true;
   }
 
-  /** Per frame: tint and tune the effects. sky: Sky, lights: PlacedLights (moths circle the glow lights). */
+  /** Per frame: tint and tune the effects. sky: Sky, lights: PlacedLights (moths circle the glow lights). @param {import('../sky/sky.js').Sky} sky @param {import('../sky/lights.js').PlacedLights} lights */
   update(sky, lights) {
     this.cloudMaterial.uniforms.uCol.value.copy(sky.skyBottomColour).lerp(WHITE, 0.55 - 0.45 * sky.night);
     const streak = this.streaks.material.uniforms;

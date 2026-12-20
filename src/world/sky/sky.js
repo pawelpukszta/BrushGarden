@@ -12,7 +12,7 @@ const PRECIPITATION_PARTICLES = 3500;
 const DAY_CYCLE_SECONDS = 240; // the automatic day cycle: one full day every 4 minutes
 const SEASON_EASE = 1.8;       // per second: a season change dissolves in over a couple of seconds
 
-const colour = (hex) => new THREE.Color(hex);
+const colour = (/** @type {number} */ hex) => new THREE.Color(hex);
 const OVERCAST = colour(0x7d8296), LIGHTNING_WHITE = colour(0xdfe6ff);
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 
@@ -36,7 +36,7 @@ const SEASONS = [
 ];
 
 /** One soft pulse of a lightning flash: an 80 ms rise, then a quick decay. */
-const flashPulse = (seconds) => (seconds > 0 ? Math.min(1, seconds / 0.08) * Math.exp(-seconds * 7) : 0);
+const flashPulse = (/** @type {number} */ seconds) => (seconds > 0 ? Math.min(1, seconds / 0.08) * Math.exp(-seconds * 7) : 0);
 
 export class Sky {
   /** @param {THREE.Scene} scene @param {THREE.WebGLRenderer} renderer @param {import('../island/island.js').Island} island @param {import('../../types').Environment} environment */
@@ -153,12 +153,13 @@ export class Sky {
     this.update(0, true);
   }
 
+  /** @param {THREE.WebGLRenderer} renderer */
   resize(renderer) {
     // point sprites are sized in device pixels
     this.precipitationMaterial.uniforms.uScale.value = renderer.domElement.height * 0.5 * 0.2;
   }
 
-  /** Per frame. snap: jump to the chosen season instead of easing towards it. */
+  /** Per frame. snap: jump to the chosen season instead of easing towards it. @param {number} dt @param {boolean} [snap] */
   update(dt, snap = false) {
     const environment = this.environment, dome = this.dome.material.uniforms;
     if (environment.dayCycle) environment.time = (environment.time + dt * 24 / DAY_CYCLE_SECONDS) % 24;
@@ -255,7 +256,7 @@ export class Sky {
     this.precipitation.geometry.setDrawRange(0, count | 0);
   }
 
-  /** Work out the weather in effect: the player's choice, or what the living weather has arrived at. */
+  /** Work out the weather in effect: the player's choice, or what the living weather has arrived at. @param {number} dt */
   updateWeatherInEffect(dt) {
     const environment = this.environment;
     this.weather = environment.weather;
@@ -270,7 +271,7 @@ export class Sky {
     this.weatherStrength = (wet || misty) * environment.intensity;
   }
 
-  /** Thunderstorm: in heavy rain lightning strikes from a random side (two soft pulses, no hard flicker) and thunder follows. */
+  /** Thunderstorm: in heavy rain lightning strikes from a random side (two soft pulses, no hard flicker) and thunder follows. @param {number} dt */
   updateLightning(dt) {
     const now = sharedUniforms.uTime.value;
     if (this.weather === WEATHER_TYPE.RAIN && this.weatherStrength >= STORM.from && (this.secondsToLightning -= dt) <= 0) {

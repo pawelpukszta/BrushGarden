@@ -5,11 +5,11 @@
 // Tools with `editsEnvironment` change the shared environment (core/state.js) instead of a brush's own settings
 // and do not replace the brush in hand. Tools with `action` do one thing when clicked and have no panel.
 /** @typedef {import('../types').Control} Control */
-/** @returns {Control} */
+/** @param {string} key @param {string} label @param {number} min @param {number} max @param {number} value @returns {Control} */
 const slider = (key, label, min, max, value) => ({ type: 'slider', key, label, min, max, value });
-/** @returns {Control} */
+/** @param {string} key @param {string} label @param {{ colour: string, title?: string }[]} options @param {number} [value] @returns {Control} */
 const dots = (key, label, options, value = 0) => ({ type: 'dots', key, label, options, value });
-/** One dot of a dots control: its CSS colour and the name shown on hover. */
+/** One dot of a dots control: its CSS colour and the name shown on hover. @param {string} colour @param {string} [title] */
 const option = (colour, title) => ({ colour, title });
 
 /** Values of the Season and Weather controls below (the index of the chosen dot). */
@@ -19,6 +19,7 @@ export const WEATHER_TYPE = { CLEAR: 0, RAIN: 1, SNOW: 2, MIST: 3, CHANGING: 4 }
 export const LEAF_COLOURS = [0x5c9a2e, 0x9dc03a, 0x2f7a4a, 0xd9a441];
 export const FLOWER_COLOURS = [0xffffff, 0xf2a6c8, 0x9b7bea, 0xffd84a, 0xf0563c];
 export const GLOW_COLOURS = [0xffb45e, 0xff8fc0, 0x7fe0ff, 0xa8ff8a];
+/** @param {number[]} colours */
 const swatches = (colours) => colours.map((colour) => option('#' + colour.toString(16).padStart(6, '0')));
 
 /** @type {import('../types').Tool[]} */

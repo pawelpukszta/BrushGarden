@@ -1,6 +1,8 @@
 // Toolbar icons, one per tool id (config/tools.js), drawn on a 24 x 24 grid.
 
+/** @param {string} body SVG markup */
 const I = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="#2b2646" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+/** @type {Record<string, string>} SVG markup by tool id, plus 'day' and 'night' for the day / night button */
 export const ICONS = {
   grass: I('<path fill="#b6e36a" d="M4 20c0-6 1-9 3-12 0 4 1 8 2 12zM9 20c0-7 1-12 3-16 1 4 2 9 2 16zM14 20c1-5 2-8 5-11-1 4-1 7 0 11z"/>'),
   flower: I('<path d="M12 22v-8"/><g fill="#fff"><circle cx="12" cy="5.5" r="2.6"/><circle cx="7.6" cy="8.8" r="2.6"/><circle cx="16.4" cy="8.8" r="2.6"/><circle cx="9.2" cy="13.6" r="2.6"/><circle cx="14.8" cy="13.6" r="2.6"/></g><circle cx="12" cy="10" r="2.2" fill="#ffd84a"/>'),

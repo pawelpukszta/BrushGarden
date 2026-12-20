@@ -8,7 +8,15 @@ const NO_POP_IN = -10; // a birth time far in the past: the instance appears at 
 const placement = new THREE.Object3D(); // scratch object for composing an instance matrix
 const colour = new THREE.Color();
 
+/** A per-instance buffer for `capacity` instances, starting with the contents of `old` if given. @param {number} capacity @param {number} itemSize @param {THREE.InstancedBufferAttribute} [old] */
+function instanceAttribute(capacity, itemSize, old) {
+  const attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity * itemSize), itemSize);
+  if (old) attribute.array.set(old.array);
+  return attribute;
+}
+
 export class Pool {
+  /** @param {string} modelName a key of MODELS @param {THREE.Scene} scene */
   constructor(modelName, scene) {
     this.model = models[modelName];
     this.scene = scene;
@@ -18,28 +26,25 @@ export class Pool {
     this.meshes = [];
     /** @type {THREE.BufferGeometry[]} */
     this.geometries = [];
-    this.capacity = 0;
+    this.capacity = INITIAL_CAPACITY;
     // per-instance buffers, shared by the meshes of all parts
-    /** @type {THREE.InstancedBufferAttribute} 4 x 4 transform */
-    this.matrices = null;
-    /** @type {THREE.InstancedBufferAttribute} aInst: birth time, fullness, random seed, unused */
-    this.instanceData = null;
-    /** @type {THREE.InstancedBufferAttribute} aTint: rgb */
-    this.tints = null;
-    this.resize(INITIAL_CAPACITY);
+    this.matrices = instanceAttribute(this.capacity, 16);    // 4 x 4 transform
+    this.instanceData = instanceAttribute(this.capacity, 4); // aInst: birth time, fullness, random seed, unused
+    this.tints = instanceAttribute(this.capacity, 3);        // aTint: rgb
+    this.buildMeshes();
   }
 
-  /** Make room for `capacity` instances: larger buffers, and new meshes that use them. */
+  /** Make room for `capacity` instances: larger buffers, and new meshes that use them. @param {number} capacity */
   resize(capacity) {
-    const enlarged = (old, itemSize) => {
-      const attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity * itemSize), itemSize);
-      if (old) attribute.array.set(old.array);
-      return attribute;
-    };
     this.capacity = capacity;
-    this.matrices = enlarged(this.matrices, 16);
-    this.instanceData = enlarged(this.instanceData, 4);
-    this.tints = enlarged(this.tints, 3);
+    this.matrices = instanceAttribute(capacity, 16, this.matrices);
+    this.instanceData = instanceAttribute(capacity, 4, this.instanceData);
+    this.tints = instanceAttribute(capacity, 3, this.tints);
+    this.buildMeshes();
+  }
+
+  /** One InstancedMesh per model part, all reading the per-instance buffers. Replaces the meshes built before. */
+  buildMeshes() {
     for (const mesh of this.meshes) this.scene.remove(mesh);
     for (const geometry of this.geometries) geometry.dispose();
     this.geometries = [];
@@ -50,7 +55,7 @@ export class Pool {
       for (const name in part.geometry.attributes) geometry.setAttribute(name, part.geometry.attributes[name]);
       geometry.setAttribute('aInst', this.instanceData).setAttribute('aTint', this.tints);
       this.geometries.push(geometry);
-      const mesh = new THREE.InstancedMesh(geometry, part.material, capacity);
+      const mesh = new THREE.InstancedMesh(geometry, part.material, this.capacity);
       mesh.instanceMatrix = this.matrices;
       mesh.count = this.items.length;
       mesh.frustumCulled = false; // the whole island is always on screen
@@ -62,7 +67,7 @@ export class Pool {
     });
   }
 
-  /** Write an item into slot `index` of the buffers. birthTime starts its pop-in animation. @param {import('../../types').PoolItem} item */
+  /** Write an item into slot `index` of the buffers. @param {number} index @param {import('../../types').PoolItem} item @param {number} birthTime starts its pop-in animation */
   write(index, item, birthTime) {
     placement.position.set(item.x, item.y || 0, item.z);
     placement.rotation.set(0, item.rotation, 0);
@@ -73,9 +78,9 @@ export class Pool {
     colour.set(item.tint ?? this.model.definition.tint ?? 0xffffff).toArray(this.tints.array, index * 3);
   }
 
-  /** The ground under an item moved (terrain brush): only its height changes. */
+  /** The ground under an item moved (terrain brush): only its height changes. @param {import('../../types').PoolItem} item */
   lift(item) {
-    this.matrices.array[item.index * 16 + 13] = item.y;
+    this.matrices.array[/** @type {number} */ (item.index) * 16 + 13] = item.y ?? 0;
     this.matrices.needsUpdate = true;
   }
 
@@ -85,7 +90,7 @@ export class Pool {
     for (const mesh of this.meshes) mesh.count = this.items.length;
   }
 
-  /** popIn: play the pop-in animation (false for items restored from a save). Sets item.pool and item.index. @param {import('../../types').PoolItem} item */
+  /** popIn: play the pop-in animation (false for items restored from a save). Sets item.pool and item.index. @param {import('../../types').PoolItem} item @param {boolean} popIn */
   add(item, popIn) {
     if (this.items.length === this.capacity) this.resize(this.capacity * 2);
     item.index = this.items.length;
@@ -97,7 +102,7 @@ export class Pool {
 
   /** @param {import('../../types').PoolItem} item */
   remove(item) {
-    const index = item.index, last = this.items.pop();
+    const index = /** @type {number} */ (item.index), last = /** @type {import('../../types').PoolItem} */ (this.items.pop());
     if (last !== item) { // move the last instance into the hole
       this.items[index] = last;
       last.index = index;

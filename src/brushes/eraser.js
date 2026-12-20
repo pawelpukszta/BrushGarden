@@ -10,7 +10,7 @@ export const eraserBrush = {
     removeNear(position.x, position.z, settings.size);
     island.dirt.stamp(position.x, position.z, settings.size, false);
     island.water.stamp(position.x, position.z, settings.size, false);
-    const outOfReach = (light) => Math.hypot(light.x - position.x, light.z - position.z) > settings.size;
+    const outOfReach = (/** @type {import('../types').GroundPoint} */ light) => Math.hypot(light.x - position.x, light.z - position.z) > settings.size;
     lights.fireflies = lights.fireflies.filter(outOfReach);
     lights.glows = lights.glows.filter(outOfReach);
     lights.sync();

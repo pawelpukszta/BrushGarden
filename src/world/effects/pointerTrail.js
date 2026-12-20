@@ -12,7 +12,7 @@ import { sharedUniforms } from '../garden/foliageMaterial.js';
 
 const GRID = 128, CELL = (2 * MASK_HALF) / GRID; // cells per side, and the size of one in world units
 const TRACK_FADE_SECONDS_WITHOUT_SNOW = 0.5;
-const fieldTexture = (data, format) => {
+const fieldTexture = (/** @type {Uint8Array<ArrayBuffer>} */ data, /** @type {THREE.PixelFormat} */ format) => {
   const texture = new THREE.DataTexture(data, GRID, GRID, format);
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
@@ -38,6 +38,7 @@ export class PointerTrail {
    * Per frame. pointerOver: the pointer is over the island at (pointerX, pointerZ), moving with velocity
    * (velocityX, velocityZ) in units per second.
    * trackFillScale: multiplies the time tracks in snow take to fill in (below 1 = they vanish sooner).
+   * @param {number} dt @param {boolean} pointerOver @param {number} pointerX @param {number} pointerZ @param {number} velocityX @param {number} velocityZ @param {number} [trackFillScale]
    */
   update(dt, pointerOver, pointerX, pointerZ, velocityX, velocityZ, trackFillScale = 1) {
     const lean = this.lean, leanBytes = this.leanBytes, track = this.track, trackBytes = this.trackBytes;

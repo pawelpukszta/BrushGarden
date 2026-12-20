@@ -10,6 +10,7 @@ const hit = new THREE.Vector3();
 /**
  * Where the pointer ray first meets the ground, or null when it misses the island.
  * The result has y = 0 (brushes work in x and z) and is reused by the next call: clone it to keep it.
+ * @param {{ clientX: number, clientY: number }} pointerEvent
  */
 export function pickGround(pointerEvent) {
   const terrain = world.island.terrain, eye = camera.position;
@@ -19,7 +20,7 @@ export function pickGround(pointerEvent) {
   if (terrain.hilly) {
     // walk down the ray from the height of the tallest hill to the depth of the deepest hollow until it goes
     // underground, then halve that last step a few times: the first ground the ray meets, whatever the slope
-    const aboveGround = (along) => eye.y + hit.y * along > terrain.height(eye.x + hit.x * along, eye.z + hit.z * along);
+    const aboveGround = (/** @type {number} */ along) => eye.y + hit.y * along > terrain.height(eye.x + hit.x * along, eye.z + hit.z * along);
     let above = Math.max(0, (MAX_HILL_HEIGHT - eye.y) / hit.y); // the last point known to be above ground
     const step = ((-MAX_HOLLOW_DEPTH - eye.y) / hit.y - above) / 48;
     for (let i = 0; i < 48 && aboveGround(above + step); i++) above += step;

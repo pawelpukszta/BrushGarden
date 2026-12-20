@@ -20,11 +20,13 @@ const MAX_DRIFTS = OPEN_GROUND_DRIFTS + 200; // shortcut: at most 200 obstacles 
 const MAX_HEIGHT = 0.75;          // overlapping drifts saturate softly towards this height
 const REBUILD_EVERY_FRAMES = 10;
 // radius and height of the drift blown against a model of each category, per unit of the item's scale
+/** @type {Partial<Record<import('../../types').ModelCategory, number[]>>} */
 const BLOWN_DRIFT_SIZE = { tree: [0.95, 0.36], rock: [0.7, 0.26], plant: [0.65, 0.22] };
 /** A fixed pseudo-random number, 0..1, so the open-ground drifts lie in the same places every time. */
-const fixedRandom = (index, salt) => Math.abs(Math.sin(index * salt) * 43758.5453) % 1;
+const fixedRandom = (/** @type {number} */ index, /** @type {number} */ salt) => Math.abs(Math.sin(index * salt) * 43758.5453) % 1;
 
 export class Snowdrifts {
+  /** @param {THREE.Scene} scene @param {import('../island/island.js').Island} island @param {import('../garden/garden.js').Garden} garden */
   constructor(scene, island, garden) {
     this.garden = garden;
     this.builtForGardenVersion = -1;
@@ -77,10 +79,10 @@ export class Snowdrifts {
     scene.add(this.mesh);
   }
 
-  /** Add one drift to the height sum. blown: stretched along the wind (windX, windZ) instead of round. */
+  /** Add one drift to the height sum. blown: stretched along the wind (windX, windZ) instead of round. @param {number} x @param {number} z @param {number} radius @param {number} height @param {boolean} blown @param {number} seed @param {number} windX @param {number} windZ */
   addDrift(x, z, radius, height, blown, seed, windX, windZ) {
     const reach = radius * (blown ? 2.9 : 1.3), heightSum = this.heightSum;
-    const firstCell = (centre) => Math.max(0, Math.floor((centre - reach + MASK_HALF) / CELL)), lastCell = (centre) => Math.min(GRID - 1, Math.ceil((centre + reach + MASK_HALF) / CELL));
+    const firstCell = (/** @type {number} */ centre) => Math.max(0, Math.floor((centre - reach + MASK_HALF) / CELL)), lastCell = (/** @type {number} */ centre) => Math.min(GRID - 1, Math.ceil((centre + reach + MASK_HALF) / CELL));
     for (let row = firstCell(z); row <= lastCell(z); row++) {
       for (let column = firstCell(x); column <= lastCell(x); column++) {
         const cellX = (column + 0.5) * CELL - MASK_HALF, cellZ = (row + 0.5) * CELL - MASK_HALF, dx = cellX - x, dz = cellZ - z;

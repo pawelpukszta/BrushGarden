@@ -9,6 +9,7 @@ import { Mask } from './paintMask.js';
 import { Terrain } from './terrain.js';
 
 export class Island {
+  /** @param {THREE.Scene} scene */
   constructor(scene) {
     this.dirt = new Mask();
     this.water = new Mask();

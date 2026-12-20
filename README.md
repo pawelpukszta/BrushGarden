@@ -128,8 +128,8 @@ checks that the garden was restored and that the developer panel reports live nu
 
 ### Type check
 
-The code is JavaScript with types written as JSDoc; the shared shapes are in `src/types.d.ts`. Editors that read
-`jsconfig.json` (VS Code does) show type errors as you type. To check the whole project from the command line:
+The code is JavaScript with types written as JSDoc, checked in TypeScript's strict mode; the shared shapes are in
+`src/types.d.ts`. Editors that read `jsconfig.json` (VS Code does) show type errors as you type. To check the whole project from the command line:
 
 ```bash
 npm i --no-save typescript @types/three@0.170.0

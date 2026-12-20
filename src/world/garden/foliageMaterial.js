@@ -25,10 +25,10 @@ export const sharedUniforms = {
   uLeafDrop: { value: 0 },
   uGrassTint: { value: new THREE.Color(1, 1, 1) },
   // pointer trail (effects/pointerTrail.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
-  uField: { value: null },
+  uField: { value: /** @type {THREE.Texture | null} */ (null) },
   uBreeze: { value: new THREE.Vector4(0, 2, 1, 0.2) },
   // tracks in snow (effects/pointerTrail.js): how deep each spot is pressed, and how strongly that shows
-  uTrack: { value: null },
+  uTrack: { value: /** @type {THREE.Texture | null} */ (null) },
   uTrackDepth: { value: 0.8 },
   uSnowLook: { value: new THREE.Vector2(1, 1) }, // (caps, drifts) from SNOW
   // travelling wind: uGust = (gust, size, stretch, sway) from WIND; uGustPos = how far the gusts have travelled
@@ -204,6 +204,10 @@ vec3 nonPerturbedNormal = normal;
  *   kind: 'leaf' (tree crowns and bushes) | 'flower' | 'grad' (grass, stems: shaded from base to tip) | 'solid' (trunks, rocks),
  *   wind: 'grad' | 'height' | 'none', windHeight: height of the model, flex: how far it bends,
  *   grass, stone, tinted, evergreen, bush: flags, bloom: 0 none | 1 late bloomer | 2 ordinary flower }
+ * @template {THREE.Material} MaterialType
+ * @param {MaterialType} material
+ * @param {import('../../types').FoliageShaderOptions} options
+ * @returns {MaterialType}
  */
 export function applyFoliageShader(material, options) {
   const defines = [];

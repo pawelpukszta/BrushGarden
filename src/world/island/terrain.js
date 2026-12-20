@@ -48,8 +48,7 @@ export class Terrain {
     this.water = waterMask;
     this.ground = groundGeometry;
     this.heights = new Float32Array(CELL_COUNT); // one per cell, row by row along z
-    /** @type {Float32Array | null} per cell, 0..1: how far it may leave zero (see updateHeightLimits) */
-    this.heightLimits = null;
+    this.heightLimits = new Float32Array(CELL_COUNT); // per cell, 0..1: how far it may leave zero (see updateHeightLimits)
     this.limitsForWaterVersion = -1;
     this.hilly = false; // false while the top is still perfectly flat: lets callers skip terrain work
     /** The heights as a texture, for the snow sheet's shader. */
@@ -58,10 +57,10 @@ export class Terrain {
     this.heightMap.needsUpdate = true;
   }
 
-  /** Ground height at (x, z): bilinear, with the same texel centres the GPU uses for heightMap. */
+  /** Ground height at (x, z): bilinear, with the same texel centres the GPU uses for heightMap. @param {number} x @param {number} z */
   height(x, z) {
     if (!this.hilly) return 0;
-    const toGrid = (coordinate) => Math.min(Math.max((coordinate + MASK_HALF) / CELL - 0.5, 0), GRID - 1.001);
+    const toGrid = (/** @type {number} */ coordinate) => Math.min(Math.max((coordinate + MASK_HALF) / CELL - 0.5, 0), GRID - 1.001);
     const gridX = toGrid(x), gridZ = toGrid(z), column = gridX | 0, row = gridZ | 0, blendX = gridX - column, blendZ = gridZ - row;
     const heights = this.heights, cell = row * GRID + column;
     return (heights[cell] * (1 - blendX) + heights[cell + 1] * blendX) * (1 - blendZ)
@@ -70,18 +69,18 @@ export class Terrain {
 
   /**
    * Visit the cells within `radius` of (x, z), or every cell when radius is undefined.
+   * @param {number} x @param {number} z @param {number | undefined} radius
    * @param {(cell: number, cellX: number, cellZ: number) => void} visit cell: index into heights; cellX, cellZ: its centre
    */
   forEachCell(x, z, radius, visit) {
-    const all = radius === undefined;
-    const first = (centre) => (all ? 0 : Math.max(0, Math.floor((centre - radius + MASK_HALF) / CELL)));
-    const last = (centre) => (all ? GRID - 1 : Math.min(GRID - 1, Math.ceil((centre + radius + MASK_HALF) / CELL)));
+    const first = (/** @type {number} */ centre) => (radius === undefined ? 0 : Math.max(0, Math.floor((centre - radius + MASK_HALF) / CELL)));
+    const last = (/** @type {number} */ centre) => (radius === undefined ? GRID - 1 : Math.min(GRID - 1, Math.ceil((centre + radius + MASK_HALF) / CELL)));
     for (let row = first(z); row <= last(z); row++) {
       for (let column = first(x); column <= last(x); column++) visit(row * GRID + column, (column + 0.5) * CELL - MASK_HALF, (row + 0.5) * CELL - MASK_HALF);
     }
   }
 
-  /** One dab of the terrain brush at (x, z). amount: height added or removed at the centre; mode: a TERRAIN_MODE. */
+  /** One dab of the terrain brush at (x, z). amount: height added or removed at the centre; mode: a TERRAIN_MODE. @param {number} x @param {number} z @param {number} radius @param {number} amount @param {number} mode */
   sculpt(x, z, radius, amount, mode) {
     const heights = this.heights;
     this.hilly = true;
@@ -109,10 +108,10 @@ export class Terrain {
     for (let cell = 0; cell < CELL_COUNT; cell++) { hills[cell] = Math.max(heights[cell], 0); hollows[cell] = Math.min(heights[cell], 0); }
     if (mode === TERRAIN_MODE.RAISE) limitSlope(hills, -1);
     if (mode === TERRAIN_MODE.LOWER) limitSlope(hollows, 1);
-    this.updateHeightLimits();
+    const limits = this.updateHeightLimits();
     for (let cell = 0; cell < CELL_COUNT; cell++) {
-      hills[cell] = Math.min(hills[cell], MAX_HILL_HEIGHT * this.heightLimits[cell]);
-      hollows[cell] = Math.max(hollows[cell], -MAX_HOLLOW_DEPTH * this.heightLimits[cell]);
+      hills[cell] = Math.min(hills[cell], MAX_HILL_HEIGHT * limits[cell]);
+      hollows[cell] = Math.max(hollows[cell], -MAX_HOLLOW_DEPTH * limits[cell]);
     }
     limitSlope(hills, 1);
     limitSlope(hollows, -1);
@@ -120,14 +119,14 @@ export class Terrain {
     this.refresh();
   }
 
-  /** heightLimits: how far each cell may leave zero, 0..1 (0 at the rim and under water). Rebuilt only when the water mask has changed. */
+  /** How far each cell may leave zero, 0..1 (0 at the rim and under water). Rebuilt only when the water mask has changed. */
   updateHeightLimits() {
-    if (this.limitsForWaterVersion === this.water.texture.version) return;
+    if (this.limitsForWaterVersion === this.water.texture.version) return this.heightLimits;
     this.limitsForWaterVersion = this.water.texture.version;
-    this.heightLimits ??= new Float32Array(CELL_COUNT);
+    const limits = this.heightLimits;
     const maskPixelsPerCell = MASK_RES / GRID, reach = 1.5 * maskPixelsPerCell | 0, waterPixels = this.water.snapshot().data;
-    const clampToMask = (pixel) => Math.min(Math.max(pixel, 0), MASK_RES - 1);
-    const waterAt = (pixelX, pixelY) => waterPixels[(clampToMask(pixelY) * MASK_RES + clampToMask(pixelX)) * 4] / 255;
+    const clampToMask = (/** @type {number} */ pixel) => Math.min(Math.max(pixel, 0), MASK_RES - 1);
+    const waterAt = (/** @type {number} */ pixelX, /** @type {number} */ pixelY) => waterPixels[(clampToMask(pixelY) * MASK_RES + clampToMask(pixelX)) * 4] / 255;
     this.forEachCell(0, 0, undefined, (cell, cellX, cellZ) => {
       // water is a flat sheet at zero: the ground under it and a little around it (1.5 cells, so no bank pokes through) is too
       const pixelX = (cell % GRID + 0.5) * maskPixelsPerCell | 0, pixelY = (Math.floor(cell / GRID) + 0.5) * maskPixelsPerCell | 0;
@@ -137,8 +136,9 @@ export class Terrain {
       }
       // nothing rises or sinks at the rim, and the allowed height grows over the first two units inland
       const distanceFromRim = edgeRadius(Math.atan2(cellZ, cellX)) - Math.hypot(cellX, cellZ);
-      this.heightLimits[cell] = THREE.MathUtils.smoothstep(distanceFromRim, 0.3, 2.3) * (1 - THREE.MathUtils.smoothstep(wetness, 0.02, 0.3));
+      limits[cell] = THREE.MathUtils.smoothstep(distanceFromRim, 0.3, 2.3) * (1 - THREE.MathUtils.smoothstep(wetness, 0.02, 0.3));
     });
+    return limits;
   }
 
   /** Push the height values to the ground mesh and to the texture the snow sheet reads. */

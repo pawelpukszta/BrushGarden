@@ -26,7 +26,7 @@ vec3 fallPos(vec2 lip, float v) {
 }`;
 
 export class Waterfalls {
-  /** pointScale: the shared point-size uniform of Particles (device pixels per world unit at distance 1). */
+  /** pointScale: the shared point-size uniform of Particles (device pixels per world unit at distance 1). @param {THREE.Scene} scene @param {import('../island/island.js').Island} island @param {{ value: number }} pointScale */
   constructor(scene, island, pointScale) {
     this.island = island;
     this.width = 0;  // total width of all falls in world units (drives the sound)
@@ -203,7 +203,7 @@ export class Waterfalls {
     this.uniforms.uFall2.value.set(FALL.foam, FALL.mist);
     // world units -> v, the shader's 0..1 position down the fall (height falls with v squared);
     // a whole number of icicles keeps the pattern seamless around the rim
-    const toV = (length) => Math.min(0.95, Math.sqrt(length / FALL.height));
+    const toV = (/** @type {number} */ length) => Math.min(0.95, Math.sqrt(length / FALL.height));
     this.uniforms.uIcicle.value.set(toV(ICE.length), toV(Math.max(ICE.shelf, 0.01)), Math.round(2 * Math.PI * edgeRadius(0) / ICE.thickness));
     this.framesUntilRescan = Math.max(0, this.framesUntilRescan - 1);
     const waterVersion = this.island.water.texture.version;

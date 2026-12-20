@@ -1,7 +1,7 @@
 // The shapes of the data that travels between modules. Types only: the browser never loads this file.
 // JavaScript files refer to these with JSDoc, e.g. /** @type {import('../types').GardenItem} */.
 // When the code moves to TypeScript this file is where the shared types already live.
-import type { Vector3 } from 'three';
+import type { BufferGeometry, Material, Texture, Vector3 } from 'three';
 import type { Pool } from './world/garden/instancePool.js';
 
 // ---- models -------------------------------------------------------------------------------------------------------
@@ -26,6 +26,45 @@ export interface ModelDefinition {
   tint?: number;
   /** A flower that still blooms in autumn. */
   late?: boolean;
+}
+
+/** How a model part is shaded: tree crowns and bushes, flowers, grass and stems (shaded from base to tip), or trunks and rocks. */
+export type ShadingKind = 'leaf' | 'flower' | 'grad' | 'solid';
+
+/** What applyFoliageShader() needs to know about a model part (world/garden/foliageMaterial.js). */
+export interface FoliageShaderOptions {
+  kind: ShadingKind;
+  wind: ModelDefinition['wind'];
+  /** Height of the whole model: sway grows towards the top. */
+  windHeight: number;
+  flex: number;
+  grass: boolean;
+  stone: boolean;
+  /** A flower whose petals take the item's tint. */
+  tinted: boolean;
+  evergreen?: boolean;
+  /** Leaf clumps without branches: thins out in winter but never goes bare. */
+  bush: boolean;
+  /** 0: not a flower, 1: late bloomer, 2: ordinary flower. */
+  bloom: 0 | 1 | 2;
+}
+
+/** One mesh of a loaded model (trunk, leaves, ...), drawn with its own material. */
+export interface ModelPart {
+  geometry: BufferGeometry;
+  kind: ShadingKind;
+  texture: Texture | null;
+  material: Material;
+  /** Draws the part into the shadow map with the same wind and leaf thinning. */
+  depthMaterial: Material;
+}
+
+/** A model ready for instancing (world/garden/modelLoader.js). */
+export interface LoadedModel {
+  definition: ModelDefinition;
+  parts: ModelPart[];
+  triangles: number;
+  height: number;
 }
 
 // ---- the garden ---------------------------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 // Connects the interface to the game: what happens when a tool is picked, a control moves or a button is pressed.
-import { brushSettings, environment, editing } from '../core/state.js';
+import { settingsEditedBy, environment, editing } from '../core/state.js';
 import { audio } from '../audio/gardenAudio.js';
 import { undo } from '../editing/undo.js';
 import { scheduleSave } from '../persistence/save.js';
@@ -13,8 +13,8 @@ import { initShortcuts } from './shortcuts.js';
 export function initInterface() {
   initToolPanel({
     onSettingChanged(tool, key, value) {
-      (tool.editsEnvironment ? environment : brushSettings[tool.id])[key] = value;
-      if (key === 'music' || key === 'sfx') audio.setVolume(key, value);
+      settingsEditedBy(tool)[key] = value;
+      if (key === 'music' || key === 'sfx') audio.setVolume(key, /** @type {number} */ (value));
       if (key === 'time') { cancelTimeGlide(); environment.dayCycle = false; }
       scheduleSave();
     },

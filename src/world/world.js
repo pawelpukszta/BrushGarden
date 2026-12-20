@@ -15,7 +15,7 @@ import { PointerTrail } from './effects/pointerTrail.js';
  * The one object holding the parts of the scene. Everything but pointerTrail is null until createWorld() has run.
  * @type {{ island: Island, garden: Garden, sky: Sky, lights: PlacedLights, particles: Particles, waterfalls: Waterfalls, snowdrifts: Snowdrifts, pointerTrail: PointerTrail }}
  */
-export const world = { island: null, garden: null, sky: null, lights: null, particles: null, waterfalls: null, snowdrifts: null, pointerTrail: new PointerTrail() };
+export const world = /** @type {any} */ ({ island: null, garden: null, sky: null, lights: null, particles: null, waterfalls: null, snowdrifts: null, pointerTrail: new PointerTrail() });
 
 export function createWorld() {
   world.island = new Island(scene);
@@ -35,7 +35,7 @@ export function settleOnTerrain() {
     const groundHeight = island.terrain.height(item.x, item.z);
     if (groundHeight === item.y) continue;
     item.y = groundHeight;
-    item.pool.lift(item);
+    item.pool?.lift(item);
   }
   lights.sync(); // fireflies and glow orbs ride on the ground height too
 }

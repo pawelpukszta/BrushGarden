@@ -5,7 +5,7 @@
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "checkJs": true,
-    "strict": false,
+    "strict": true,
     "skipLibCheck": true
   },
   "include": ["src"],

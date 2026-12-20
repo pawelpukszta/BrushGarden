@@ -1,7 +1,8 @@
 // Strokes: turns pointer movement over the island into steps of the brush in hand.
 import * as THREE from 'three';
 import { canvas, controls } from '../core/renderer.js';
-import { brushSettings, editing } from '../core/state.js';
+import { elementById } from '../core/dom.js';
+import { brushSettingsOf, editing } from '../core/state.js';
 import { world } from '../world/world.js';
 import { BRUSHES } from '../brushes/index.js';
 import { scheduleSave } from '../persistence/save.js';
@@ -10,8 +11,10 @@ import { pickGround } from './picking.js';
 import { brushCursor } from './brushCursor.js';
 import { beginRecord, endRecord } from './undo.js';
 
-let lastStep = null; // where the brush last stepped
-let stroke = [];     // every step position of the stroke in progress
+/** @type {THREE.Vector3 | null} where the brush last stepped */
+let lastStep = null;
+/** @type {THREE.Vector3[]} every step position of the stroke in progress */
+let stroke = [];
 
 function beginStroke() {
   beginRecord(BRUSHES[editing.tool.id].masks || []);
@@ -19,8 +22,9 @@ function beginStroke() {
   lastStep = null;
 }
 
+/** @param {THREE.Vector3} position */
 function strokeTo(position) {
-  const brush = BRUSHES[editing.tool.id], settings = brushSettings[editing.tool.id];
+  const brush = BRUSHES[editing.tool.id], settings = brushSettingsOf(editing.tool.id);
   if (lastStep && position.distanceTo(lastStep) < brush.gap(settings)) return;
   lastStep = position.clone();
   stroke.push(lastStep);
@@ -44,7 +48,7 @@ export function initStrokes() {
       controls.enabled = false;
       beginStroke();
       strokeTo(hit);
-      document.getElementById('hint').classList.add('gone');
+      elementById('hint').classList.add('gone');
     } else { // dragging the sky orbits the camera
       controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
       controls.touches.ONE = THREE.TOUCH.ROTATE;
