@@ -26,8 +26,9 @@ button, select { font: inherit; color: inherit; }
 #panel { position: fixed; left: var(--space); top: 50%; translate: 0 -50%; width: var(--panel-width); max-height: calc(100dvh - 2 * (var(--space) + var(--tool-size) + 60px)); padding: 14px 18px 18px; }
 #panel .icon { display: block; width: var(--panel-icon-size); height: var(--panel-icon-size); margin: calc(var(--panel-icon-size) * -0.62) auto 2px; filter: drop-shadow(var(--shadow-raised)); } /* the tool's picture stands on top of the panel, mostly outside it */
 #panel h2 { margin: 0 0 4px; font-size: var(--text-size-title); font-weight: var(--text-weight); text-align: center; text-wrap: balance; }
-.close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--colour-text-dim); font-size: 26px; line-height: 1; cursor: pointer; }
-.close:hover { background: var(--colour-control); color: var(--colour-text); }
+/* the close button sits over the panel's top right corner, partly outside it, so it gets a solid red ground of its own */
+.close { position: absolute; top: calc(var(--close-size) * -0.3); right: calc(var(--close-size) * -0.3); display: grid; place-items: center; width: var(--close-size); height: var(--close-size); padding: 0 0 3px; border: 2px solid var(--colour-panel-edge); border-radius: var(--radius-pill); background: var(--colour-close); color: var(--colour-text); font-size: 24px; font-weight: var(--text-weight-strong); line-height: 1; box-shadow: var(--shadow-raised); cursor: pointer; }
+.close:hover { background: var(--colour-close-hover); }
 .row { margin-top: 12px; }
 .row label, .row .label { display: flex; justify-content: space-between; align-items: baseline; }
 .row output { font-size: 18px; font-weight: var(--text-weight-strong); }
@@ -57,8 +58,8 @@ input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius
 @media (prefers-reduced-motion: no-preference) { .toggle::after { transition: translate var(--motion-quick); } }
 .wide { width: 100%; padding: 10px 14px; border: 0; border-radius: var(--radius-control); background: var(--colour-control); cursor: pointer; }
 .wide:hover { background: var(--colour-control-hover); }
-.tip { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--colour-control); color: var(--colour-text-dim); font-size: var(--text-size-small); }
-.tip svg { flex: none; width: 18px; height: 18px; color: var(--colour-accent); }
+.tip { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--colour-control); color: var(--colour-text); font-size: var(--text-size); font-style: italic; line-height: 1.35; }
+.tip svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--colour-accent); }
 
 /* --- top bar: day / night, photo, settings, main menu */
 #topbar { position: fixed; top: var(--space); right: var(--space); display: flex; gap: 12px; }
@@ -100,4 +101,5 @@ input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius
   #controls { display: none; }
   #panel { top: auto; bottom: calc(var(--space) + var(--tool-size) + 36px); translate: none; width: min(var(--panel-width), calc(100vw - 2 * var(--space))); max-height: 38dvh; overflow-y: auto; }
   #panel .icon { display: none; } /* no room for it to stand above a panel that sits right over the toolbar */
+  #panel .close { top: 8px; right: 8px; } /* this panel scrolls, which would clip a button that sticks out */
 }

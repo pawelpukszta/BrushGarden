@@ -186,7 +186,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `styles/dev-panel.css` | The developer panel. |
 | `assets/models/` | Optimized `.glb` models and shared `.webp` textures. |
 | `assets/icons/` | The toolbar icons: one 256 x 256 PNG per tool, named after the tool's id in `config/tools.js` (`grass.png`, `daynight.png`, ...). |
-| `assets/fonts/` | Nunito, the interface font, with its licence. |
+| `assets/fonts/` | Nunito, the interface font, upright and italic (the italic is used by the tip box), with its licence. |
 | `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` | The author's logo and wordmark, shown on the loading screen (not in the game itself), and the favicon cut from the logo. |
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r170, vendored. |

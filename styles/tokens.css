@@ -17,6 +17,22 @@
   src: url("../assets/fonts/nunito-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+@font-face { /* Nunito italic (same licence, from @fontsource-variable/nunito): a real italic for the tip box instead of a slanted upright */
+  font-family: "Nunito";
+  font-style: italic;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../assets/fonts/nunito-latin-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: italic;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../assets/fonts/nunito-latin-ext-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 :root {
   /* --- typography */
@@ -31,7 +47,7 @@
   --colour-text: #ffffff;
   --colour-text-dim: rgba(255, 255, 255, 0.72);
   --colour-page: #5b5fc7;                      /* behind the 3D view, seen only while it loads */
-  --colour-panel: rgba(66, 58, 138, 0.5);      /* every frosted surface alike: tool panel, toolbar, top bar, controls box, dialogs */
+  --colour-panel: rgba(66, 58, 138, 0.4);      /* every frosted surface alike: tool panel, toolbar, top bar, controls box, dialogs */
   --colour-panel-solid: #453d8e;               /* the same, where nothing may show through */
   --colour-panel-edge: rgba(255, 255, 255, 0.14);
   --colour-control: rgba(28, 22, 78, 0.5);     /* slider tracks, tiles and buttons inside a panel */
@@ -41,6 +57,8 @@
   --colour-slider: #3fd6b4;                    /* the filled part of a slider */
   --colour-knob: #ffffff;
   --colour-on: #7fd45a;                        /* a toggle that is switched on */
+  --colour-close: #e5484d;                     /* the close button of the tool panel */
+  --colour-close-hover: #c9353a;
   --colour-backdrop: rgba(30, 24, 80, 0.5);    /* dims the game behind a dialog */
 
   /* --- shapes */
@@ -54,12 +72,13 @@
   /* --- sizes */
   --space: 16px;                               /* the gap between the interface and the screen edge */
   --tool-size: clamp(40px, 4.4vw, 64px);       /* a toolbar button */
-  --panel-icon-size: 112px;                    /* the tool's picture on top of its panel */
+  --panel-icon-size: 96px;                     /* the tool's picture on top of its panel */
   --tool-gap: clamp(4px, 0.6vw, 10px);
   --panel-width: 300px;
   --slider-track-size: 10px;
   --slider-thumb-size: 22px;
   --tile-size: 54px;
+  --close-size: 34px;                          /* the close button, which sits over the panel's top right corner */
   --bar-button-size: 52px;                     /* the buttons in the top bar */
 
   /* --- motion */
