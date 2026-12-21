@@ -1,10 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-<<<<<<< Updated upstream
-Version 0.28 (21 December 2026). Living document: update it together with the code.
-=======
 Version 0.29 (21 December 2026). Living document: update it together with the code.
->>>>>>> Stashed changes
 
 ## Status
 
@@ -691,8 +687,6 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   `index.html` (they must work when the game's files fail to load). The author checks the Polish; the
   German, Spanish and French texts were written by the agent and still want a native reader.
 
-<<<<<<< Updated upstream
-=======
 ### D21: A branch and a pull request for every change; releases tagged by milestone
 
 - **Chosen by the author** (21 December): no more commits straight to `master`; every change gets its
@@ -706,7 +700,6 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** a GitHub Action can later build and publish each tag (GitHub Pages, M7) and run the
   type check and smoke test on every pull request.
 
->>>>>>> Stashed changes
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
