@@ -149,7 +149,7 @@ export interface Environment {
 
 /** The settings of every brush, by tool id (core/state.js). `kind`, `colour`, `leafColour` and `mode` are the index of the chosen dot. */
 export interface BrushSettings {
-  grass: { size: number; length: number; kind: number };
+  grass: { size: number; length: number; /** Clumps per dab, as a multiple of the usual number. */ density: number; kind: number };
   flower: { size: number; flowerSize: number; colour: number };
   plant: { size: number; kind: number };
   tree: { size: number; kind: number; leafColour: number; fullness: number };
@@ -166,7 +166,7 @@ export interface BrushSettings {
 
 /** One row of a tool's panel (config/tools.js). `key` names the setting it edits; `value` is that setting's starting value. */
 export type Control =
-  | { type: 'slider'; key: string; label: string; min: number; max: number; value: number }
+  | { type: 'slider'; key: string; label: string; min: number; max: number; value: number; /** How the value is shown next to the label; default: percent of the slider's range. */ display?: 'clock' | 'degrees' }
   | { type: 'dots'; key: string; label: string; options: { colour: string; title?: string }[]; value: number }
   | { type: 'toggle'; key: string; label: string; value: boolean }
   | { type: 'button'; key: string; label: string };
@@ -175,6 +175,8 @@ export type Control =
 export interface Tool {
   id: string;
   label: string;
+  /** A tip shown at the bottom of the tool's panel. */
+  hint?: string;
   /** CSS colour of its button. */
   buttonColour: string;
   /** Brushes: radius of the brush cursor for the given settings. */

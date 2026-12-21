@@ -16,7 +16,7 @@ export const grassBrush = {
     for (const item of world.garden.query(position.x, position.z, settings.size * 0.85, (category) => category === 'grass')) {
       if (models[item.model].height * item.scaleY < models[model].height * heightScale * 0.6) remove(item);
     }
-    scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9), (x, z) =>
+    scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9 * settings.density), (x, z) =>
       place(model, x, z, randomBetween(1.2, 1.8), { scaleY: heightScale * randomBetween(0.8, 1.2), tint: settings.kind ? 0x5fb878 : undefined }));
     audio.pluck(4, 0.35, 0.04);
   },

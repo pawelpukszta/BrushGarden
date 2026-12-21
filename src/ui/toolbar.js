@@ -1,11 +1,12 @@
 // The toolbar: one button per tool in config/tools.js. Brushes stay selected; settings tools only open their panel.
-import { TOOLS } from '../config/tools.js';
+import { TOOLS, TOOLBAR_GROUPS } from '../config/tools.js';
 import { elementById } from '../core/dom.js';
-import { ICONS } from './icons.js';
+import { editing } from '../core/state.js';
+import { toolIconUrl } from './icons.js';
 import { showToolPanel, hideToolPanel } from './toolPanel.js';
 
 /** @typedef {import('../types').Tool} Tool */
-/** @typedef {{ onBrushSelected: (tool: Tool) => void, onAction: (toolId: string) => void }} ToolbarHandlers onAction: for one-click tools (undo, day / night) */
+/** @typedef {{ onBrushSelected: (tool: Tool) => void, onAction: (toolId: string) => void }} ToolbarHandlers onAction: for one-click tools (undo) */
 
 /** @type {Record<string, HTMLButtonElement>} by tool id */
 const buttons = {};
@@ -17,45 +18,95 @@ let handlers = { onBrushSelected() {}, onAction() {} };
 /** @param {ToolbarHandlers} toolbarHandlers */
 export function buildToolbar(toolbarHandlers) {
   handlers = toolbarHandlers;
-  const bar = elementById('toolbar'), tip = elementById('tip');
-  for (const tool of TOOLS) {
-    const button = document.createElement('button');
-    button.className = 'tool';
-    button.style.setProperty('--hue', tool.buttonColour);
-    button.innerHTML = ICONS[tool.id] || ICONS.day;
-    button.setAttribute('aria-label', tool.label);
-    button.onmouseenter = () => { tip.textContent = tool.label; tip.hidden = false; };
-    button.onmouseleave = () => { tip.hidden = true; };
-    button.onclick = () => {
-      if (tool.action) return handlers.onAction(tool.id);
-      if (openTool === tool && tool.editsEnvironment) return closeSettingsPanel(); // second click on a settings button closes it
-      selectTool(tool.id);
-    };
-    buttons[tool.id] = button;
-    bar.append(button);
-  }
+  const bar = elementById('toolbar');
+  TOOLBAR_GROUPS.forEach((group, groupIndex) => {
+    if (groupIndex) bar.insertAdjacentHTML('beforeend', '<span role="separator" aria-orientation="vertical"></span>');
+    const groupElement = document.createElement('div');
+    groupElement.setAttribute('role', 'group');
+    groupElement.setAttribute('aria-label', group.label);
+    for (const toolId of group.toolIds) {
+      const tool = toolById(toolId);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tool';
+      button.style.setProperty('--tool-colour', tool.buttonColour);
+      button.innerHTML = `<img src="${toolIconUrl(tool.id)}" alt="">`;
+      button.setAttribute('aria-label', tool.label);
+      button.title = tool.label;
+      if (!tool.action) button.setAttribute('aria-pressed', 'false'); // one-click tools have no on / off state
+      button.onclick = () => {
+        if (tool.action) return handlers.onAction(tool.id);
+        if (tool.editsEnvironment) toggleSettingsTool(tool.id); // second click on a settings button closes it
+        else selectTool(tool.id);
+      };
+      buttons[tool.id] = button;
+      groupElement.append(button);
+    }
+    bar.append(groupElement);
+  });
+  if (!('focusGroup' in HTMLElement.prototype)) addArrowKeyNavigation(bar, Object.values(buttons));
+}
+
+/**
+ * One tab stop for the whole toolbar, arrow keys to move inside it. Browsers that know the `focusgroup` attribute
+ * (set on the toolbar in index.html) do this themselves; this is the same behaviour for the others.
+ * @param {HTMLElement} bar @param {HTMLButtonElement[]} items in toolbar order
+ */
+function addArrowKeyNavigation(bar, items) {
+  items.forEach((item, index) => { item.tabIndex = index ? -1 : 0; });
+  bar.addEventListener('focusin', (event) => {
+    if (items.includes(/** @type {HTMLButtonElement} */ (event.target))) items.forEach((item) => { item.tabIndex = item === event.target ? 0 : -1; });
+  });
+  bar.addEventListener('keydown', (event) => {
+    const current = items.indexOf(/** @type {HTMLButtonElement} */ (event.target));
+    const next = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (current < 0 || next === undefined) return;
+    event.preventDefault();
+    items[(next + items.length) % items.length].focus();
+  });
+}
+
+/** @param {string} toolId */
+const toolById = (toolId) => {
+  const tool = TOOLS.find((candidate) => candidate.id === toolId);
+  if (!tool) throw new Error(`No tool with id "${toolId}"`);
+  return tool;
+};
+
+/**
+ * Exactly one toolbar button is pressed: the tool whose settings the panel shows, or with no settings panel open the
+ * brush in hand. @param {Tool | null} tool a tool without a toolbar button (Settings) leaves none pressed
+ */
+function showPressed(tool) {
+  for (const [toolId, button] of Object.entries(buttons)) if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', String(toolId === tool?.id));
 }
 
 /** @param {string} toolId */
 export function selectTool(toolId) {
-  const tool = TOOLS.find((candidate) => candidate.id === toolId);
-  if (!tool) throw new Error(`No tool with id "${toolId}"`);
+  const tool = toolById(toolId);
   openTool = tool;
-  if (!tool.editsEnvironment) { // settings panels keep the current brush selected
-    for (const other of TOOLS) if (!other.editsEnvironment) buttons[other.id].classList.toggle('active', other === tool);
-    handlers.onBrushSelected(tool);
-  }
-  for (const other of TOOLS) if (other.editsEnvironment) buttons[other.id].classList.toggle('active', other === tool);
-  showToolPanel(tool, buttons[tool.id]);
+  if (!tool.editsEnvironment) handlers.onBrushSelected(tool); // settings panels leave the brush in hand
+  showPressed(tool);
+  showToolPanel(tool);
 }
 
-/** Close the panel of a settings tool (a brush panel stays with its brush). */
+/** Open a tool's panel, or close it when it is the one showing. @param {string} toolId */
+export function toggleSettingsTool(toolId) {
+  if (openTool?.id === toolId) closeSettingsPanel();
+  else selectTool(toolId);
+}
+
+/** Close the panel of a settings tool; the brush in hand is the pressed button again. */
 export function closeSettingsPanel() {
   if (!openTool?.editsEnvironment) return;
-  buttons[openTool.id].classList.remove('active');
+  hideToolPanel();
+  openTool = null;
+  showPressed(editing.tool);
+}
+
+/** The close button of the panel: closes whichever panel is open. Clicking the tool again brings it back. */
+export function closePanel() {
+  if (openTool?.editsEnvironment) return closeSettingsPanel();
   hideToolPanel();
   openTool = null;
 }
-
-/** The day / night button shows what a click switches to. @param {boolean} isNight */
-export function showNightIcon(isNight) { buttons.daynight.innerHTML = isNight ? ICONS.night : ICONS.day; }

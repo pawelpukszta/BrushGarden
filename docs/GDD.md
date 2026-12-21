@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.25 (20 December 2026). Living document: update it together with the code.
+Version 0.27 (21 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -40,7 +40,10 @@ that looks and sounds pleasant from the first second.
 
 ### Design pillars
 
-1. **Toy, not tool.** Every tool has 2 to 4 controls. No menus inside menus, no numbers on screen.
+1. **Toy, not tool.** Every tool has 2 to 4 controls. No menus inside menus. The only numbers on
+   screen are the plain readouts beside the sliders (a percentage, a time, an angle): the author
+   lifted the old "no numbers at all" rule on 20 December with his mock-up. The interface must feel
+   like a friendly toy for painting a world, not like a professional 3D editor (his words).
 2. **Instant delight.** Every stroke gives feedback at once: objects pop in, a soft note plays.
 3. **Nothing can go wrong.** Undo is always there, the garden saves itself, no brush destroys
    more than the eraser would.
@@ -76,7 +79,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
-| Grass | Brush, Length, Kind | Scatters grass clumps. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
+| Grass | Brush, Length, Density, Kind | Scatters grass clumps; Density sets how many per dab. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
 | Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of five colours. |
 | Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant, mushrooms. |
 | Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, four leaf colours, crown density from sparse to full. |
@@ -91,8 +94,8 @@ Brushes place objects; settings panels change the world and keep the current bru
 | Wind | Strength, Direction | Drives plant sway, falling particles and the wind ambience. |
 | Sky & light | Time of day, Sun direction, Day cycle | Continuous 24 h lighting; optional automatic cycle (4 minutes per day). |
 | Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist, or changing (the weather comes and goes by itself). |
-| Day / night | none | One-click jump between noon and night with a short transition. |
-| Island | Music, Sounds, Photo, New island | Volumes, PNG screenshot, and a new, empty island in one of three sizes (a dialog asks first and can be cancelled). |
+| Day / night (top bar) | none | One-click jump between noon and night with a short transition. |
+| Settings (top bar) | Music, Sounds, Photo, New island | Volumes, PNG screenshot, and a new, empty island in one of three sizes (a dialog asks first and can be cancelled). |
 
 ## 5. Systems
 
@@ -171,9 +174,41 @@ The save carries a format version; a save in an older format is converted when i
 
 ## 6. Art direction
 
-Stylized and soft: saturated greens, lavender rock, navy UI with thick dark outlines and rounded,
-slightly uneven shapes. Lighting is Lambert with softened foliage normals, so leaves never go
-black from behind. Models come from the Quaternius *Stylized Nature MegaKit* (CC0).
+Stylized and soft: saturated greens, lavender rock. Lighting is Lambert with softened foliage
+normals, so leaves never go black from behind. Models come from the Quaternius *Stylized Nature
+MegaKit* (CC0).
+
+### Interface (the author's direction, 20 December)
+
+The author set the look with a mock-up and his own low-poly icons. The island stays the centre of
+the screen; the interface sits around it on translucent purple panels that do not compete with the
+colours of the garden.
+
+- **Toolbar** along the bottom, always visible: 15 tools with the author's icons, in four groups
+  (brushes, editing, lights, atmosphere). Exactly one button has the lime glow: the tool whose
+  settings the panel shows, or the brush in hand when no settings panel is open.
+- **Tool panel** on the left, shown once a tool is chosen: the tool's picture standing on top of the
+  panel, mostly outside it, the name centred under it (room for longer names in other languages),
+  sliders with a readout, tiles for the choice of kind or colour, and where a tool has one, a tip in
+  its own box at the bottom (Rocks: close a loop to make a pond). It has a close button; choosing the
+  tool again brings it back.
+- **Top bar**, top right: day / night, photo, settings (volumes, new island) and main menu. These
+  live only here: the author removed their doubles from the toolbar on 21 December.
+- **Controls box** bottom right: paint, turn the camera, zoom.
+- No logo or name on screen while playing (the author, 21 December: the interface stays clean, the
+  game is about playing). The logo and the wordmark are for the loading and start screens.
+- The top bar and the controls box keep plain line icons on purpose: they should read as another
+  set than the toolbar's pictures.
+- Every frosted surface (panel, toolbar, top bar, controls box) shares one background, half
+  transparent.
+- On small screens the panel shrinks and moves above the toolbar (without the picture on top), and
+  the controls box hides: the interface gives way, not the island.
+- Every colour, size, radius and the font are tokens in `styles/tokens.css`.
+
+Still to come, in this order: translations (EN, PL, DE, ES, FR), a start screen with a choice of
+island size and language over a live island, and accessibility (full keyboard use including painting,
+screen reader announcements, reduced motion). Pictures on the tiles wait for artwork from the author; until then the tiles show colours. What
+each picture should show: `docs/model-reference.png`, rendered from the game's models.
 
 ### Inspirations
 
@@ -252,7 +287,7 @@ Kept in `docs/poc/index.html`.
   fast in the direction of travel, each blade at its own angle, then rises slowly, leaving a fading
   trail; trees and bushes only ease into a nod. Blades bend along an arc and keep their length.
   All twelve parameters are live sliders in the developer panel.
-- Logo and favicon (`assets/logo.svg`).
+- Logo and favicon (first an SVG; replaced in December by the author's `assets/logo.png` and `assets/wordmark.png`).
 - Tone mapping switched from ACES to Khronos Neutral so pastel colours survive bloom.
 - Developer panel (backquote key or `?dev`): FPS, frame time, draw calls, triangles, budget use,
   lights, resolution, effects, GPU resources and JS memory, each with a one-line explanation.

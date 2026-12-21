@@ -1,0 +1,103 @@
+/* The look of the interface. All values come from tokens.css: change them there. */
+
+* { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--colour-page); color: var(--colour-text); font: var(--text-weight) var(--text-size) var(--font); font-size-adjust: from-font; /* a fallback font takes the web font's size while it loads */ }
+canvas { display: block; touch-action: none; }
+button, select { font: inherit; color: inherit; }
+/* soft vignette over the 3D view */
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(40, 30, 110, 0.35) 100%); }
+
+/* --- the frosted panel shared by every piece of the interface */
+.glass { background: var(--colour-panel); border: 1px solid var(--colour-panel-edge); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); backdrop-filter: blur(var(--blur-panel)); -webkit-backdrop-filter: blur(var(--blur-panel)); }
+:focus-visible { outline: 3px solid var(--colour-accent); outline-offset: 2px; }
+
+/* --- toolbar: the row of tools along the bottom. The selected state is styled from aria-pressed, so what is seen and what is announced cannot differ. */
+#toolbar { position: fixed; bottom: var(--space); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--tool-gap); max-width: calc(100vw - 2 * var(--space)); padding: 10px 12px; overflow-x: auto; scrollbar-width: none; }
+#toolbar [role=group] { display: flex; gap: var(--tool-gap); }
+#toolbar [role=separator] { align-self: stretch; margin: 6px 2px; border-left: 2px solid var(--colour-panel-edge); }
+.tool { flex: none; min-inline-size: var(--tool-size); min-block-size: var(--tool-size); inline-size: var(--tool-size); padding: 4px; border: 2px solid transparent; border-radius: var(--radius-control); background: color-mix(in oklab, var(--tool-colour) 30%, var(--colour-control)); cursor: pointer; }
+.tool img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; pointer-events: none; }
+.tool[aria-pressed=true] { border-color: var(--colour-accent); background: color-mix(in oklab, var(--colour-accent) 30%, var(--colour-control)); box-shadow: 0 0 14px var(--colour-accent-glow); }
+@media (hover: hover) { .tool:hover, .tile:hover { translate: 0 -3px; } }
+@media (prefers-reduced-motion: no-preference) { .tool, .tile { transition: translate var(--motion-quick), box-shadow var(--motion-quick); } }
+@media (pointer: coarse) { :root { --tool-size: clamp(44px, 9vw, 64px); } }
+
+/* --- tool panel: the settings of the tool in hand, on the left */
+#panel { position: fixed; left: var(--space); top: 50%; translate: 0 -50%; width: var(--panel-width); max-height: calc(100dvh - 2 * (var(--space) + var(--tool-size) + 60px)); padding: 14px 18px 18px; }
+#panel .icon { display: block; width: var(--panel-icon-size); height: var(--panel-icon-size); margin: calc(var(--panel-icon-size) * -0.62) auto 2px; filter: drop-shadow(var(--shadow-raised)); } /* the tool's picture stands on top of the panel, mostly outside it */
+#panel h2 { margin: 0 0 4px; font-size: var(--text-size-title); font-weight: var(--text-weight); text-align: center; text-wrap: balance; }
+.close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--colour-text-dim); font-size: 26px; line-height: 1; cursor: pointer; }
+.close:hover { background: var(--colour-control); color: var(--colour-text); }
+.row { margin-top: 12px; }
+.row label, .row .label { display: flex; justify-content: space-between; align-items: baseline; }
+.row output { font-size: 18px; font-weight: var(--text-weight-strong); }
+.row.inline { display: flex; align-items: center; justify-content: space-between; }
+
+/* sliders: a native range input, restyled. --fill is the knob position in percent, set by ui/toolPanel.js
+   (WebKit has no pseudo-element for the filled part of the track, so the track paints it as a gradient). */
+input[type=range] { appearance: none; -webkit-appearance: none; display: block; inline-size: 100%; block-size: 34px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { block-size: var(--slider-track-size); border: 0; border-radius: var(--radius-pill); background: linear-gradient(to right, var(--colour-slider) var(--fill, 50%), var(--colour-control) var(--fill, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size); margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2); border: 0; border-radius: 50%; background: var(--colour-knob); box-shadow: var(--shadow-raised); }
+/* Firefox: separate rules, because a browser drops a whole rule that names a pseudo-element it does not know */
+input[type=range]::-moz-range-track { block-size: var(--slider-track-size); border: 0; border-radius: var(--radius-pill); background: var(--colour-control); }
+input[type=range]::-moz-range-progress { block-size: var(--slider-track-size); border-radius: var(--radius-pill); background: var(--colour-slider); }
+input[type=range]::-moz-range-thumb { inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size); border: 0; border-radius: 50%; background: var(--colour-knob); box-shadow: var(--shadow-raised); }
+input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius-control); }
+
+/* tiles: a choice of kind or colour */
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.tile { width: var(--tile-size); height: var(--tile-size); padding: 0; border: 2px solid transparent; border-radius: var(--radius-control); background: var(--colour-control); cursor: pointer; }
+.tile span { display: block; width: 100%; height: 100%; border: 6px solid transparent; border-radius: inherit; background: var(--tile-colour) padding-box; } /* the colour sits inside the tile like a swatch */
+.tile[aria-pressed=true] { border-color: var(--colour-accent); box-shadow: 0 0 12px var(--colour-accent-glow); }
+
+.toggle { position: relative; width: 52px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--colour-control); cursor: pointer; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--colour-knob); box-shadow: var(--shadow-raised); }
+.toggle[aria-pressed=true] { background: var(--colour-on); }
+.toggle[aria-pressed=true]::after { translate: 24px 0; }
+@media (prefers-reduced-motion: no-preference) { .toggle::after { transition: translate var(--motion-quick); } }
+.wide { width: 100%; padding: 10px 14px; border: 0; border-radius: var(--radius-control); background: var(--colour-control); cursor: pointer; }
+.wide:hover { background: var(--colour-control-hover); }
+.tip { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--colour-control); color: var(--colour-text-dim); font-size: var(--text-size-small); }
+.tip svg { flex: none; width: 18px; height: 18px; color: var(--colour-accent); }
+
+/* --- top bar: day / night, photo, settings, main menu */
+#topbar { position: fixed; top: var(--space); right: var(--space); display: flex; gap: 12px; }
+#topbar button { display: flex; align-items: center; gap: 10px; min-inline-size: var(--bar-button-size); block-size: var(--bar-button-size); padding: 12px; border-radius: var(--radius-control); font-size: 17px; cursor: pointer; }
+#topbar svg { flex: none; width: 28px; height: 28px; }
+#dayNightButton { padding-inline: 14px 18px; }
+@media (hover: hover) { #topbar button:hover { background: var(--colour-panel-solid); } }
+
+/* --- the mouse controls, bottom right */
+#controls { position: fixed; right: var(--space); bottom: calc(var(--space) + var(--tool-size) + 48px); margin: 0; padding: 12px 16px; list-style: none; font-size: var(--text-size-small); border-radius: var(--radius-control); pointer-events: none; }
+#controls li { display: flex; align-items: center; gap: 10px; }
+#controls li + li { margin-top: 8px; }
+#controls svg { width: 18px; height: 22px; flex: none; }
+
+/* --- small messages */
+#toast { position: fixed; left: 50%; translate: -50% 0; top: calc(var(--space) + var(--bar-button-size) + 14px); padding: 7px 16px; border-radius: var(--radius-control); font-size: var(--text-size-small); pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
+#toast.show { opacity: 1; }
+.gone { opacity: 0 !important; pointer-events: none; }
+
+/* --- "New island" dialog */
+#newIsland { max-width: min(380px, 90vw); padding: 20px; color: var(--colour-text); }
+#newIsland::backdrop { background: var(--colour-backdrop); }
+#newIsland p { margin: 0 0 14px; }
+#newIsland .sizes { display: flex; gap: 8px; margin-bottom: 8px; }
+#newIsland .on { outline: 2px solid var(--colour-accent); }
+
+/* --- loading screen */
+#intro { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: radial-gradient(circle at 50% 40%, #8f8bf0, #4a45a8); transition: opacity 0.8s; }
+#intro h1 { margin: 0; }
+#intro img { max-width: 70vw; height: auto; }
+#intro h1 img { width: min(420px, 70vw); }
+#bar { width: 240px; height: 10px; border-radius: var(--radius-pill); background: var(--colour-control); overflow: hidden; }
+#progress { width: 0; height: 100%; background: var(--colour-slider); transition: width 0.2s; }
+#start { margin-top: 8px; padding: 12px 28px; font-size: 19px; font-weight: var(--text-weight-strong); color: #2a2560; background: var(--colour-accent); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-raised); cursor: pointer; }
+#start:disabled { max-width: min(560px, 90vw); background: var(--colour-control); color: var(--colour-text-dim); box-shadow: none; cursor: default; }
+
+/* --- small screens: the interface shrinks, the island keeps its room */
+@media (max-width: 900px) {
+  #controls { display: none; }
+  #panel { top: auto; bottom: calc(var(--space) + var(--tool-size) + 36px); translate: none; width: min(var(--panel-width), calc(100vw - 2 * var(--space))); max-height: 38dvh; overflow-y: auto; }
+  #panel .icon { display: none; } /* no room for it to stand above a panel that sits right over the toolbar */
+}

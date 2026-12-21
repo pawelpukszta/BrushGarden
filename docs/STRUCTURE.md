@@ -6,13 +6,14 @@ need to find their way around or add something.
 **Keep this file true.** Any change that adds, removes, renames, moves or splits a file or folder,
 or changes what a file is responsible for, must update this document in the same commit.
 
-Status: the structure, the names and the types are in place (refactor stages 1 to 3, 20 December 2026). The
-styles and icons still live in `index.html` and `icons.js`; see "Refactor plan" at the end.
+Status: the structure, the names, the types and the interface files are in place (refactor stages 1 to 4,
+20 December 2026); see "Refactor plan" at the end.
 
 ## The big picture
 
 ```
-index.html              the page: markup, styles, import map for three.js
+index.html              the page: markup and the import map for three.js
+styles/                 the look of the interface
 jsconfig.json           strict type checking of the JavaScript (editors and `npx tsc -p jsconfig.json`)
 src/
   main.js               entry point: load, build, start
@@ -26,7 +27,7 @@ src/
   audio/                sound
   ui/                   the interface: toolbar, panels, dialogs
   dev/                  developer panel
-assets/                 models, textures, logo
+assets/                 models, textures, toolbar icons, font, logo
 vendor/three/           three.js r170 (only the files the game imports)
 tools/                  asset build script and the browser smoke test
 docs/                   this file, the game design document, the prototype
@@ -160,9 +161,10 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | File | Responsible for |
 | --- | --- |
 | `interface.js` | `initInterface()`: connects the interface to the game (what a tool, a control or a button does). Start here to change behaviour. |
-| `toolbar.js` | The row of tool buttons. |
-| `toolPanel.js` | The floating panel with a tool's sliders, colour dots, toggles and buttons. |
-| `icons.js` | The toolbar icons, as inline SVG. |
+| `toolbar.js` | The row of tool buttons, in groups, with arrow-key navigation; which button is pressed (always exactly one). |
+| `toolPanel.js` | The panel on the left with the controls of the tool in hand: the tool's picture and name, sliders with a readout, tiles, toggles, buttons, and the tool's tip. |
+| `topBar.js` | The top bar: day / night, photo, settings, main menu. Settings opens the panel of the `menu` tool, which has no toolbar button. |
+| `icons.js` | The plain line icons of the top bar and the tips (plain on purpose: another set than the toolbar's pictures) and `toolIconUrl()`, where a tool's picture lives. |
 | `newIslandDialog.js` | The "New island" dialog and what its choices do. |
 | `photo.js` | "Take a photo". |
 | `shortcuts.js` | Keyboard shortcuts. |
@@ -178,9 +180,15 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | Path | Responsible for |
 | --- | --- |
-| `index.html` | Page markup (canvas mount, toolbar, panel, dialog, intro screen), all CSS, the import map. |
+| `index.html` | Page markup (toolbar, panel, top bar, controls box, dialog, loading screen) and the import map. No styles. |
+| `styles/tokens.css` | Design tokens: every colour, size, radius, shadow and the font of the interface, as CSS custom properties. Change the look here. |
+| `styles/interface.css` | The layout and look of the interface. Uses only the tokens: no colours or sizes of its own. |
+| `styles/dev-panel.css` | The developer panel. |
 | `assets/models/` | Optimized `.glb` models and shared `.webp` textures. |
-| `assets/logo.svg` | Logo and favicon. |
+| `assets/icons/` | The toolbar icons: one 256 x 256 PNG per tool, named after the tool's id in `config/tools.js` (`grass.png`, `daynight.png`, ...). |
+| `assets/fonts/` | Nunito, the interface font, with its licence. |
+| `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` | The author's logo and wordmark, shown on the loading screen (not in the game itself), and the favicon cut from the logo. |
+| `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r170, vendored. |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
@@ -193,12 +201,16 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | I want to... | Go to |
 | --- | --- |
-| Change the look of the interface (colours, shapes, spacing) | The `<style>` block in `index.html` (moves to `styles/` in refactor stage 4) |
-| Redraw a toolbar icon | `src/ui/icons.js` (one file per icon in `assets/icons/` after stage 4) |
-| Reorder tools, rename them, change a slider's range or default | `src/config/tools.js` |
+| Change a colour, a size, a radius, the blur of the panels or the font | `styles/tokens.css` |
+| Change where something sits or how it is shaped | `styles/interface.css` |
+| Replace a toolbar icon | Drop a PNG with the same name into `assets/icons/` |
+| Replace the logo, wordmark or favicon | `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` |
+| Add a tip to a tool's panel | `hint` on the tool in `src/config/tools.js` |
+| Reorder tools, regroup them, rename them, change a slider's range or default | `src/config/tools.js` (`TOOLS`, `TOOLBAR_GROUPS`) |
+| Change what the top bar holds | `index.html` (the buttons) and `src/ui/topBar.js` |
 | Change what a button or control does | `src/ui/interface.js` |
 | Change how a brush behaves | Its file in `src/brushes/` |
-| Add a brush | A tool entry in `src/config/tools.js`, its settings in `BrushSettings` (`src/types.d.ts`), a file in `src/brushes/`, a line in `src/brushes/index.js`, an icon in `src/ui/icons.js` |
+| Add a brush | A tool entry and a place in a group in `src/config/tools.js`, its settings in `BrushSettings` (`src/types.d.ts`), a file in `src/brushes/`, a line in `src/brushes/index.js`, an icon in `assets/icons/` |
 | Add a 3D model | A line in `src/config/models.js`; run `tools/build_assets.py` if the `.glb` does not exist yet |
 | Tune an effect | `src/config/tuning.js`, or live in the developer panel |
 | Change how fireflies or glow lights look or behave | `src/world/sky/lights.js` |
@@ -220,6 +232,10 @@ One file per brush, each exporting one object. `index.js` documents the brush in
   that can be `null` is typed so and handled. Local variables need no annotation: the checker infers them. Do not
   silence an error with `any`: the few `any` casts in the code each carry a comment or an obvious reason. The type
   check must stay clean.
+- **The interface is styled through tokens.** No colour, size or font is written into `interface.css` or into
+  JavaScript: add a token. State is styled from ARIA attributes (`[aria-pressed=true]`), not from extra classes,
+  so what is seen and what a screen reader announces cannot differ. Motion goes inside
+  `@media (prefers-reduced-motion: no-preference)`.
 - **Comments say why**, not what. Documentation and comments are in English.
 - **Tunable numbers go in `config/tuning.js`**; other magic numbers get a named constant at the top of
   their file.
@@ -288,6 +304,9 @@ in tight maths.
    "Old names" above lists what changed.
 3. **Types** (done): `jsconfig.json` with strict type checking, the shared shapes in `src/types.d.ts`, JSDoc types on
    every parameter; full names inside `gardenAudio.js` and `terrain.js`.
-4. **Interface**: CSS out of `index.html` into `styles/tokens.css` and `styles/interface.css`; icons
-   as files in `assets/icons/`.
-5. **Documentation**: bring the README and the GDD fully in line.
+4. **Interface files** (done): CSS out of `index.html` into `styles/`; icons as files in `assets/icons/`; the
+   interface rebuilt after the author's mock-up (GDD, "Interface").
+5. **Translations**: every text of the game in one place; EN, PL, DE, ES, FR.
+6. **Start screen**: continue or new island with a choice of size, choice of language, a live island behind it.
+7. **Accessibility**: keyboard for everything including painting, screen reader announcements, reduced motion.
+8. **Documentation**: bring the README and the GDD fully in line.

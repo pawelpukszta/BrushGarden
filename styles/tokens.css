@@ -1,0 +1,67 @@
+/*
+ * Design tokens: every colour, size, radius and shadow of the interface is defined here.
+ * Change a value in this file and the whole interface follows. interface.css only uses these names.
+ */
+
+@font-face { /* Nunito (SIL Open Font License, assets/fonts/LICENSE-Nunito.txt): Latin, incl. German, Spanish and French letters */
+  font-family: "Nunito";
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../assets/fonts/nunito-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face { /* the same font: extended Latin (Polish letters and the like), downloaded only when a page uses them */
+  font-family: "Nunito";
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("../assets/fonts/nunito-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* --- typography */
+  --font: "Nunito", ui-rounded, system-ui, sans-serif;
+  --text-size: 15px;
+  --text-size-small: 13px;
+  --text-size-title: 22px;
+  --text-weight: 600;
+  --text-weight-strong: 800;
+
+  /* --- colours */
+  --colour-text: #ffffff;
+  --colour-text-dim: rgba(255, 255, 255, 0.72);
+  --colour-page: #5b5fc7;                      /* behind the 3D view, seen only while it loads */
+  --colour-panel: rgba(66, 58, 138, 0.5);      /* every frosted surface alike: tool panel, toolbar, top bar, controls box, dialogs */
+  --colour-panel-solid: #453d8e;               /* the same, where nothing may show through */
+  --colour-panel-edge: rgba(255, 255, 255, 0.14);
+  --colour-control: rgba(28, 22, 78, 0.5);     /* slider tracks, tiles and buttons inside a panel */
+  --colour-control-hover: rgba(28, 22, 78, 0.72);
+  --colour-accent: #b6f36a;                    /* the selected tool, tile and focus */
+  --colour-accent-glow: rgba(182, 243, 106, 0.55);
+  --colour-slider: #3fd6b4;                    /* the filled part of a slider */
+  --colour-knob: #ffffff;
+  --colour-on: #7fd45a;                        /* a toggle that is switched on */
+  --colour-backdrop: rgba(30, 24, 80, 0.5);    /* dims the game behind a dialog */
+
+  /* --- shapes */
+  --radius-panel: 22px;
+  --radius-control: 14px;
+  --radius-pill: 999px;
+  --blur-panel: 14px;                          /* how strongly a panel blurs the game behind it */
+  --shadow-panel: 0 12px 30px rgba(24, 18, 70, 0.35);
+  --shadow-raised: 0 6px 14px rgba(24, 18, 70, 0.35);
+
+  /* --- sizes */
+  --space: 16px;                               /* the gap between the interface and the screen edge */
+  --tool-size: clamp(40px, 4.4vw, 64px);       /* a toolbar button */
+  --panel-icon-size: 112px;                    /* the tool's picture on top of its panel */
+  --tool-gap: clamp(4px, 0.6vw, 10px);
+  --panel-width: 300px;
+  --slider-track-size: 10px;
+  --slider-thumb-size: 22px;
+  --tile-size: 54px;
+  --bar-button-size: 52px;                     /* the buttons in the top bar */
+
+  /* --- motion */
+  --motion-quick: 0.15s;
+}

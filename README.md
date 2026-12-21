@@ -60,7 +60,11 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 ## Project layout
 
 ```
-index.html            page, styles, import map
+index.html            page markup and import map
+styles/
+  tokens.css          every colour, size, radius and font of the interface: change the look here
+  interface.css       the layout and look of the interface, built on the tokens
+  dev-panel.css       the developer panel
 src/
   main.js             entry point: load, build, start
   config/             static data: island sizes, tuning tables, models, toolbar
@@ -73,7 +77,9 @@ src/
   ui/                 toolbar, tool panel, dialogs, shortcuts
   dev/                developer panel
 assets/models/        optimized .glb models and shared .webp textures
-assets/logo.svg       logo and favicon
+assets/icons/         toolbar icons, one PNG per tool id
+assets/fonts/         Nunito, the interface font
+assets/logo.png, wordmark.png, favicon.png   logo and wordmark (loading screen), favicon
 vendor/three/         three.js r170 (only the files the game imports)
 tools/
   build_assets.py     converts the raw model pack into assets/models
@@ -147,6 +153,8 @@ travelling wind, wind streaks, living weather, thunderstorms and the winter and 
 ## Credits
 
 - 3D models: [Quaternius](https://quaternius.com), *Stylized Nature MegaKit*, CC0 1.0.
+- Interface font: [Nunito](https://github.com/googlefonts/nunito), SIL Open Font License 1.1 (`assets/fonts/LICENSE-Nunito.txt`).
+- Toolbar icons, logo and wordmark: supplied by the author.
 - Rendering: [three.js](https://threejs.org), MIT.
 - Inspiration for the game as a whole (look, toolbar, brush idea): a video by developer PEEP on X,
   <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden started as a hobby re-creation of that concept and is now growing its own character.

@@ -13,7 +13,7 @@ export function plantStarterGarden() {
   pond.forEach((point, i) => { if (i > 6) BRUSHES.rock.step(point, { size: 1 }); });
   for (let i = 0; i < 120 * ISLAND_SCALE * ISLAND_SCALE; i++) {
     const angle = randomBetween(0, 6.283), distance = randomBetween(0, 8);
-    BRUSHES.grass.step(at(Math.cos(angle) * distance, Math.sin(angle) * distance), { size: 1.3, length: Math.random(), kind: +(Math.random() < 0.3) });
+    BRUSHES.grass.step(at(Math.cos(angle) * distance, Math.sin(angle) * distance), { size: 1.3, length: Math.random(), density: 1, kind: +(Math.random() < 0.3) });
   }
   BRUSHES.tree.step(at(0.9, -2.3), { size: 1.3, kind: 1, leafColour: 2, fullness: 0.9 });
   BRUSHES.tree.step(at(-3.9, -2.6), { size: 1.0, kind: 0, leafColour: 1, fullness: 0.85 });

@@ -1,7 +1,6 @@
 // Strokes: turns pointer movement over the island into steps of the brush in hand.
 import * as THREE from 'three';
 import { canvas, controls } from '../core/renderer.js';
-import { elementById } from '../core/dom.js';
 import { brushSettingsOf, editing } from '../core/state.js';
 import { world } from '../world/world.js';
 import { BRUSHES } from '../brushes/index.js';
@@ -48,7 +47,6 @@ export function initStrokes() {
       controls.enabled = false;
       beginStroke();
       strokeTo(hit);
-      elementById('hint').classList.add('gone');
     } else { // dragging the sky orbits the camera
       controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
       controls.touches.ONE = THREE.TOUCH.ROTATE;

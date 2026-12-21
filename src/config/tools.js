@@ -5,8 +5,8 @@
 // Tools with `editsEnvironment` change the shared environment (core/state.js) instead of a brush's own settings
 // and do not replace the brush in hand. Tools with `action` do one thing when clicked and have no panel.
 /** @typedef {import('../types').Control} Control */
-/** @param {string} key @param {string} label @param {number} min @param {number} max @param {number} value @returns {Control} */
-const slider = (key, label, min, max, value) => ({ type: 'slider', key, label, min, max, value });
+/** @param {string} key @param {string} label @param {number} min @param {number} max @param {number} value @param {'clock' | 'degrees'} [display] how the value is shown; default: percent @returns {Control} */
+const slider = (key, label, min, max, value, display) => ({ type: 'slider', key, label, min, max, value, display });
 /** @param {string} key @param {string} label @param {{ colour: string, title?: string }[]} options @param {number} [value] @returns {Control} */
 const dots = (key, label, options, value = 0) => ({ type: 'dots', key, label, options, value });
 /** One dot of a dots control: its CSS colour and the name shown on hover. @param {string} colour @param {string} [title] */
@@ -22,10 +22,18 @@ export const GLOW_COLOURS = [0xffb45e, 0xff8fc0, 0x7fe0ff, 0xa8ff8a];
 /** @param {number[]} colours */
 const swatches = (colours) => colours.map((colour) => option('#' + colour.toString(16).padStart(6, '0')));
 
+/** How the toolbar groups its buttons (ids of TOOLS, in toolbar order); a divider is drawn between groups. */
+export const TOOLBAR_GROUPS = [
+  { label: 'Brushes', toolIds: ['grass', 'flower', 'plant', 'tree', 'rock', 'path', 'water', 'terrain'] },
+  { label: 'Editing', toolIds: ['eraser', 'undo'] },
+  { label: 'Lights', toolIds: ['glow', 'fireflies'] },
+  { label: 'Atmosphere', toolIds: ['wind', 'sky', 'season'] },
+];
+
 /** @type {import('../types').Tool[]} */
 export const TOOLS = [
   { id: 'grass', label: 'Grass', buttonColour: '#8bbf3f', radius: (settings) => settings.size, controls: [
-    slider('size', 'Brush', 0.3, 2.2, 0.9), slider('length', 'Length', 0, 1, 0.4),
+    slider('size', 'Brush', 0.3, 2.2, 0.9), slider('length', 'Length', 0, 1, 0.4), slider('density', 'Density', 0.25, 1.75, 1),
     dots('kind', 'Kind', [option('#8bbf3f', 'Meadow'), option('#4f9a6a', 'Wispy')])] },
   { id: 'flower', label: 'Flowers', buttonColour: '#d9c7f2', radius: (settings) => settings.size, controls: [
     slider('size', 'Brush', 0.2, 1.6, 0.6), slider('flowerSize', 'Flower size', 0.5, 1.6, 1),
@@ -39,7 +47,7 @@ export const TOOLS = [
     dots('kind', 'Kind', [option('#6fae3a', 'Leafy tree'), option('#2f7a4a', 'Pine'), option('#8a6a4a', 'Twisted tree'), option('#7a7480', 'Bare tree')]),
     dots('leafColour', 'Leaves', swatches(LEAF_COLOURS)),
     slider('fullness', 'Fullness', 0.15, 1, 0.85)] },
-  { id: 'rock', label: 'Rocks (close a loop to make a pond)', buttonColour: '#b9a9e6', radius: (settings) => 0.35 * settings.size, controls: [
+  { id: 'rock', label: 'Rocks', hint: 'Close a loop of rocks to make a pond.', buttonColour: '#b9a9e6', radius: (settings) => 0.35 * settings.size, controls: [
     slider('size', 'Size', 0.4, 1.8, 0.8)] },
   { id: 'path', label: 'Path', buttonColour: '#7fae3f', radius: (settings) => settings.size, controls: [
     slider('size', 'Width', 0.3, 1.4, 0.6),
@@ -56,17 +64,17 @@ export const TOOLS = [
   { id: 'fireflies', label: 'Fireflies', buttonColour: '#f2d06a', radius: (settings) => settings.size, controls: [
     slider('size', 'Brush', 0.4, 2.5, 1.2), slider('fireflySize', 'Size', 0.4, 2, 1), slider('brightness', 'Brightness', 0.3, 1.5, 1)] },
   { id: 'wind', label: 'Wind', buttonColour: '#6fb08f', editsEnvironment: true, controls: [
-    slider('wind', 'Strength', 0, 2, 0.5), slider('windDirection', 'Direction', 0, 360, 30)] },
+    slider('wind', 'Strength', 0, 2, 0.5), slider('windDirection', 'Direction', 0, 360, 30, 'degrees')] },
   { id: 'sky', label: 'Sky & light', buttonColour: '#f2c14a', editsEnvironment: true, controls: [
-    slider('time', 'Time of day', 0, 24, 13), slider('sunAzimuth', 'Sun direction', 0, 360, 40),
+    slider('time', 'Time of day', 0, 24, 13, 'clock'), slider('sunAzimuth', 'Sun direction', 0, 360, 40, 'degrees'),
     { type: 'toggle', key: 'dayCycle', label: 'Day cycle', value: false }] },
   { id: 'season', label: 'Season & weather', buttonColour: '#e68a5a', editsEnvironment: true, controls: [
     dots('season', 'Season', [option('#f2a6c8', 'Spring'), option('#6fae3a', 'Summer'), option('#e68a2e', 'Autumn'), option('#dfe8f5', 'Winter')], 1),
     dots('weather', 'Weather', [option('#ffe08a', 'Clear'), option('#6f9fd8', 'Rain'), option('#ffffff', 'Snow'), option('#a9b0c4', 'Mist'),
       option('linear-gradient(135deg, #ffe08a 50%, #6f9fd8 50%)', 'Changing')]),
     slider('intensity', 'Intensity', 0.1, 1, 0.6)] },
-  { id: 'daynight', label: 'Day / night (D)', buttonColour: '#4a4f9a', action: true },
-  { id: 'menu', label: 'Island', buttonColour: '#7f7fd0', editsEnvironment: true, controls: [
+  { id: 'menu', label: 'Settings', // no toolbar button: opened from the top bar
+     buttonColour: '#7f7fd0', editsEnvironment: true, controls: [
     slider('music', 'Music', 0, 1, 0.5), slider('sfx', 'Sounds', 0, 1, 0.6),
     { type: 'button', key: 'photo', label: 'Take a photo' },
     { type: 'button', key: 'reset', label: 'New island' }] },

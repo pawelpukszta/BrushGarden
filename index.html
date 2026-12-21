@@ -4,77 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Brush Garden: Floating Island</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
+  <link rel="icon" type="image/png" href="./assets/favicon.png" />
   <meta name="description" content="A cozy browser sandbox: paint a tiny floating garden with brushes." />
-  <style>
-    :root {
-      --ink: #1d1b3a; --panel: #2c2a5f; --panel-hi: #3a3878; --text: #f4f1ff; --accent: #ffd84a;
-      --font: "Segoe Print", "Chalkboard SE", "Comic Neue", ui-rounded, system-ui, sans-serif;
-    }
-    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2752; color: var(--text); font-family: var(--font); }
-    canvas { display: block; touch-action: none; }
-    /* soft vignette over the 3D view: free "post-processing" */
-    #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20, 16, 50, 0.45) 100%); }
-
-    #toolbar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: clamp(3px, 0.7vw, 8px); max-width: calc(100vw - 16px); overflow-x: auto; padding: 14px 8px 4px; scrollbar-width: none; }
-    .tool { flex: none; width: clamp(36px, 4.6vw, 54px); height: clamp(36px, 4.6vw, 54px); padding: clamp(4px, 0.7vw, 7px); border: 3px solid var(--ink); border-radius: 16px 18px 15px 19px; background: var(--hue); cursor: pointer; filter: saturate(0.75) brightness(0.8); transition: transform 0.15s, filter 0.15s; }
-    .tool:nth-child(9), .tool:nth-child(10), .tool:nth-child(12) { margin-right: clamp(2px, 1vw, 14px); }
-    .tool svg { width: 100%; height: 100%; display: block; }
-    .tool:hover { filter: none; transform: translateY(-2px); }
-    .tool.active { filter: none; transform: translateY(-9px) scale(1.08); box-shadow: 0 0 0 3px rgba(255, 216, 74, 0.55), 0 8px 18px rgba(0, 0, 0, 0.4); }
-    .tool:focus-visible, .dots button:focus-visible, .wide:focus-visible, .toggle:focus-visible, #start:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-
-    #panel { position: fixed; bottom: 122px; min-width: 250px; padding: 12px 16px; background: var(--panel); border: 3px solid var(--ink); border-radius: 18px 20px 17px 21px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; font-size: 15px; }
-    .row span { white-space: nowrap; }
-    input[type=range] { appearance: none; -webkit-appearance: none; width: 140px; height: 8px; border-radius: 6px; background: var(--ink); outline-offset: 6px; cursor: pointer; }
-    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #f4f1e6; border: 3px solid var(--ink); }
-    input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #f4f1e6; border: 3px solid var(--ink); }
-    .dots { display: flex; gap: 10px; }
-    .dots button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--ink); cursor: pointer; }
-    .dots button.on { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
-    .toggle { width: 46px; height: 24px; border-radius: 14px; border: 3px solid var(--ink); background: var(--ink); cursor: pointer; position: relative; }
-    .toggle::after { content: ""; position: absolute; top: 1px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #f4f1e6; transition: left 0.15s; }
-    .toggle.on { background: #7fc45a; }
-    .toggle.on::after { left: 22px; }
-    .wide { width: 100%; margin: 4px 0; padding: 7px 12px; font: inherit; color: var(--text); background: var(--panel-hi); border: 3px solid var(--ink); border-radius: 12px; cursor: pointer; }
-    .wide:hover { background: #4a4890; }
-
-    #tip, #toast, #hint { position: fixed; left: 50%; transform: translateX(-50%); padding: 5px 14px; background: var(--panel); border: 2px solid var(--ink); border-radius: 12px; font-size: 14px; pointer-events: none; white-space: nowrap; }
-    #tip { bottom: 86px; z-index: 2; }
-    #hint { top: 14px; opacity: 0.9; transition: opacity 1s; max-width: 94vw; white-space: normal; text-align: center; }
-    #toast { top: 60px; opacity: 0; transition: opacity 0.3s; }
-    #newIsland { max-width: min(360px, 90vw); padding: 16px 18px; color: var(--text); background: var(--panel); border: 3px solid var(--ink); border-radius: 18px 20px 17px 21px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
-    #newIsland::backdrop { background: rgba(20, 18, 50, 0.45); }
-    #newIsland p { margin: 0 0 10px; }
-    #newIsland .sizes { display: flex; gap: 8px; }
-    #newIsland .on { border-color: var(--accent); }
-    #toast.show { opacity: 1; }
-    .gone { opacity: 0 !important; pointer-events: none; }
-
-    #intro { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: radial-gradient(circle at 50% 40%, #3b3878, #1d1b3a); transition: opacity 0.8s; }
-    #intro h1 { margin: 0; font-size: clamp(34px, 7vw, 64px); letter-spacing: 1px; }
-    #intro p { margin: 0; opacity: 0.8; }
-    #bar { width: 240px; height: 10px; border: 3px solid var(--ink); border-radius: 8px; background: var(--ink); overflow: hidden; }
-    #progress { width: 0; height: 100%; background: var(--accent); transition: width 0.2s; }
-    #start { margin-top: 8px; padding: 12px 26px; font: inherit; font-size: 19px; color: var(--ink); background: var(--accent); border: 3px solid var(--ink); border-radius: 16px 18px 15px 19px; cursor: pointer; }
-    #start:disabled { background: #6c6a9a; cursor: default; max-width: min(560px, 90vw); }
-    #dev { position: fixed; top: 10px; left: 10px; z-index: 4; width: min(430px, 94vw); max-height: calc(100vh - 130px); overflow-y: auto; padding: 10px 14px; background: rgba(20, 18, 46, 0.92); border: 2px solid var(--ink); border-radius: 12px; font: 12px/1.35 ui-monospace, Consolas, monospace; user-select: text; }
-    #dev h2 { margin: 0 0 6px; font-size: 13px; }
-    #dev small { font-weight: normal; opacity: 0.6; }
-    #dev div { display: grid; grid-template-columns: 9.5em 1fr; column-gap: 8px; padding: 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
-    #dev output { color: var(--accent); }
-    #dev output.good { color: #8fe38a; } #dev output.warn { color: #ffd84a; } #dev output.bad { color: #ff8a7a; }
-    #dev p { grid-column: 1 / -1; margin: 2px 0 0; opacity: 0.65; font-size: 11px; }
-    #dev section { margin-top: 12px; padding-top: 8px; border-top: 2px solid var(--accent); }
-    #dev span { display: flex; align-items: center; gap: 8px; }
-    #dev input[type=range] { flex: 1; width: auto; height: 6px; }
-    #dev button, #dev textarea { margin-top: 8px; width: 100%; font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--ink); border-radius: 8px; padding: 5px 8px; }
-    #dev button { cursor: pointer; }
-    #dev textarea { height: 68px; resize: none; user-select: text; }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-  </style>
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/interface.css" />
+  <link rel="stylesheet" href="./styles/dev-panel.css" />
   <script type="importmap">
     {
       "imports": {
@@ -86,13 +20,22 @@
 </head>
 <body>
   <div id="vignette"></div>
-  <div id="hint">Drag on the island to paint. Drag the sky or use the right mouse button to look around. Scroll to zoom.</div>
-  <div id="toast" role="status"></div>
-  <div id="tip" hidden></div>
-  <div id="panel" hidden></div>
-  <nav id="toolbar" aria-label="Brushes and settings"></nav>
+  <div id="toast" class="glass" role="status"></div>
+  <section id="panel" class="glass" hidden></section>
+  <div id="topbar">
+    <button type="button" id="dayNightButton" class="glass" aria-label="Night" aria-pressed="false"></button>
+    <button type="button" id="photoButton" class="glass" aria-label="Take a photo" title="Take a photo"></button>
+    <button type="button" id="settingsButton" class="glass" aria-label="Settings" title="Settings"></button>
+    <button type="button" id="homeButton" class="glass" aria-label="Main menu" title="Main menu"></button>
+  </div>
+  <ul id="controls" class="glass">
+    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><path d="M9 1v8M2 9h14"/><path fill="#fff" stroke="none" d="M9 1.8v6.4H2.8V8a6.2 6.2 0 0 1 6.2-6.2z"/></svg>Paint</li>
+    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><path d="M9 1v8M2 9h14"/><path fill="#fff" stroke="none" d="M9 1.8v6.4h6.2V8A6.2 6.2 0 0 0 9 1.800z"/></svg>Turn the camera (or drag the sky)</li>
+    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><rect x="7.5" y="3.5" width="3" height="6" rx="1.5" fill="#fff" stroke="none"/></svg>Zoom in and out</li>
+  </ul>
+  <div id="toolbar" class="glass" role="toolbar" focusgroup="toolbar wrap" aria-label="Brushes and settings"></div>
 
-  <dialog id="newIsland" aria-labelledby="newIslandText">
+  <dialog id="newIsland" class="glass" aria-labelledby="newIslandText">
     <form method="dialog">
       <p id="newIslandText">Start a new, empty island? Your current garden will be lost. Pick a size:</p>
       <div class="sizes">
@@ -105,9 +48,8 @@
   </dialog>
 
   <div id="intro">
-    <img src="./assets/logo.svg" alt="" width="96" height="96" />
-    <h1>Brush Garden</h1>
-    <p>Floating Island</p>
+    <img src="./assets/logo.png" alt="" width="200" height="200" />
+    <h1><img src="./assets/wordmark.png" alt="Brush Garden: Floating Island" width="729" height="556" /></h1>
     <div id="bar"><div id="progress"></div></div>
     <button id="start" disabled>Growing the garden…</button>
   </div>

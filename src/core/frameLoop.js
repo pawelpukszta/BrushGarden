@@ -12,7 +12,7 @@ import { updateLeafFlurry } from '../world/effects/leafFlurry.js';
 import { audio } from '../audio/gardenAudio.js';
 import { brushCursor, updateBrushCursor } from '../editing/brushCursor.js';
 import { updatePreview } from '../brushes/preview.js';
-import { showNightIcon } from '../ui/toolbar.js';
+import { updateTopBar } from '../ui/topBar.js';
 import { refreshToolPanel } from '../ui/toolPanel.js';
 
 /** The developer panel's frame timer; set by main.js once the panel exists. @type {{ begin(): void, end(frameSeconds: number): void }} */
@@ -20,8 +20,6 @@ export const frameTimer = { begin() {}, end() {} };
 
 const MAX_FRAME_SECONDS = 0.1; // a longer gap (tab in the background) is treated as this much time
 let lastFrameTime = performance.now(), frameNumber = 0;
-/** @type {boolean | null} null until the first frame */
-let wasNight = null;
 
 /** Pointer trail: feed the lean field (effects/pointerTrail.js) with the cursor position and its smoothed speed. */
 const pointer = { x: 0, z: 0, velocityX: 0, velocityZ: 0, over: false }; // over: the pointer was over the island last frame
@@ -58,7 +56,7 @@ export function frame(now) {
   updateLeafFlurry(dt);
   updatePreview();
   audio.update(environment, sky.night, waterfalls.width * (1 - sharedUniforms.uIce.value), sky.weather === WEATHER_TYPE.RAIN ? sky.weatherStrength : 0); // a frozen fall is silent
-  if (sky.night > 0.5 !== wasNight) showNightIcon((wasNight = sky.night > 0.5));
+  updateTopBar();
   if (environment.dayCycle || gliding) refreshToolPanel();
 
   feedPointerTrail(dt);

@@ -31,7 +31,7 @@ const n0 = await count();
 assert.ok(n0 > 100, 'starter garden is planted');
 
 await tool('Trees');
-assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .dots .on').length]), [0.9, 2],
+assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .tiles [aria-pressed=true]').length]), [0.9, 2],
   'the tool panel shows the settings of the brush: its size, and one chosen dot each for kind and leaves');
 await page.mouse.click(cx + 120, cy + 40);
 assert.equal(await count(), n0 + 1, 'tree brush plants exactly one tree');
@@ -111,10 +111,10 @@ await page.evaluate(() => Object.assign(brushGarden.environment, { weather: 0, s
 
 // tall grass painted over short grass replaces it instead of piling on top
 const grassAt = () => page.evaluate(() => brushGarden.garden.query(-4, -4, 0.7, (category) => category === 'grass').map((item) => item.model.endsWith('Short')));
-await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); g.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 0, kind: 0 }); });
+await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); g.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 0, density: 1, kind: 0 }); });
 const short = (await grassAt()).length;
 assert.ok(short > 0, 'short grass is planted');
-await page.evaluate(() => brushGarden.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 1, kind: 0 }));
+await page.evaluate(() => brushGarden.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 1, density: 1, kind: 0 }));
 assert.ok((await grassAt()).every((isShort) => !isShort), 'tall grass painted over short grass replaces it');
 await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); });
 
@@ -176,7 +176,7 @@ assert.equal(await lit(), g0, 'the preview goes out when the cursor leaves the i
 
 const beforeErase = await count();
 await tool('Eraser');
-await page.mouse.move(cx - 200, cy);
+await page.mouse.move(cx - 160, cy); // right of the tool panel
 await page.mouse.down();
 await page.mouse.move(cx + 200, cy, { steps: 20 });
 await page.mouse.up();
@@ -214,11 +214,12 @@ assert.match(await page.innerText('#dev'), /Triangles drawn\s+[\d,]+/, 'develope
 await page.fill('#dev input[aria-label="radius"]', '2.5');
 assert.equal(await page.evaluate(() => brushGarden.sky && JSON.parse(document.querySelector('#dev textarea').value).radius), 2.5, 'tuning sliders drive the trail values');
 assert.match(await page.innerText('#dev'), /tilt-shift on/, 'tilt-shift pass is running');
+await page.evaluate(() => { document.getElementById('dev').hidden = true; }); // the developer panel covers the tool panel
 // new island in another size: the page loads again with a larger, empty island
 const reach = () => page.evaluate(() => { const p = brushGarden.island.ground.geometry.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; });
 const r1 = await reach();
 await page.click('#start'); // the page was loaded again above
-await tool('Island');
+await page.click('#settingsButton');
 await page.click('#panel button:has-text("New island")');
 await page.click('#newIsland button[value=""]');
 assert.equal(await count(), n1, '"Keep my garden" changes nothing');
