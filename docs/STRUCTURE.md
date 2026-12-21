@@ -7,7 +7,7 @@ need to find their way around or add something.
 or changes what a file is responsible for, must update this document in the same commit.
 
 Status: the structure, the names, the types and the interface files are in place (refactor stages 1 to 4,
-20 December 2026); see "Refactor plan" at the end.
+20 December 2026), and so are the translations (stage 5, 21 December); see "Refactor plan" at the end.
 
 ## The big picture
 
@@ -25,6 +25,7 @@ src/
   editing/              turning pointer input into brush strokes, and undoing them
   persistence/          saving and loading the garden
   audio/                sound
+  i18n/                 every text of the interface, in five languages
   ui/                   the interface: toolbar, panels, dialogs
   dev/                  developer panel
 assets/                 models, textures, toolbar icons, font, logo
@@ -53,11 +54,13 @@ and deliberate; do not add new ones without a reason written next to the import:
 - `brushes/placement.js` and `brushes/flowers.js` call `ui/toast.js` to tell the player why nothing
   happened; `editing/strokes.js` asks `ui/toolbar.js` to close an open settings panel.
 
-Three folders stand beside the chain:
+Four folders stand beside the chain:
 
 - `persistence` reads and writes the world. `save.js` is called from wherever something worth saving
   changes (`editing`, `ui`, `world/sky/timeOfDay.js`); `starterGarden.js` plants through the brushes.
 - `audio/gardenAudio.js` depends on nothing in the game and can be imported from anywhere.
+- `i18n` holds the texts and the chosen language. It depends on nothing in the game and can be imported from
+  anywhere: whatever shows text calls `text()` when it draws and draws again on `onLanguageChange`.
 - `dev` only reads: `config` and what `main.js` hands it.
 
 ## Every file
@@ -84,7 +87,7 @@ field or control kind is declared here first.
 | `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
 | `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description]`) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
 | `models.js` | `MODELS`: every 3D model the brushes can place, with its category, scale, wind behaviour and flags. |
-| `tools.js` | `TOOLS`: the toolbar. Order, labels, button colours and the controls in each tool's panel, plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
+| `tools.js` | `TOOLS`: the toolbar. Order, button colours and the controls in each tool's panel (their labels and tile names are keys into `src/i18n/`; a tool's name is its id there), plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
 
 ### `src/core/`: machinery
 
@@ -150,6 +153,14 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `saveMigration.js` | `upgradeSave()`: converts a save written in an older format to the current one. The save version lives here. |
 | `starterGarden.js` | The ready-made garden of a first visit. |
 
+### `src/i18n/`: texts and languages
+
+| File | Responsible for |
+| --- | --- |
+| `en.js` | `EN`: every text of the interface in English, grouped by where it appears (`tools`, `toolGroups`, `controls`, `choices`, `hints`, `page`, `messages`). The reference: its shape is the type `Text` (`src/types.d.ts`). |
+| `pl.js`, `de.js`, `es.js`, `fr.js` | The same texts in Polish, German, Spanish and French. Each is typed as `Text`, so the type check reports a missing, extra or misspelt key. |
+| `language.js` | `LANGUAGES`, the chosen language (remembered in `localStorage`, English by default, never taken from the system), `text()`, `languageCode()`, `setLanguage()`, `onLanguageChange()`. |
+
 ### `src/audio/`
 
 | File | Responsible for |
@@ -169,6 +180,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `photo.js` | "Take a photo". |
 | `shortcuts.js` | Keyboard shortcuts. |
 | `toast.js` | `showToast()`: a short message at the top of the screen. |
+| `pageText.js` | The texts written into `index.html`: elements name their text with `data-text`, `data-label` (aria-label) or `data-title` (tooltip) as a path such as `page.paint`. `translatePage()` writes them and sets the page's `lang`; `setPageText()` gives an element a text that follows the language. |
 
 ### `src/dev/`
 
@@ -205,8 +217,11 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | Change where something sits or how it is shaped | `styles/interface.css` |
 | Replace a toolbar icon | Drop a PNG with the same name into `assets/icons/` |
 | Replace the logo, wordmark or favicon | `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` |
-| Add a tip to a tool's panel | `hint` on the tool in `src/config/tools.js` |
-| Reorder tools, regroup them, rename them, change a slider's range or default | `src/config/tools.js` (`TOOLS`, `TOOLBAR_GROUPS`) |
+| Change a text or a translation | `src/i18n/<language>.js`. New text: add it to `en.js` first; the type check then lists every language that lacks it |
+| Add a language | A file in `src/i18n/` typed as `Text`, and a line in `LANGUAGES` (`src/i18n/language.js`) |
+| Add a tip to a tool's panel | `hint` on the tool in `src/config/tools.js` (a key), and its text under `hints` in every language file |
+| Reorder tools, regroup them, change a slider's range or default | `src/config/tools.js` (`TOOLS`, `TOOLBAR_GROUPS`) |
+| Rename a tool, a slider or a tile | `src/i18n/` (names live there, in every language) |
 | Change what the top bar holds | `index.html` (the buttons) and `src/ui/topBar.js` |
 | Change what a button or control does | `src/ui/interface.js` |
 | Change how a brush behaves | Its file in `src/brushes/` |
@@ -232,6 +247,9 @@ One file per brush, each exporting one object. `index.js` documents the brush in
   that can be `null` is typed so and handled. Local variables need no annotation: the checker infers them. Do not
   silence an error with `any`: the few `any` casts in the code each carry a comment or an obvious reason. The type
   check must stay clean.
+- **No text in code.** Every text the player sees is a key into `src/i18n/`, read with `text()` when it is drawn (or a
+  `data-text` path in `index.html`). Two exceptions, both on purpose: the developer panel stays English (a tool for
+  developers), and so do the two start-up errors in `index.html`, which must work when the game's own files fail to load.
 - **The interface is styled through tokens.** No colour, size or font is written into `interface.css` or into
   JavaScript: add a token. State is styled from ARIA attributes (`[aria-pressed=true]`), not from extra classes,
   so what is seen and what a screen reader announces cannot differ. Motion goes inside
@@ -306,7 +324,7 @@ in tight maths.
    every parameter; full names inside `gardenAudio.js` and `terrain.js`.
 4. **Interface files** (done): CSS out of `index.html` into `styles/`; icons as files in `assets/icons/`; the
    interface rebuilt after the author's mock-up (GDD, "Interface").
-5. **Translations**: every text of the game in one place; EN, PL, DE, ES, FR.
+5. **Translations** (done): every text of the game in `src/i18n/`; EN, PL, DE, ES, FR, chosen in Settings and applied at once.
 6. **Start screen**: continue or new island with a choice of size, choice of language, a live island behind it.
 7. **Accessibility**: keyboard for everything including painting, screen reader announcements, reduced motion.
 8. **Documentation**: bring the README and the GDD fully in line.

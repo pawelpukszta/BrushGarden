@@ -1,4 +1,4 @@
-// Browser smoke test: paints, undoes, makes a pond, checks winter, living weather and thunderstorms, erases, reloads and checks the autosave.
+// Browser smoke test: paints, undoes, makes a pond, checks winter, living weather and thunderstorms, erases, reloads and checks the autosave, switches languages.
 //
 //   npm i --no-save playwright && npx playwright install chromium
 //   npx serve .            (or: python -m http.server 3000)
@@ -244,6 +244,22 @@ assert.deepEqual(await page.evaluate(() => {
   tree: ['Pine_1', 0.5, 1.2, 1.3, 0.8], firefly: { x: 0, y: 1, z: 0, size: 1.5, brightness: 0.7 }, glow: { x: 1, z: 1, size: 1.1, brightness: 0.9, colour: 0xffb45e },
   sky: [123, false, 77, 2], treeBrush: { size: 1.25, kind: 0, leafColour: 2, fullness: 0.5 }, glowBrush: { size: 1.7, brightness: 0.4, colour: 3 },
 }, 'a save in the old format is converted when it loads');
+// languages: the whole interface follows the choice at once, numbers too, and the choice survives a reload
+await page.click('#start');
+await page.click('#settingsButton');
+await page.click('#panel button[lang="pl"]');
+assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.querySelector('#panel h2')?.textContent,
+  document.querySelector('.tool')?.getAttribute('aria-label'), document.querySelector('#controls span')?.textContent, document.activeElement?.getAttribute('lang')]),
+['pl', 'Ustawienia', 'Trawa', 'Maluj', 'pl'], 'Polish: page language, panel, toolbar and controls box change; focus stays on the chosen language');
+await page.click('#panel button[lang="fr"]');
+assert.match(await page.textContent('#panel output') ?? '', /^\d+\s%$/, 'French writes a no-break space before the percent sign');
+await page.reload();
+await ready();
+assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr', 'the choice of language is remembered');
+await page.click('#start');
+await page.click('#settingsButton');
+await page.click('#panel button[lang="en"]');
+assert.equal(await page.textContent('#panel h2'), 'Settings', 'and English comes back');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

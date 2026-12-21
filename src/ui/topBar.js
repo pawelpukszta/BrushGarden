@@ -1,6 +1,7 @@
 // The top bar: day / night, photo, a shortcut to the island settings, and the way back to the main menu.
 import { elementById } from '../core/dom.js';
 import { world } from '../world/world.js';
+import { text, onLanguageChange } from '../i18n/language.js';
 import { ICONS } from './icons.js';
 
 const dayNightButton = elementById('dayNightButton');
@@ -19,11 +20,13 @@ export function initTopBar(handlers) {
   }
 }
 
+onLanguageChange(() => { shownNight = null; }); // the next frame writes the button again
+
 /** Per frame: the day / night button shows whether it is day or night, also while the day passes by itself. */
 export function updateTopBar() {
   const isNight = world.sky.night > 0.5;
   if (isNight === shownNight) return;
   shownNight = isNight;
-  dayNightButton.innerHTML = `${isNight ? ICONS.night : ICONS.day}<span>${isNight ? 'Night' : 'Day'}</span>`;
+  dayNightButton.innerHTML = `${isNight ? ICONS.night : ICONS.day}<span>${isNight ? text().page.night : text().page.day}</span>`;
   dayNightButton.setAttribute('aria-pressed', String(isNight)); // the button is labelled "Night": pressed means it is night
 }

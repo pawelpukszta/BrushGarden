@@ -4,6 +4,7 @@ import { world } from '../world/world.js';
 import { history } from '../editing/undo.js';
 import { scheduleSave, saveEmptyIslandOfSize } from '../persistence/save.js';
 import { showToast } from './toast.js';
+import { text } from '../i18n/language.js';
 
 const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('newIsland'));
 
@@ -33,5 +34,5 @@ dialog.addEventListener('close', () => {
   try {
     saveEmptyIslandOfSize(dialog.returnValue);
     location.reload();
-  } catch (e) { showToast('Could not save the new island size in this browser.'); }
+  } catch (e) { showToast(text().messages.sizeNotSaved); }
 });

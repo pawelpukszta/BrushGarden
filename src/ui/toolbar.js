@@ -2,6 +2,7 @@
 import { TOOLS, TOOLBAR_GROUPS } from '../config/tools.js';
 import { elementById } from '../core/dom.js';
 import { editing } from '../core/state.js';
+import { text, onLanguageChange } from '../i18n/language.js';
 import { toolIconUrl } from './icons.js';
 import { showToolPanel, hideToolPanel } from './toolPanel.js';
 
@@ -10,6 +11,8 @@ import { showToolPanel, hideToolPanel } from './toolPanel.js';
 
 /** @type {Record<string, HTMLButtonElement>} by tool id */
 const buttons = {};
+/** @type {HTMLElement[]} in the order of TOOLBAR_GROUPS */
+const groupElements = [];
 /** @type {Tool | null} the tool whose panel is showing */
 let openTool = null;
 /** @type {ToolbarHandlers} */
@@ -23,7 +26,7 @@ export function buildToolbar(toolbarHandlers) {
     if (groupIndex) bar.insertAdjacentHTML('beforeend', '<span role="separator" aria-orientation="vertical"></span>');
     const groupElement = document.createElement('div');
     groupElement.setAttribute('role', 'group');
-    groupElement.setAttribute('aria-label', group.label);
+    groupElements.push(groupElement);
     for (const toolId of group.toolIds) {
       const tool = toolById(toolId);
       const button = document.createElement('button');
@@ -31,8 +34,6 @@ export function buildToolbar(toolbarHandlers) {
       button.className = 'tool';
       button.style.setProperty('--tool-colour', tool.buttonColour);
       button.innerHTML = `<img src="${toolIconUrl(tool.id)}" alt="">`;
-      button.setAttribute('aria-label', tool.label);
-      button.title = tool.label;
       if (!tool.action) button.setAttribute('aria-pressed', 'false'); // one-click tools have no on / off state
       button.onclick = () => {
         if (tool.action) return handlers.onAction(tool.id);
@@ -44,6 +45,8 @@ export function buildToolbar(toolbarHandlers) {
     }
     bar.append(groupElement);
   });
+  nameButtons();
+  onLanguageChange(nameButtons);
   if (!('focusGroup' in HTMLElement.prototype)) addArrowKeyNavigation(bar, Object.values(buttons));
 }
 
@@ -64,6 +67,17 @@ function addArrowKeyNavigation(bar, items) {
     event.preventDefault();
     items[(next + items.length) % items.length].focus();
   });
+}
+
+/** Names of the buttons and groups, in the chosen language: read out by screen readers and shown on hover. */
+function nameButtons() {
+  const { tools, toolGroups } = text();
+  for (const [toolId, button] of Object.entries(buttons)) {
+    const name = tools[/** @type {import('../types').ToolId} */ (toolId)];
+    button.setAttribute('aria-label', name);
+    button.title = name;
+  }
+  TOOLBAR_GROUPS.forEach((group, index) => groupElements[index].setAttribute('aria-label', toolGroups[group.name]));
 }
 
 /** @param {string} toolId */

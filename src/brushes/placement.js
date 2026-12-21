@@ -6,6 +6,7 @@ import { world, settleOnTerrain } from '../world/world.js';
 import { inside } from '../world/island/outline.js';
 import { history } from '../editing/undo.js';
 import { showToast } from '../ui/toast.js';
+import { text } from '../i18n/language.js';
 
 /** Model categories that paths, water and ponds clear away. @type {import('../types').ModelCategory[]} */
 export const SOFT_PLANTS = ['grass', 'flower', 'plant'];
@@ -27,7 +28,7 @@ const PLANTING_BURSTS = {
  */
 export function place(model, x, z, scale = 1, extra) {
   const { garden, island, particles } = world;
-  if (garden.triangles > TRIANGLE_BUDGET) return showToast('The garden is full. Erase something to plant more.');
+  if (garden.triangles > TRIANGLE_BUDGET) return showToast(text().messages.gardenFull);
   const item = garden.add({ model, x, z, y: island.terrain.height(x, z), rotation: randomBetween(0, 6.283), scale, scaleY: scale, ...extra });
   if (!history.current) return; // starter garden / restore: no undo record, no sparkle
   history.current.added.push(item);
