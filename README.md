@@ -74,6 +74,7 @@ src/
   editing/            pointer picking, strokes, undo
   persistence/        autosave and the starter garden
   audio/              procedural music and sound
+  i18n/               every text of the interface: English, Polish, German, Spanish, French
   ui/                 toolbar, tool panel, dialogs, shortcuts
   dev/                developer panel
 assets/models/        optimized .glb models and shared .webp textures

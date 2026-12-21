@@ -23,27 +23,27 @@
   <div id="toast" class="glass" role="status"></div>
   <section id="panel" class="glass" hidden></section>
   <div id="topbar">
-    <button type="button" id="dayNightButton" class="glass" aria-label="Night" aria-pressed="false"></button>
-    <button type="button" id="photoButton" class="glass" aria-label="Take a photo" title="Take a photo"></button>
-    <button type="button" id="settingsButton" class="glass" aria-label="Settings" title="Settings"></button>
-    <button type="button" id="homeButton" class="glass" aria-label="Main menu" title="Main menu"></button>
+    <button type="button" id="dayNightButton" class="glass" data-label="page.night" aria-pressed="false"></button>
+    <button type="button" id="photoButton" class="glass" data-label="controls.takePhoto" data-title="controls.takePhoto"></button>
+    <button type="button" id="settingsButton" class="glass" data-label="tools.menu" data-title="tools.menu"></button>
+    <button type="button" id="homeButton" class="glass" data-label="page.mainMenu" data-title="page.mainMenu"></button>
   </div>
   <ul id="controls" class="glass">
-    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><path d="M9 1v8M2 9h14"/><path fill="#fff" stroke="none" d="M9 1.8v6.4H2.8V8a6.2 6.2 0 0 1 6.2-6.2z"/></svg>Paint</li>
-    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><path d="M9 1v8M2 9h14"/><path fill="#fff" stroke="none" d="M9 1.8v6.4h6.2V8A6.2 6.2 0 0 0 9 1.800z"/></svg>Turn the camera (or drag the sky)</li>
-    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><rect x="7.5" y="3.5" width="3" height="6" rx="1.5" fill="#fff" stroke="none"/></svg>Zoom in and out</li>
+    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><path d="M9 1v8M2 9h14"/><path fill="#fff" stroke="none" d="M9 1.8v6.4H2.8V8a6.2 6.2 0 0 1 6.2-6.2z"/></svg><span data-text="page.paint"></span></li>
+    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><path d="M9 1v8M2 9h14"/><path fill="#fff" stroke="none" d="M9 1.8v6.4h6.2V8A6.2 6.2 0 0 0 9 1.800z"/></svg><span data-text="page.turnCamera"></span></li>
+    <li><svg viewBox="0 0 18 22" fill="none" stroke="#fff" stroke-width="1.5"><rect x="2" y="1" width="14" height="20" rx="7"/><rect x="7.5" y="3.5" width="3" height="6" rx="1.5" fill="#fff" stroke="none"/></svg><span data-text="page.zoom"></span></li>
   </ul>
-  <div id="toolbar" class="glass" role="toolbar" focusgroup="toolbar wrap" aria-label="Brushes and settings"></div>
+  <div id="toolbar" class="glass" role="toolbar" focusgroup="toolbar wrap" data-label="page.toolbar"></div>
 
   <dialog id="newIsland" class="glass" aria-labelledby="newIslandText">
     <form method="dialog">
-      <p id="newIslandText">Start a new, empty island? Your current garden will be lost. Pick a size:</p>
+      <p id="newIslandText" data-text="page.newIslandQuestion"></p>
       <div class="sizes">
-        <button class="wide" value="0">Small</button>
-        <button class="wide" value="1">Medium</button>
-        <button class="wide" value="2">Large</button>
+        <button class="wide" value="0" data-text="page.small"></button>
+        <button class="wide" value="1" data-text="page.medium"></button>
+        <button class="wide" value="2" data-text="page.large"></button>
       </div>
-      <button class="wide" value="" autofocus>Keep my garden</button>
+      <button class="wide" value="" autofocus data-text="page.keepGarden"></button>
     </form>
   </dialog>
 
@@ -51,11 +51,12 @@
     <img src="./assets/logo.png" alt="" width="200" height="200" />
     <h1><img src="./assets/wordmark.png" alt="Brush Garden: Floating Island" width="729" height="556" /></h1>
     <div id="bar"><div id="progress"></div></div>
-    <button id="start" disabled>Growing the garden…</button>
+    <button id="start" disabled data-text="page.loading">Growing the garden…</button> <!-- English until the language files have loaded -->
   </div>
 
   <script>
-    // Never hang silently on the loading screen: say what went wrong.
+    // Never hang silently on the loading screen: say what went wrong. These two messages stay in English: they are
+    // for whoever runs the game folder, and they must work when the game's own files (the languages too) fail to load.
     const fail = (msg) => {
       const b = document.getElementById('start');
       if (!b || !b.disabled) return; // only while still loading; never lock a running game

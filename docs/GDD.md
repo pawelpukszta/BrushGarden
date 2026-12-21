@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.27 (21 December 2026). Living document: update it together with the code.
+Version 0.28 (21 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.27 (21 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. Next: GUI and UI work (icons, own look) at the end of M3. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are built (D20). Next: start screen, then accessibility. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -87,15 +87,15 @@ Brushes place objects; settings panels change the world and keep the current bru
 | Path | Width, Kind | Dirt path painted into the ground, or round / square stepping stones. Clears grass. |
 | Water | Width | Paints water directly; use it to widen or reshape a pond. |
 | Terrain | Brush, Strength, Mode | Raises gentle hills, digs hollows or smooths them out. Everything planted follows the ground. Water stays level: the ground under and around it is pressed flat. |
-| Eraser | Size | Removes everything under the cursor, including water, paths and lights. |
+| Eraser | Brush | Removes everything under the cursor, including water, paths and lights. |
 | Undo | none | Reverts the last stroke. |
 | Glow light | Size, Brightness, Colour | Places a glowing orb with a real point light (up to 6; the oldest is recycled). |
-| Fireflies | Brush, Size, Brightness | Scatters drifting fireflies. Brightest at night. |
+| Fireflies | Brush, Firefly size, Brightness | Scatters drifting fireflies. Brightest at night. Size and brightness apply to the fireflies placed from then on, like the size of a tree. |
 | Wind | Strength, Direction | Drives plant sway, falling particles and the wind ambience. |
 | Sky & light | Time of day, Sun direction, Day cycle | Continuous 24 h lighting; optional automatic cycle (4 minutes per day). |
 | Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist, or changing (the weather comes and goes by itself). |
 | Day / night (top bar) | none | One-click jump between noon and night with a short transition. |
-| Settings (top bar) | Music, Sounds, Photo, New island | Volumes, PNG screenshot, and a new, empty island in one of three sizes (a dialog asks first and can be cancelled). |
+| Settings (top bar) | Music, Sounds, Language, Photo, New island | Volumes, the language of the interface (D20), PNG screenshot, and a new, empty island in one of three sizes (a dialog asks first and can be cancelled). |
 
 ## 5. Systems
 
@@ -192,21 +192,25 @@ colours of the garden.
   sliders with a readout, tiles for the choice of kind or colour, and where a tool has one, a tip in
   its own box at the bottom (Rocks: close a loop to make a pond). It has a close button; choosing the
   tool again brings it back.
-- **Top bar**, top right: day / night, photo, settings (volumes, new island) and main menu. These
+- **Top bar**, top right: day / night, photo, settings (volumes, language, new island) and main menu. These
   live only here: the author removed their doubles from the toolbar on 21 December.
 - **Controls box** bottom right: paint, turn the camera, zoom.
 - No logo or name on screen while playing (the author, 21 December: the interface stays clean, the
   game is about playing). The logo and the wordmark are for the loading and start screens.
 - The top bar and the controls box keep plain line icons on purpose: they should read as another
   set than the toolbar's pictures.
-- Every frosted surface (panel, toolbar, top bar, controls box) shares one background, half
-  transparent.
+- Every frosted surface (panel, toolbar, top bar, controls box) shares one background, 60 percent
+  transparent (the author's number). The panel's close button sits over its top right corner on a
+  red ground; tips are in italics.
+- **Languages** (D20): English by default, also Polish, German, Spanish and French. Chosen in the
+  Settings panel (each language named in itself), applied at once without reloading, remembered in
+  the browser and never guessed from the system. Numbers follow the language ("29 %" in French).
 - On small screens the panel shrinks and moves above the toolbar (without the picture on top), and
   the controls box hides: the interface gives way, not the island.
 - Every colour, size, radius and the font are tokens in `styles/tokens.css`.
 
-Still to come, in this order: translations (EN, PL, DE, ES, FR), a start screen with a choice of
-island size and language over a live island, and accessibility (full keyboard use including painting,
+Still to come, in this order: a start screen with a choice of island size and language over a
+live island, and accessibility (full keyboard use including painting,
 screen reader announcements, reduced motion). Pictures on the tiles wait for artwork from the author; until then the tiles show colours. What
 each picture should show: `docs/model-reference.png`, rendered from the game's models.
 
@@ -229,7 +233,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
 | Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, strict mode); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted, switching languages (Polish, the French percent, the choice surviving a reload) |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -429,7 +433,7 @@ Kept in `docs/poc/index.html`.
 
 - Touch gestures tuned for phones and tablets, larger hit targets, portrait layout.
 - Full keyboard control, visible focus everywhere, reduced-motion mode, colour-blind safe palettes.
-- Polish and English UI.
+- Languages: done early, in M3 (D20): English, Polish, German, Spanish, French.
 
 ### M7: Release
 
@@ -662,6 +666,26 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   an older build: going back to an older commit starts with the starter garden.
 - **Cons:** about 60 files instead of 13; `git blame` starts over; no drei components.
 - **Long term:** React for the interface only stays possible: it would replace `src/ui/` and nothing else.
+
+### D20: Every text in one JavaScript module per language; switched live; chosen in Settings
+
+- **Chosen by the author** (21 December) from three questions, each with the recommended option.
+- **Where the texts live:** `src/i18n/en.js` holds every text; `pl.js`, `de.js`, `es.js`, `fr.js` are
+  typed against it. Pros: the type check reports a missing, extra or misspelt key in any language, and
+  in `config/tools.js` a label or tile name that does not exist; no loading step. Cons: changing a text
+  means editing a JavaScript file (no JSON for an outside translator); all five languages load (a few
+  kilobytes). Long term: in TypeScript the same check comes for free; a sixth language is one file and
+  one line.
+- **Changing the language:** applied at once, without reloading. Every part that shows text reads it
+  when it draws and draws again on `onLanguageChange`; `index.html` names its texts with `data-text`,
+  `data-label`, `data-title`. Pros: no loading screen when switching. Cons: every new text has to follow
+  the same rule, or it stays in the old language until the next redraw.
+- **Where to choose:** a Language row in the Settings panel, kept after the start screen exists (which
+  gets the same choice). The choice is stored in `localStorage` (`brush-garden-language`) and the system
+  language is never used.
+- Not translated on purpose: the game's name, the developer panel, and the two start-up errors in
+  `index.html` (they must work when the game's files fail to load). The author checks the Polish; the
+  German, Spanish and French texts were written by the agent and still want a native reader.
 
 ### Open decisions for the developer
 

@@ -164,19 +164,32 @@ export interface BrushSettings {
 
 // ---- tools and brushes --------------------------------------------------------------------------------------------
 
-/** One row of a tool's panel (config/tools.js). `key` names the setting it edits; `value` is that setting's starting value. */
+/** Every text of the interface, in one language (i18n/en.js is the reference; the other languages must match it). */
+export type Text = typeof import('./i18n/en.js').EN;
+export type ToolId = keyof Text['tools'];
+export type ControlLabel = keyof Text['controls'];
+export type ChoiceName = keyof Text['choices'];
+export type HintName = keyof Text['hints'];
+export type ToolGroupName = keyof Text['toolGroups'];
+
+/**
+ * One row of a tool's panel (config/tools.js). `key` names the setting it edits; `value` is that setting's starting value.
+ * Labels and tile names are keys into the language files, not texts. `language` is the choice of language: it edits no
+ * setting of the game (i18n/language.js keeps it).
+ */
 export type Control =
-  | { type: 'slider'; key: string; label: string; min: number; max: number; value: number; /** How the value is shown next to the label; default: percent of the slider's range. */ display?: 'clock' | 'degrees' }
-  | { type: 'dots'; key: string; label: string; options: { colour: string; title?: string }[]; value: number }
-  | { type: 'toggle'; key: string; label: string; value: boolean }
-  | { type: 'button'; key: string; label: string };
+  | { type: 'slider'; key: string; label: ControlLabel; min: number; max: number; value: number; /** How the value is shown next to the label; default: percent of the slider's range. */ display?: 'clock' | 'degrees' }
+  | { type: 'dots'; key: string; label: ControlLabel; options: { colour: string; name?: ChoiceName }[]; value: number }
+  | { type: 'toggle'; key: string; label: ControlLabel; value: boolean }
+  | { type: 'button'; key: string; label: ControlLabel }
+  | { type: 'language'; label: ControlLabel };
 
 /** One button of the toolbar (config/tools.js). */
 export interface Tool {
-  id: string;
-  label: string;
-  /** A tip shown at the bottom of the tool's panel. */
-  hint?: string;
+  /** Also the key of its name in the language files (`tools`) and the name of its icon file. */
+  id: ToolId;
+  /** A tip shown at the bottom of the tool's panel (key in the language files). */
+  hint?: HintName;
   /** CSS colour of its button. */
   buttonColour: string;
   /** Brushes: radius of the brush cursor for the given settings. */

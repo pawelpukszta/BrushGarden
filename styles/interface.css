@@ -27,7 +27,7 @@ button, select { font: inherit; color: inherit; }
 #panel .icon { display: block; width: var(--panel-icon-size); height: var(--panel-icon-size); margin: calc(var(--panel-icon-size) * -0.62) auto 2px; filter: drop-shadow(var(--shadow-raised)); } /* the tool's picture stands on top of the panel, mostly outside it */
 #panel h2 { margin: 0 0 4px; font-size: var(--text-size-title); font-weight: var(--text-weight); text-align: center; text-wrap: balance; }
 /* the close button sits over the panel's top right corner, partly outside it, so it gets a solid red ground of its own */
-.close { position: absolute; top: calc(var(--close-size) * -0.3); right: calc(var(--close-size) * -0.3); display: grid; place-items: center; width: var(--close-size); height: var(--close-size); padding: 0 0 3px; border: 2px solid var(--colour-panel-edge); border-radius: var(--radius-pill); background: var(--colour-close); color: var(--colour-text); font-size: 24px; font-weight: var(--text-weight-strong); line-height: 1; box-shadow: var(--shadow-raised); cursor: pointer; }
+.close { position: absolute; top: calc(var(--close-size) * -0.4); right: calc(var(--close-size) * -0.4); display: grid; place-items: center; width: var(--close-size); height: var(--close-size); padding: 0 0 4px; border: 2px solid var(--colour-panel-edge); border-radius: var(--radius-pill); background: var(--colour-close); color: var(--colour-text); font-size: 28px; font-weight: var(--text-weight-strong); line-height: 1; box-shadow: var(--shadow-raised); cursor: pointer; }
 .close:hover { background: var(--colour-close-hover); }
 .row { margin-top: 12px; }
 .row label, .row .label { display: flex; justify-content: space-between; align-items: baseline; }
@@ -49,6 +49,7 @@ input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius
 .tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .tile { width: var(--tile-size); height: var(--tile-size); padding: 0; border: 2px solid transparent; border-radius: var(--radius-control); background: var(--colour-control); cursor: pointer; }
 .tile span { display: block; width: 100%; height: 100%; border: 6px solid transparent; border-radius: inherit; background: var(--tile-colour) padding-box; } /* the colour sits inside the tile like a swatch */
+.tile.word { width: auto; height: auto; padding: 6px 12px; } /* a tile with a word on it instead of a colour (the languages) */
 .tile[aria-pressed=true] { border-color: var(--colour-accent); box-shadow: 0 0 12px var(--colour-accent-glow); }
 
 .toggle { position: relative; width: 52px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--colour-control); cursor: pointer; }

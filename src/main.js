@@ -15,9 +15,11 @@ import { restoreGarden } from './persistence/save.js';
 import { plantStarterGarden } from './persistence/starterGarden.js';
 import { initInterface } from './ui/interface.js';
 import { createDevPanel } from './dev/devPanel.js';
+import { translatePage, setPageText } from './ui/pageText.js';
 
 const startButton = /** @type {HTMLButtonElement} */ (elementById('start'));
 const paused = new URLSearchParams(location.search).has('paused'); // test hook: drive frames by hand
+translatePage(); // the loading screen is the first thing seen
 
 loadModels((fraction) => { elementById('progress').style.width = `${fraction * 100}%`; }).then(() => {
   createWorld();
@@ -31,7 +33,7 @@ loadModels((fraction) => { elementById('progress').style.width = `${fraction * 1
   }));
   if (savedGarden) restoreGarden(savedGarden); else plantStarterGarden();
   startButton.disabled = false;
-  startButton.textContent = 'Enter the garden';
+  setPageText(startButton, 'page.enterGarden');
   // console and test access (tools/smoke_test.mjs)
   window.brushGarden = {
     ...world, frame, tiltShift, lightShafts, controls, environment, brushSettings, renderer, brushes: BRUSHES, undo,
@@ -39,7 +41,7 @@ loadModels((fraction) => { elementById('progress').style.width = `${fraction * 1
   if (!paused) renderer.setAnimationLoop(frame);
 }).catch((e) => {
   console.error(e);
-  startButton.textContent = 'Could not load the garden. Serve this folder over http and reload.';
+  setPageText(startButton, 'page.loadFailed');
 });
 
 startButton.onclick = () => {
