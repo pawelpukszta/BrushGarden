@@ -151,6 +151,14 @@ Done so far: the foundation (M1), the look-and-feel pass (M2) and, from M3, wate
 travelling wind, wind streaks, living weather, thunderstorms and the winter and seasons pass. Planned next in M3: more plants and terrain. Later: importing your own models in
 **glTF / GLB**, **FBX** and **OBJ**. Current status and the full plan are in [docs/GDD.md](docs/GDD.md#status).
 
+## Versions
+
+Releases are git tags in [semantic versioning](https://semver.org) form, numbered by milestone: `v0.1.0` is
+the end of M1, `v0.2.0` the end of M2, `v0.3.x` the releases made during M3, and so on; `v1.0.0` will be the
+public release (M7). Within a milestone the last number goes up with every release. Each release is listed on
+the [Releases page](https://github.com/pawelpukszta/BrushGarden/releases). Every change reaches `master`
+through its own branch and a pull request.
+
 ## Credits
 
 - 3D models: [Quaternius](https://quaternius.com), *Stylized Nature MegaKit*, CC0 1.0.
