@@ -1,6 +1,10 @@
 # Brush Garden: Floating Island: Game Design Document
 
+<<<<<<< Updated upstream
 Version 0.28 (21 December 2026). Living document: update it together with the code.
+=======
+Version 0.29 (21 December 2026). Living document: update it together with the code.
+>>>>>>> Stashed changes
 
 ## Status
 
@@ -687,6 +691,22 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   `index.html` (they must work when the game's files fail to load). The author checks the Polish; the
   German, Spanish and French texts were written by the agent and still want a native reader.
 
+<<<<<<< Updated upstream
+=======
+### D21: A branch and a pull request for every change; releases tagged by milestone
+
+- **Chosen by the author** (21 December): no more commits straight to `master`; every change gets its
+  own branch and a pull request, and releases are tagged so versions are easy to find. Numbering:
+  semantic versioning by milestone (his choice over dates or the GDD version): `v0.<milestone>.<release>`,
+  so `v0.1.0` = end of M1 (`c62ab3f`), `v0.2.0` = end of M2 (`09280c2`), both tagged afterwards,
+  `v0.3.0` = M3 up to the translations (merge of PR #1), then `v0.3.1`, `v0.3.2`... and `v1.0.0` at M7.
+- **Pros:** every change has a page with its diff and description; GitHub writes release notes from the
+  merged pull requests; the version says how far the game is. **Cons:** a few more commands per change;
+  deciding when a release is worth a tag stays a judgement call.
+- **Long term:** a GitHub Action can later build and publish each tag (GitHub Pages, M7) and run the
+  type check and smoke test on every pull request.
+
+>>>>>>> Stashed changes
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
