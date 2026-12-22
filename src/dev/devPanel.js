@@ -13,6 +13,18 @@ const jsHeap = () => /** @type {any} */ (performance).memory; // Chrome and Edge
 const REFRESH_SECONDS = 0.5; // the counters show averages over this long and keep one sample per refresh
 const HISTORY = 120;         // samples per counter graph: one minute
 
+/**
+ * A bold readout added after the text of a Tweakpane label or title, so the number stands out from its name.
+ * Tweakpane never rewrites that text afterwards, because the label and the title are set once.
+ * @param {HTMLElement} owner the blade or pane element @param {string} selector the element holding the text
+ */
+const addReadout = (owner, selector) => {
+  const readout = document.createElement('output');
+  readout.className = 'dev-value';
+  /** @type {HTMLElement} */ (owner.querySelector(selector)).append(readout);
+  return readout;
+};
+
 /** A graph's top: the next 1, 2 or 5 times a power of ten above the value, so the scale stays readable. @param {number} value */
 const niceCeiling = (value) => {
   const power = 10 ** Math.floor(Math.log10(value));
@@ -34,7 +46,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
   const gpuTimer = createGpuTimer(/** @type {WebGL2RenderingContext} */ (renderer.getContext()));
   let frameCount = 0, elapsed = 0, worstFrame = 0; // since the counters were last refreshed
-  let frameMs = 0, worstFrameMs = 0, gpuMs = NaN;  // what the counters show
+  let fps = 0, frameMs = 0, worstFrameMs = 0, gpuMs = NaN; // what the counters show
 
   const panel = document.createElement('aside');
   panel.id = 'dev';
@@ -46,8 +58,10 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
   document.body.append(panel);
 
   // --- measurements: always visible
-  const measurePane = new Pane({ container: measureBox, title: 'Developer panel (` hides it)' });
+  const measurePane = new Pane({ container: measureBox, title: 'Developer panel' });
   measurePane.registerPlugin(EssentialsPlugin);
+  measurePane.element.title = 'The ` (backquote) key hides the panel; a click on this title folds the measurements.';
+  const fpsReadout = addReadout(measurePane.element, '.tp-rotv_t');
   const fpsGraph = /** @type {import('tweakpane').FpsGraphApi} */ (measurePane.addBlade({ view: 'fpsgraph', label: 'FPS', rows: 2, min: 0, max: 120 }));
   fpsGraph.element.title = 'Frames per second over the last seconds. Capped by the display refresh rate; the target is 60. At the cap, read GPU time for the headroom.';
 
@@ -80,9 +94,10 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
     const sample = { value: 0 };
     const binding = measurePane.addBinding(sample, 'value', { readonly: true, view: 'graph', label, min: 0, max: top, rows: 1.5, bufferSize: HISTORY, interval: 0 });
     binding.element.title = note;
+    const readout = addReadout(binding.element, '.tp-lblv_l');
     // shortcut: Tweakpane 4 has no public setter for a graph's range; this reaches its internal props. Recheck when updating vendor/tweakpane.
     const graphProps = /** @type {any} */ (binding).controller.valueController.props;
-    return { sample, binding, graphProps, top };
+    return { sample, binding, graphProps, readout };
   });
 
   // --- tuning and status: one tab per area, under the measurements
@@ -101,7 +116,12 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
     try { Object.assign(values, JSON.parse(localStorage.getItem(storageKey) ?? 'null')); } catch { /* nothing stored */ }
     const folder = page.addFolder({ title, expanded });
     for (const [name, [, min, max, note, step]] of Object.entries(table)) {
-      const binding = folder.addBinding(values, name, { min: +min, max: +max, step: step === undefined ? undefined : +step, format: (value) => String(+value.toFixed(3)) });
+      const isSwitch = step !== undefined && +step === 1 && +max - +min === 1;
+      // a switch shows a 0 / 1 value as on / off; the game keeps reading the number
+      const switchState = { get on() { return values[name] > 0.5; }, set on(on) { values[name] = on ? 1 : 0; } };
+      const binding = isSwitch
+        ? folder.addBinding(switchState, 'on', { label: name })
+        : folder.addBinding(values, name, { min: +min, max: +max, step: step === undefined ? undefined : +step, format: (value) => String(+value.toFixed(3)) });
       binding.element.title = String(note);
     }
     folder.on('change', () => localStorage.setItem(storageKey, JSON.stringify(values)));
@@ -163,12 +183,13 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
 
   /** Take one sample of every counter and redraw the readouts; only while the panel is open. */
   const refresh = () => {
-    counterGraphs.forEach(({ sample, binding, graphProps }, i) => {
-      const [label, read, show] = counters[i];
+    fpsReadout.textContent = `${fps.toFixed(0)} FPS`;
+    counterGraphs.forEach(({ sample, binding, graphProps, readout }, i) => {
+      const [, read, show] = counters[i];
       const value = read();
       sample.value = Number.isNaN(value) ? 0 : value;
       if (sample.value > graphProps.get('max')) graphProps.set('max', niceCeiling(sample.value * 1.25)); // only grows, so a past peak stays on the graph
-      binding.label = `${label}: ${show(value)}`;
+      readout.textContent = show(value);
       binding.refresh();
     });
     statusRows.forEach(([label, read], i) => { status[label] = read(); statusBindings[i].refresh(); });
@@ -185,7 +206,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       fpsGraph.end();
       frameCount++; elapsed += frameSeconds; worstFrame = Math.max(worstFrame, frameSeconds);
       if (elapsed < REFRESH_SECONDS) return;
-      frameMs = elapsed / frameCount * 1000; worstFrameMs = worstFrame * 1000;
+      fps = frameCount / elapsed; frameMs = elapsed / frameCount * 1000; worstFrameMs = worstFrame * 1000;
       const measuredGpuMs = gpuTimer.takeAverageMs();
       if (!Number.isNaN(measuredGpuMs)) gpuMs = measuredGpuMs; // no query finished this time: keep the last value
       frameCount = elapsed = worstFrame = 0;

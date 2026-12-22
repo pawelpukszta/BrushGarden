@@ -93,7 +93,7 @@ field or control kind is declared here first.
 | File | Responsible for |
 | --- | --- |
 | `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
-| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description, step?]`; a step of 1 makes a switch) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
+| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description, step?]`; a step of 1 on a 0 to 1 range makes an on / off switch in the panel) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
 | `models.js` | `MODELS`: every 3D model the brushes can place, with its category, scale, wind behaviour and flags. |
 | `tools.js` | `TOOLS`: the toolbar. Order, button colours and the controls in each tool's panel (their labels and tile names are keys into `src/i18n/`; a tool's name is its id there), plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
 
@@ -196,7 +196,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | File | Responsible for |
 | --- | --- |
-| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in the label), the tuning sliders under them in tabs (Performance, Effects, Wind, Weather, Grass) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. |
+| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in bold under its name; the frame rate also stands in the panel's title), the tuning sliders under them in tabs (Performance, Effects, Wind, Weather, Grass) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. |
 | `gpuTimer.js` | GPU time per frame from `EXT_disjoint_timer_query_webgl2`, averaged between readings; reports `supported: false` where the browser lacks the extension. |
 
 ### Outside `src/`
@@ -206,7 +206,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `index.html` | Page markup (toolbar, panel, top bar, controls box, start screen, New island dialog, the plain background shown while loading) and the import map. No styles. |
 | `styles/tokens.css` | Design tokens: every colour, size, radius, shadow and the font of the interface, as CSS custom properties. Change the look here. |
 | `styles/interface.css` | The layout and look of the interface. Uses only the tokens: no colours or sizes of its own. |
-| `styles/dev-panel.css` | The developer panel's place and size: about 30 percent of the screen width, the whole width on phones; only its tabs scroll. Its look is Tweakpane's own. |
+| `styles/dev-panel.css` | The developer panel's place and size (about 30 percent of the screen width, the whole width on phones; only its tabs scroll) and its look: Tweakpane's theme variables mapped to the game's tokens, numbers in bold white, game-style sliders, 0 / 1 values as on / off switches. |
 | `assets/models/` | Optimized `.glb` models and shared `.webp` textures. |
 | `assets/icons/` | The toolbar icons: one 256 x 256 PNG per tool, named after the tool's id in `config/tools.js` (`grass.png`, `daynight.png`, ...). |
 | `assets/fonts/` | Nunito, the interface font, upright and italic (the italic is used by the tip box), with its licence. |

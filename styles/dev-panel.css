@@ -1,16 +1,59 @@
-/* The developer panel (backquote key or ?dev), drawn by Tweakpane. Deliberately plain: it is a tool, not part of the game's look.
+/* The developer panel (backquote key or ?dev), drawn by Tweakpane in the game's colours (styles/tokens.css).
    Measurements stay on top; only the tabs under them scroll when a tab is taller than the screen. */
 #dev {
   position: fixed; top: 10px; left: 10px; z-index: 4;
   display: flex; flex-direction: column; gap: 6px;
   width: clamp(320px, 30vw, 640px); max-height: calc(100dvh - 20px);
-  --tp-base-font-family: ui-monospace, Consolas, monospace;
-  --tp-blade-value-width: 55%;
   user-select: text;
+  /* Tweakpane's theme, mapped to the game's tokens */
+  --tp-base-font-family: ui-monospace, Consolas, monospace;
+  --tp-base-background-color: var(--colour-panel-solid);
+  --tp-base-shadow-color: rgba(24, 18, 70, 0.35);
+  --tp-base-border-radius: var(--radius-control);
+  --tp-blade-border-radius: 8px;
+  --tp-blade-value-width: 55%;
+  --tp-container-background-color: var(--colour-control);
+  --tp-container-background-color-hover: var(--colour-control-hover);
+  --tp-container-background-color-focus: var(--colour-control-hover);
+  --tp-container-background-color-active: var(--colour-control-hover);
+  --tp-container-foreground-color: var(--colour-text);
+  --tp-input-background-color: var(--colour-control);
+  --tp-input-background-color-hover: var(--colour-control-hover);
+  --tp-input-background-color-focus: var(--colour-control-hover);
+  --tp-input-background-color-active: var(--colour-control-hover);
+  --tp-input-foreground-color: var(--colour-text);
+  --tp-button-background-color: var(--colour-control-hover);
+  --tp-button-background-color-hover: var(--colour-control);
+  --tp-button-background-color-focus: var(--colour-control);
+  --tp-button-background-color-active: var(--colour-control);
+  --tp-button-foreground-color: var(--colour-text);
+  --tp-label-foreground-color: var(--colour-text-dim);
+  --tp-monitor-background-color: var(--colour-control);
+  --tp-monitor-foreground-color: var(--colour-slider);
+  --tp-groove-foreground-color: var(--colour-panel-edge);
 }
 #dev[hidden] { display: none; }
 #dev .dev-measure { flex: none; }
-#dev .dev-tabs { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 6px; }
+#dev .dev-tabs { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-control); }
+
+/* numbers in white and bold: the readouts in labels and the title, the slider values, the status texts */
+#dev .dev-value { margin-left: 0.6em; color: var(--colour-text); font-weight: 700; }
+#dev .tp-lblv_l .dev-value { display: block; margin-left: 0; }
+#dev .tp-txtv_i, #dev .tp-sglv_i, #dev .tp-mllv_i { color: var(--colour-text); font-weight: 700; }
+
+/* sliders as in the game: the filled part in the slider colour, a round white knob */
+#dev .tp-sldv_k::before { background-color: var(--colour-slider); }
+#dev .tp-sldv_k::after { background-color: var(--colour-knob); border-radius: 50%; }
+#dev .tp-sldv_t:focus-visible .tp-sldv_k::after { outline: 2px solid var(--colour-accent); outline-offset: 2px; }
+
+/* 0 / 1 values are switches: Tweakpane's checkbox drawn as a pill with a knob, green when on */
+#dev .tp-ckbv_w { width: calc(var(--cnt-usz) * 1.9); border-radius: var(--radius-pill); }
+#dev .tp-ckbv_w svg { display: none; }
+#dev .tp-ckbv_w::after { content: ""; position: absolute; top: 3px; left: 3px; width: calc(var(--cnt-usz) - 6px); aspect-ratio: 1; border-radius: 50%; background: var(--colour-knob); }
+#dev .tp-ckbv_i:checked + .tp-ckbv_w { background: var(--colour-on); }
+#dev .tp-ckbv_i:checked + .tp-ckbv_w::after { translate: calc(var(--cnt-usz) * 0.9) 0; }
+#dev .tp-ckbv_i:focus-visible + .tp-ckbv_w { outline: 2px solid var(--colour-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { #dev .tp-ckbv_w::after { transition: translate var(--motion-quick); } }
 
 /* phones and tablets: the whole width, and rows tall enough for a finger */
 @media (max-width: 700px) {

@@ -231,7 +231,7 @@ await page.click('#start'); // the start screen is modal: the developer panel be
 await page.keyboard.press('Backquote');
 for (let i = 0; i < 8; i++) { await page.waitForTimeout(100); await frame(); }
 const devRow = (label) => page.locator('#dev .tp-lblv').filter({ has: page.locator('.tp-lblv_l', { hasText: new RegExp(`^${label}`) }) });
-assert.match(await devRow('Triangles').locator('.tp-lblv_l').innerText(), /^Triangles: [\d,]+$/, 'developer panel shows live counters');
+assert.match(await devRow('Triangles').locator('.tp-lblv_l').innerText(), /^Triangles\s+[\d,]+$/, 'developer panel shows live counters');
 await page.click('#dev .tp-tbiv_b:has-text("Wind")');
 await page.click('#dev .tp-fldv_b:has-text("Pointer trail")');
 await devRow('radius').locator('input').fill('2.5');
