@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.32 (22 December 2026). Living document: update it together with the code.
+Version 0.33 (22 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.32 (22 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). Next: the rest of the performance pass, then accessibility. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Next: accessibility; cheaper grass stays on the list. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -253,7 +253,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 
 | Budget | Limit | Enforced by |
 | --- | --- | --- |
-| Painted triangles | 2.5 M | `TRIANGLE_BUDGET`, brushes stop and show a hint |
+| Painted triangles | 3.4 M small, 5.6 M medium, 10 M large island (D24) | `TRIANGLE_BUDGETS` / `TRIANGLE_BUDGET` in `config/island.js`, brushes stop and show a hint |
 | Draw calls | about 2 per model part in use (colour + shadow) | instancing |
 | Point lights | 6, fixed; the glow preview borrows one of them | `MAX_GLOW_LIGHTS` pool (`world/sky/lights.js`) |
 | Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `world/sky/sky.js` |
@@ -439,9 +439,10 @@ Kept in `docs/poc/index.html`.
   resolution) used for the measurements. Grass keeps its shadows: with FXAA the same island holds
   the 60 fps cap with them and without them (the author, 22 December), so turning them off buys
   nothing measurable. At the cap the frame rate hides the headroom left; a GPU frame timer (see the
-  developer panel rebuild, built) now shows it. Still to do, in this order: cheaper grass geometry
-  (simplified meshes from meshoptimizer, level of detail or per-instance culling), then a triangle
-  budget per island size.
+  developer panel rebuild, built) now shows it. Done next: a triangle budget per island size,
+  measured with that timer (D24). Still possible later: cheaper grass geometry (simplified meshes
+  from meshoptimizer, level of detail or per-instance culling) and a lower fixed cost of the
+  full-screen passes, either of which would allow raising the budgets.
 - Developer panel rebuild: **built on 22 December** (`src/dev/devPanel.js`, `src/dev/gpuTimer.js`,
   `vendor/tweakpane/`). Tweakpane 4.0.5 with Essentials 0.2.1, vendored and mapped in the import map.
   On top, always visible: the Essentials FPS graph, then one-minute graphs (one sample every half
@@ -450,7 +451,12 @@ Kept in `docs/poc/index.html`.
   The frame rate also stands in the panel's title. At the author's request (22 December, after
   v0.3.2): the game's colours (Tweakpane's theme mapped to `styles/tokens.css`), every number in bold
   white, sliders like the game's (teal fill, round white knob), and 0 / 1 values as on / off switches
-  (a step of 1 over a 0 to 1 range; the game still reads 0 or 1).
+  (a step of 1 over a 0 to 1 range; the game still reads 0 or 1). Also at his request: "Copy
+  measurements and settings" under the graphs copies a plain-text report of the last 5 seconds
+  (averaged FPS, frame and GPU time, worst frame, per-frame counters) with everything that moves the
+  frame rate (island size, painted triangles, screen and pixel ratio, camera distance, effects, the
+  performance experiments, grass spacing, season, weather, time, wind, the GPU's name), so a
+  measurement is one click and one paste.
   Under it, tabs: Performance (the experiments, then the state of the garden and renderer), Effects,
   Wind, Weather, Grass; the first section of each tab starts open, only the tabs scroll. Every row
   explains itself on hover (desktop only; there is no hover on touch screens). Values are stored
@@ -707,8 +713,8 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   island. No fifth control in the Island panel: the dialog replaces the browser's confirm box.
 - **Cons:** Changing size loads the page again and shows the start screen once more. The paint masks and
   the terrain grid keep their resolution, so on the large island pond and path edges are about a
-  third softer and terrain cells are 22 cm. The triangle budget is the same for every size: the
-  large island has 1.8 times the area, so a densely planted one reaches the budget sooner. The
+  third softer and terrain cells are 22 cm. (Until D24 the triangle budget was the same for every
+  size, so a densely planted large island ran out first; it now follows the area.) The
   shadow map covers a larger area there, so shadows are slightly softer.
 - **Long term:** Island shapes need `edgeRadius` to depend on a stored shape the same way. Exporting a
   garden (M5) must write the size with it. Resizing a garden in progress would need the runtime
@@ -817,30 +823,37 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** if the softness bothers, SMAA (three.js addon, three passes) is the next step up;
   MSAA 2x stays one constant away.
 
+### D24: Triangle budget per island size, up to the 60 fps limit of an integrated GPU
+
+- **Measured by the author** (22 December) with the GPU timer of the developer panel, on an integrated
+  Intel GPU (Core Ultra class) at 1912 x 1068, large island, dense grass with trees and bushes, FXAA,
+  grass shadows on, adaptive quality off, camera at the usual height: GPU time about 10 ms from 2 to
+  6 M painted triangles (9.6 to 11.2 ms, noise), then 17.7 to 18.9 ms and 48 to 50 fps at 12 M. So
+  about 10 ms is a fixed cost (full-screen passes, shadows, pixels) and triangles add about 1.3 ms per
+  million beyond 6 M; the 16.7 ms limit falls near 10 M.
+- **Chosen by the author:** the budget at that limit (option A), over a 25 percent margin (2.5, 4.2,
+  7.5 M) or no change. Budgets follow the area (radius squared: 49, 81, 144): 3.4 M small, 5.6 M
+  medium, 10 M large (`TRIANGLE_BUDGETS`). No existing garden is over its new budget: every size went up.
+- **Pros:** every size can be planted equally densely; the large island gets four times the old
+  budget. The target machine of this GDD (an integrated GPU) holds 60 fps at a full budget.
+- **Cons:** at a full budget there is no headroom on that machine: rain, glows at night, light shafts
+  or a camera low over the grass add GPU time and push it below 60 fps, and older integrated GPUs
+  get there sooner. Adaptive quality then lowers the resolution and turns effects off, so the game
+  stays fluid but softer. Not measured: the camera low over dense grass, Firefox and Safari.
+- **Long term:** a budget is hard to lower once gardens fill it (a garden over a lowered budget stops
+  growing but stays). Cheaper grass or a lower fixed cost (fewer full-screen passes) are the ways to
+  win headroom back. A save holds about 47 bytes per object, so 10 M triangles (about 30,000 objects)
+  stay near 1.5 MB, well inside the browser's 5 MB for the save.
+
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
 | PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
 
-**Next step of the performance pass** (to be chosen by the author at the start of the next session;
-the goal is more triangles on the medium and large islands; with FXAA the large island holds the
-60 fps cap, so the headroom left is unknown):
-
-1. **Measure, then a budget per island size** (no code first; the agent's suggestion to start with).
-   The author paints a large island densely, with FXAA and grass shadows on, until the frame rate
-   falls below 60, and reads the triangle count; `TRIANGLE_BUDGET` then becomes one value per size,
-   proportional to the area (radius squared: 49, 81, 144) with a margin for weaker GPUs.
-   Pros: quick, no risk. Cons: measured on one machine; on integrated GPUs the same budget may run
-   at 40 fps, which adaptive quality then absorbs. Long term: one number per size, easy to raise
-   after later optimisations.
-2. **A GPU frame timer in the developer panel first**: built with the developer panel rebuild
-   (22 December). Option 1 can now be measured in milliseconds of GPU time instead of "60 or not":
-   paint until GPU time nears 16.7 ms, not until FPS drops.
-3. **Cheaper grass** (meshes simplified with meshoptimizer in `tools/build_assets.py`, or level of
-   detail by distance): the largest real gain, a clump could cost 2 to 3 times fewer triangles.
-   Cons: grass looks different up close; the asset pipeline changes. Long term: leaves room for
-   trees and flowers, not only grass.
+**Next step of the performance pass:** settled on 22 December. Option 1 (measure, then a budget per
+island size) is done as D24, using the GPU timer that was option 2. Option 3, cheaper grass, stays
+available for when more headroom is needed.
 
 ## 10. Risks
 

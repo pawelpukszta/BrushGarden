@@ -238,6 +238,11 @@ await devRow('radius').locator('input').fill('2.5');
 await devRow('radius').locator('input').press('Enter');
 assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('brush-garden-tuning-3')).radius), 2.5, 'tuning sliders drive the trail values');
 assert.match(await devRow('Effects').locator('textarea').inputValue(), /tilt-shift on/, 'tilt-shift pass is running');
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+await page.click('#dev .tp-btnv_b:has-text("Copy measurements and settings")');
+const report = await page.evaluate(() => navigator.clipboard.readText());
+assert.match(report, /^Measured: [\d.]+ FPS, frame [\d.]+ ms .*GPU /m, 'the copied report holds the measurements');
+assert.match(report, /^Garden: medium island .*painted triangles [\d,]+ \/ /m, 'the copied report holds the garden');
 await page.evaluate(() => { document.getElementById('dev').hidden = true; }); // the developer panel covers the tool panel
 // new island in another size: the page loads again with a larger, empty island
 const reach = () => page.evaluate(() => { const p = brushGarden.island.ground.geometry.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; });

@@ -12,7 +12,12 @@ export const MASK_MARGIN = 2;                          // how far the paint mask
 export const MASK_HALF = ISLAND_RADIUS + MASK_MARGIN;  // paint masks cover [-MASK_HALF, MASK_HALF] on X and Z
 export const MASK_RES = 512;
 export const MODEL_SCALE = 0.3;    // raw pack is in metres; the island is a miniature
-export const TRIANGLE_BUDGET = 2_500_000; // hard cap on painted triangles (60 fps guard)
+// Hard cap on painted triangles (60 fps guard), per island size and in proportion to its area, so every size can be
+// planted equally densely. Measured on 22 December on an integrated Intel GPU (Core Ultra class) at 1912 x 1068:
+// GPU time stays near 10 ms up to 6 M triangles, then rises about 1.3 ms per million; 10 M on the large island is
+// about the 60 fps limit there (the author chose this over a 25 percent margin, GDD D24).
+export const TRIANGLE_BUDGETS = [3_400_000, 5_600_000, 10_000_000];
+export const TRIANGLE_BUDGET = TRIANGLE_BUDGETS[ISLAND_SIZE];
 export const MAX_GLOW_LIGHTS = 6;        // pooled point lights; never changes at runtime (no shader recompiles)
 export const MAX_FIREFLIES = 1500;
 export const SAVE_KEY = 'brush-garden-v1';

@@ -92,7 +92,7 @@ field or control kind is declared here first.
 
 | File | Responsible for |
 | --- | --- |
-| `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
+| `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGETS` per island size and the island's own `TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
 | `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description, step?]`; a step of 1 on a 0 to 1 range makes an on / off switch in the panel) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
 | `models.js` | `MODELS`: every 3D model the brushes can place, with its category, scale, wind behaviour and flags. |
 | `tools.js` | `TOOLS`: the toolbar. Order, button colours and the controls in each tool's panel (their labels and tile names are keys into `src/i18n/`; a tool's name is its id there), plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
@@ -196,7 +196,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | File | Responsible for |
 | --- | --- |
-| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in bold under its name; the frame rate also stands in the panel's title), the tuning sliders under them in tabs (Performance, Effects, Wind, Weather, Grass) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. |
+| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in bold under its name; the frame rate also stands in the panel's title), the tuning sliders under them in tabs (Performance, Effects, Wind, Weather, Grass) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. "Copy measurements and settings" copies a plain-text report: the averages of the last 5 seconds plus everything that moves the frame rate (island size, painted triangles, screen, camera distance, effects, the performance experiments, season, weather, time, wind, the GPU's name). |
 | `gpuTimer.js` | GPU time per frame from `EXT_disjoint_timer_query_webgl2`, averaged between readings; reports `supported: false` where the browser lacks the extension. |
 
 ### Outside `src/`

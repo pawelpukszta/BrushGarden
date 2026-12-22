@@ -30,6 +30,7 @@ Promise.all([loadModels(showLoadProgress), loadStarterGarden()]).then(() => {
   Object.assign(frameTimer, createDevPanel({
     renderer, garden: world.garden, sky: world.sky, lights: world.lights, waterfalls: world.waterfalls,
     quality: () => ({ pixelRatio: view.pixelRatio, bloom: effects.bloom, tiltShift: tiltShift.enabled && effects.bloom, lightShafts: lightShafts.enabled && effects.bloom }),
+    environment, controls,
   }));
   if (savedGarden) restoreGarden(savedGarden); else plantStarterGarden();
   // console and test access (tools/smoke_test.mjs)
