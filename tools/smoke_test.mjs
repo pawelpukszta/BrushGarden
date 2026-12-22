@@ -227,17 +227,21 @@ await page.waitForTimeout(1600); // autosave debounce
 await page.reload();
 await ready();
 assert.equal(await count(), n1, 'garden survives a reload');
+await page.click('#start'); // the start screen is modal: the developer panel behind it does not take clicks
 await page.keyboard.press('Backquote');
 for (let i = 0; i < 8; i++) { await page.waitForTimeout(100); await frame(); }
-assert.match(await page.innerText('#dev'), /Triangles drawn\s+[\d,]+/, 'developer panel shows live meters');
-await page.fill('#dev input[aria-label="radius"]', '2.5');
-assert.equal(await page.evaluate(() => brushGarden.sky && JSON.parse(document.querySelector('#dev textarea').value).radius), 2.5, 'tuning sliders drive the trail values');
-assert.match(await page.innerText('#dev'), /tilt-shift on/, 'tilt-shift pass is running');
+const devRow = (label) => page.locator('#dev .tp-lblv').filter({ has: page.locator('.tp-lblv_l', { hasText: new RegExp(`^${label}`) }) });
+assert.match(await devRow('Triangles').locator('.tp-lblv_l').innerText(), /^Triangles: [\d,]+$/, 'developer panel shows live counters');
+await page.click('#dev .tp-tbiv_b:has-text("Wind")');
+await page.click('#dev .tp-fldv_b:has-text("Pointer trail")');
+await devRow('radius').locator('input').fill('2.5');
+await devRow('radius').locator('input').press('Enter');
+assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('brush-garden-tuning-3')).radius), 2.5, 'tuning sliders drive the trail values');
+assert.match(await devRow('Effects').locator('textarea').inputValue(), /tilt-shift on/, 'tilt-shift pass is running');
 await page.evaluate(() => { document.getElementById('dev').hidden = true; }); // the developer panel covers the tool panel
 // new island in another size: the page loads again with a larger, empty island
 const reach = () => page.evaluate(() => { const p = brushGarden.island.ground.geometry.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; });
 const r1 = await reach();
-await page.click('#start'); // the page was loaded again above
 await page.click('#settingsButton');
 await page.click('#panel button:has-text("New island")');
 await page.click('#newIsland button[value=""]');

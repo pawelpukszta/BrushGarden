@@ -1,10 +1,11 @@
-// Values tuned by eye in the developer panel (src/dev/devPanel.js). Each entry: [default, min, max, what it does].
+// Values tuned by eye in the developer panel (src/dev/devPanel.js). Each entry: [default, min, max, what it does, step?].
+// Without a step a slider moves freely; a step of 1 makes it a switch or a choice.
 // The game reads the plain objects (TRAIL, FALL, ...); the *_TUNING tables only describe the sliders.
 
 /**
  * The plain object the game reads: every entry of a tuning table at its default value.
  * @template {string} Name
- * @param {Record<Name, (string | number)[]>} table each entry: [default, min, max, note]
+ * @param {Record<Name, (string | number)[]>} table each entry: [default, min, max, note, step?]
  * @returns {Record<Name, number>}
  */
 const defaultsOf = (table) => /** @type {any} */ (Object.fromEntries(Object.entries(table).map(([name, entry]) => [name, entry[0]])));
@@ -111,10 +112,10 @@ export const GLOW = defaultsOf(GLOW_TUNING);
 // Performance experiments (22 December): switches to find out what limits the frame rate on a real GPU, read in
 // core/quality.js. shortcut: developer-panel switches only; remove them or turn the winners into settings after the performance pass.
 export const PERF_TUNING = {
-  adaptive: [1, 0, 1, 'Adaptive quality (0 = off). Turn it off while measuring, or it lowers the resolution and drops effects as FPS falls and hides the real cost.'],
-  grass: [1, 0, 1, 'Draw the grass (0 = hidden). The FPS gained is what the grass costs.'],
-  grassShadows: [1, 0, 1, 'Grass receives the soft shadows of trees and rocks (0 = no shadow lookups on grass pixels).'],
-  antialias: [1, 0, 3, 'Antialiasing: 0 = none, 1 = FXAA (the default since 22 December: one cheap pass over the finished picture), 2 = MSAA 2x, 3 = MSAA 4x (the old default). MSAA multiplies the cost of every grass pixel.'],
+  adaptive: [1, 0, 1, 'Adaptive quality (0 = off). Turn it off while measuring, or it lowers the resolution and drops effects as FPS falls and hides the real cost.', 1],
+  grass: [1, 0, 1, 'Draw the grass (0 = hidden). The FPS gained is what the grass costs.', 1],
+  grassShadows: [1, 0, 1, 'Grass receives the soft shadows of trees and rocks (0 = no shadow lookups on grass pixels).', 1],
+  antialias: [1, 0, 3, 'Antialiasing: 0 = none, 1 = FXAA (the default since 22 December: one cheap pass over the finished picture), 2 = MSAA 2x, 3 = MSAA 4x (the old default). MSAA multiplies the cost of every grass pixel.', 1],
   resolution: [1, 0.25, 1, 'Render resolution. If FPS rises a lot as this falls, pixels cost more than triangles.'],
 };
 export const PERF = defaultsOf(PERF_TUNING);

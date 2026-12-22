@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.31 (22 December 2026). Living document: update it together with the code.
+Version 0.32 (22 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.31 (22 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). Next: the rest of the performance pass, the developer panel rebuild, then accessibility. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). Next: the rest of the performance pass, then accessibility. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -243,7 +243,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Area | Choice |
 | --- | --- |
 | Rendering | three.js r170, WebGL 2, `MeshLambertMaterial` + shader patches, bloom via `EffectComposer` |
-| Modules | Plain ES modules, import map to `vendor/three`, no bundler. The layout and what each file is responsible for: `docs/STRUCTURE.md` (keep it in step with every structural change) |
+| Modules | Plain ES modules, import map to `vendor/three` (and `vendor/tweakpane` for the developer panel), no bundler. The layout and what each file is responsible for: `docs/STRUCTURE.md` (keep it in step with every structural change) |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
 | Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, strict mode); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
@@ -310,6 +310,7 @@ Kept in `docs/poc/index.html`.
 - Tone mapping switched from ACES to Khronos Neutral so pastel colours survive bloom.
 - Developer panel (backquote key or `?dev`): FPS, frame time, draw calls, triangles, budget use,
   lights, resolution, effects, GPU resources and JS memory, each with a one-line explanation.
+  Rebuilt with Tweakpane in M3 (22 December, see the M3 list).
 
 ### M3: More to paint (in progress)
 
@@ -435,18 +436,47 @@ Kept in `docs/poc/index.html`.
   triangle budget, and 6 million triangles ran at 45 to 50 fps). Done: grass keeps a least distance
   (see Tools); FXAA instead of 4x MSAA (D23). Temporary: a "Performance experiments" section in the
   developer panel (`PERF_TUNING`: adaptive quality, grass visible, grass shadows, antialiasing,
-  resolution) used for the measurements. Still to do, in this order: grass shadows (measured with
-  MSAA still on, the result was too noisy to judge), cheaper grass geometry (simplified meshes from
-  meshoptimizer, level of detail or per-instance culling), then a triangle budget per island size.
+  resolution) used for the measurements. Grass keeps its shadows: with FXAA the same island holds
+  the 60 fps cap with them and without them (the author, 22 December), so turning them off buys
+  nothing measurable. At the cap the frame rate hides the headroom left; a GPU frame timer (see the
+  developer panel rebuild, built) now shows it. Still to do, in this order: cheaper grass geometry
+  (simplified meshes from meshoptimizer, level of detail or per-instance culling), then a triangle
+  budget per island size.
+- Developer panel rebuild: **built on 22 December** (`src/dev/devPanel.js`, `src/dev/gpuTimer.js`,
+  `vendor/tweakpane/`). Tweakpane 4.0.5 with Essentials 0.2.1, vendored and mapped in the import map.
+  On top, always visible: the Essentials FPS graph, then one-minute graphs (one sample every half
+  second) of frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS
+  memory, the current value in each label; a graph's top only rises, so a past peak stays visible.
+  Under it, tabs: Performance (the experiments, then the state of the garden and renderer), Effects,
+  Wind, Weather, Grass; the first section of each tab starts open, only the tabs scroll. Every row
+  explains itself on hover (desktop only; there is no hover on touch screens). Values are stored
+  under the same keys as before, so tuned values survive the change; "Copy values as JSON" replaces
+  the old JSON box. Switches have a step of 1 (a fifth, optional field in a `*_TUNING` entry). Both
+  panes collapse by their title, which is how to make room on a phone. Not built: Needle Inspector and
+  Spector.js (Chrome extensions, nothing in the game) and the A/B button (not chosen). Known limit:
+  the graphs' range is set through Tweakpane internals (marked shortcut in the code), to recheck when
+  Tweakpane is updated. The author's request that led to it:
 - Developer panel rebuild (the author, 22 December): with more and more settings the panel is hard
   to use; he has to scroll a long list and cannot see how a change affects the frame rate. Wanted: a
   parameter panel for changing values live, joined with an inspector that finds memory leaks, shader
-  problems and a growing number of draw calls. Options, to decide when it is built:
-  - Parameter panel. lil-gui: about 5 KB, the one three.js's own examples use, folders and plain
-    controls; little more. Tweakpane: about 30 KB, folders and tabs, and plugins, among them an FPS
-    graph (Essentials), so a frame-rate graph can sit right next to the slider being moved. Leva:
-    React only, so not usable here without moving the interface to React (D19). Leaning: Tweakpane,
-    for the graph and the tabs; keep `config/tuning.js` as the one source of every value.
+  problems and a growing number of draw calls. **Decided by the author (22 December): build it first
+  in the next session, before the measurements of the performance pass**, because every measurement
+  now takes longer and longer (for example how the "Performance experiments" switches really change
+  the frame rate). His choices:
+  - Library: Tweakpane (about 30 KB, vendored into `vendor/`, no CDN) with its Essentials plugin for
+    the FPS graph. Rejected: lil-gui (about 5 KB, the one three.js's own examples use, but folders and
+    plain controls only; the graph would be hand-written) and Leva (React only, against D19).
+    `config/tuning.js` stays the one source of every value; the panel is generated from its tables.
+  - Layout: the measurements always visible at the top, tabs under them (performance, effects,
+    weather, grass and so on), so nothing needs scrolling. Wider than today: about 30 percent of the
+    screen width on a desktop, and fully usable on phones and tablets, where it may take the whole
+    width (he wants to use it there too).
+  - The top shows: an FPS graph over the last seconds, GPU time per frame in milliseconds
+    (`EXT_disjoint_timer_query_webgl2`; visible even at the 60 fps cap, so it shows the headroom;
+    the extension exists in desktop Chrome, not everywhere, so the panel must say when it is missing),
+    and counters with a short history (draw calls, triangles, geometries, textures, shader programs,
+    JS memory), so a value that only grows stands out as a leak. Not chosen: an A/B button that
+    measures 5 seconds of each setting.
   - Inspector. Needle Inspector (Chrome extension, free; its Pro version adds memory and leak tools,
     live editing on development servers): scene hierarchy and live property editing of any three.js
     page, no code in the game. Spector.js (Chrome extension): one frame captured call by call, for
@@ -788,6 +818,25 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
 | PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
+
+**Next step of the performance pass** (to be chosen by the author at the start of the next session;
+the goal is more triangles on the medium and large islands; with FXAA the large island holds the
+60 fps cap, so the headroom left is unknown):
+
+1. **Measure, then a budget per island size** (no code first; the agent's suggestion to start with).
+   The author paints a large island densely, with FXAA and grass shadows on, until the frame rate
+   falls below 60, and reads the triangle count; `TRIANGLE_BUDGET` then becomes one value per size,
+   proportional to the area (radius squared: 49, 81, 144) with a margin for weaker GPUs.
+   Pros: quick, no risk. Cons: measured on one machine; on integrated GPUs the same budget may run
+   at 40 fps, which adaptive quality then absorbs. Long term: one number per size, easy to raise
+   after later optimisations.
+2. **A GPU frame timer in the developer panel first**: built with the developer panel rebuild
+   (22 December). Option 1 can now be measured in milliseconds of GPU time instead of "60 or not":
+   paint until GPU time nears 16.7 ms, not until FPS drops.
+3. **Cheaper grass** (meshes simplified with meshoptimizer in `tools/build_assets.py`, or level of
+   detail by distance): the largest real gain, a clump could cost 2 to 3 times fewer triangles.
+   Cons: grass looks different up close; the asset pipeline changes. Long term: leaves room for
+   trees and flowers, not only grass.
 
 ## 10. Risks
 

@@ -1,12 +1,23 @@
-// Developer panel: live performance meters with a one-line note on what each one means.
-// It also hosts live tuning sliders for effects that need a human eye (config/tuning.js).
+// Developer panel (Tweakpane, vendored): live measurements always on top, tuning sliders in tabs under them.
+// The sliders are generated from the *_TUNING tables in config/tuning.js, the one source of every value.
 // Hidden by default. Toggle with the ` (backquote) key, or open the game with ?dev.
+// Hover a row (desktop) to read what it measures or does.
+import { Pane } from 'tweakpane';
+import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES } from '../config/island.js';
 import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
 const jsHeap = () => /** @type {any} */ (performance).memory; // Chrome and Edge only, not in the standard types
-const REFRESH_SECONDS = 0.5; // the meters show averages over this long
+const REFRESH_SECONDS = 0.5; // the counters show averages over this long and keep one sample per refresh
+const HISTORY = 120;         // samples per counter graph: one minute
+
+/** A graph's top: the next 1, 2 or 5 times a power of ten above the value, so the scale stays readable. @param {number} value */
+const niceCeiling = (value) => {
+  const power = 10 ** Math.floor(Math.log10(value));
+  return ([1, 2, 5, 10].find((step) => step * power >= value) ?? 10) * power;
+};
 
 /**
  * Builds the panel and returns the frame timer the frame loop calls: { begin(), end(frameSeconds) }.
@@ -21,20 +32,108 @@ const REFRESH_SECONDS = 0.5; // the meters show averages over this long
 export function createDevPanel({ renderer, garden, sky, lights, waterfalls, quality }) {
   const info = renderer.info;
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
-  let frameCount = 0, elapsed = 0, worstFrame = 0; // since the meters were last refreshed
-  let fps = 0, frameMs = 0, worstFrameMs = 0;      // what the meters show
+  const gpuTimer = createGpuTimer(/** @type {WebGL2RenderingContext} */ (renderer.getContext()));
+  let frameCount = 0, elapsed = 0, worstFrame = 0; // since the counters were last refreshed
+  let frameMs = 0, worstFrameMs = 0, gpuMs = NaN;  // what the counters show
 
-  // [label, value, what it is and what it affects]
-  /** @type {[label: string, read: () => string, note: string][]} */
-  const meters = [
-    ['FPS', () => `${fps.toFixed(0)}`,
-      'Frames drawn per second, averaged over half a second. Capped by the display refresh rate; the target is 60.'],
-    ['Frame time', () => `${frameMs.toFixed(1)} ms (worst ${worstFrameMs.toFixed(1)})`,
+  const panel = document.createElement('aside');
+  panel.id = 'dev';
+  panel.hidden = !new URLSearchParams(location.search).has('dev');
+  const measureBox = document.createElement('div'), tabsBox = document.createElement('div');
+  measureBox.className = 'dev-measure';
+  tabsBox.className = 'dev-tabs';
+  panel.append(measureBox, tabsBox);
+  document.body.append(panel);
+
+  // --- measurements: always visible
+  const measurePane = new Pane({ container: measureBox, title: 'Developer panel (` hides it)' });
+  measurePane.registerPlugin(EssentialsPlugin);
+  const fpsGraph = /** @type {import('tweakpane').FpsGraphApi} */ (measurePane.addBlade({ view: 'fpsgraph', label: 'FPS', rows: 2, min: 0, max: 120 }));
+  fpsGraph.element.title = 'Frames per second over the last seconds. Capped by the display refresh rate; the target is 60. At the cap, read GPU time for the headroom.';
+
+  // [label, read the value, show it in the label, starting top of the graph, what it is and what it affects]
+  /** @type {[label: string, read: () => number, show: (value: number) => string, top: number, note: string][]} */
+  const counters = [
+    ['Frame', () => frameMs, (ms) => `${ms.toFixed(1)} ms, worst ${worstFrameMs.toFixed(1)}`, 50,
       'Time between frames. Above 16.7 ms the game drops below 60 fps; a high "worst" means stutter.'],
-    ['Draw calls', () => formatCount(info.render.calls),
+    ['GPU', () => gpuMs, (ms) => (Number.isNaN(ms) ? 'waiting' : `${ms.toFixed(1)} ms`), 20,
+      'Time the graphics card spends on one frame (EXT_disjoint_timer_query_webgl2). Keeps moving under the 60 fps cap: 16.7 ms is the whole frame, so anything well below that is headroom.'],
+    ['Draw calls', () => info.render.calls, formatCount, 100,
       'Separate draw commands per frame, shadow and bloom passes included. Each costs CPU time; instancing keeps this low.'],
-    ['Triangles drawn', () => formatCount(info.render.triangles),
+    ['Triangles', () => info.render.triangles, formatCount, 1_000_000,
       'Triangles sent to the GPU per frame, counting shadow casters twice. The main cost of dense gardens.'],
+    ['Geometries', () => info.memory.geometries, formatCount, 100,
+      'Geometries kept in GPU memory. Should stay flat while you paint; a line that only climbs is a leak.'],
+    ['Textures', () => info.memory.textures, formatCount, 50,
+      'Textures kept in GPU memory. Should stay flat while you paint; a line that only climbs is a leak.'],
+    ['Shaders', () => info.programs?.length ?? 0, formatCount, 50,
+      'Compiled shader programs. A jump means a recompile (a short freeze); steady growth means a leak.'],
+    ['JS memory', () => (jsHeap() ? jsHeap().usedJSHeapSize / 1048576 : NaN), (mb) => (Number.isNaN(mb) ? 'not in this browser' : `${mb.toFixed(0)} MB`), 200,
+      'JavaScript heap in use (Chrome and Edge only). Undo snapshots and the item list live here. A saw-tooth is normal garbage collection; a rising floor is a leak.'],
+  ];
+  if (!gpuTimer.supported) {
+    counters.splice(1, 1); // no graph for a value that never comes
+    const missing = { text: 'not available: this browser has no EXT_disjoint_timer_query_webgl2 (desktop Chrome has it)' };
+    measurePane.addBinding(missing, 'text', { readonly: true, label: 'GPU', multiline: true, rows: 2, interval: 0 });
+  }
+  const counterGraphs = counters.map(([label, , , top, note]) => {
+    const sample = { value: 0 };
+    const binding = measurePane.addBinding(sample, 'value', { readonly: true, view: 'graph', label, min: 0, max: top, rows: 1.5, bufferSize: HISTORY, interval: 0 });
+    binding.element.title = note;
+    // shortcut: Tweakpane 4 has no public setter for a graph's range; this reaches its internal props. Recheck when updating vendor/tweakpane.
+    const graphProps = /** @type {any} */ (binding).controller.valueController.props;
+    return { sample, binding, graphProps, top };
+  });
+
+  // --- tuning and status: one tab per area, under the measurements
+  const settingsPane = new Pane({ container: tabsBox, title: 'Tuning' }); // a title makes it collapsible: phones have no backquote key
+  const tabs = settingsPane.addTab({ pages: [{ title: 'Performance' }, { title: 'Effects' }, { title: 'Wind' }, { title: 'Weather' }, { title: 'Grass' }] });
+  const [performancePage, effectsPage, windPage, weatherPage, grassPage] = tabs.pages;
+
+  /**
+   * Sliders write straight into the values the game reads; changes survive a reload so you can iterate.
+   * @param {import('tweakpane').FolderApi} page @param {string} title @param {string} storageKey where the changes are kept
+   * @param {Record<string, (string | number)[]>} table a *_TUNING table from config/tuning.js
+   * @param {Record<string, number>} values the object the game reads
+   * @param {boolean} [expanded] open at start; the first section of each tab is
+   */
+  const addTuningSection = (page, title, storageKey, table, values, expanded = false) => {
+    try { Object.assign(values, JSON.parse(localStorage.getItem(storageKey) ?? 'null')); } catch { /* nothing stored */ }
+    const folder = page.addFolder({ title, expanded });
+    for (const [name, [, min, max, note, step]] of Object.entries(table)) {
+      const binding = folder.addBinding(values, name, { min: +min, max: +max, step: step === undefined ? undefined : +step, format: (value) => String(+value.toFixed(3)) });
+      binding.element.title = String(note);
+    }
+    folder.on('change', () => localStorage.setItem(storageKey, JSON.stringify(values)));
+    folder.addButton({ title: 'Reset to defaults' }).on('click', () => {
+      for (const [name, [defaultValue]] of Object.entries(table)) values[name] = +defaultValue;
+      folder.refresh(); // fires 'change', which stores the defaults: remove them after it
+      localStorage.removeItem(storageKey);
+    });
+    const copyButton = folder.addButton({ title: 'Copy values as JSON' });
+    copyButton.on('click', () => {
+      const json = JSON.stringify(values);
+      navigator.clipboard.writeText(json).then(() => { copyButton.title = 'Copied'; }, () => { console.log(title, json); copyButton.title = 'Blocked: printed to the console'; });
+      setTimeout(() => { copyButton.title = 'Copy values as JSON'; }, 2000);
+    });
+  };
+  addTuningSection(performancePage, 'Performance experiments', 'brush-garden-perf-3', PERF_TUNING, PERF, true);
+  addTuningSection(effectsPage, 'Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT, true);
+  addTuningSection(effectsPage, 'Light shafts', 'brush-garden-shaft-1', SHAFT_TUNING, SHAFT);
+  addTuningSection(effectsPage, 'Glow light', 'brush-garden-glow-1', GLOW_TUNING, GLOW);
+  addTuningSection(effectsPage, 'Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
+  addTuningSection(effectsPage, 'Frozen waterfall', 'brush-garden-ice-1', ICE_TUNING, ICE);
+  addTuningSection(windPage, 'Travelling wind', 'brush-garden-wind-1', WIND_TUNING, WIND, true);
+  addTuningSection(windPage, 'Wind streaks', 'brush-garden-streak-1', STREAK_TUNING, STREAK);
+  addTuningSection(windPage, 'Pointer trail', 'brush-garden-tuning-3', TRAIL_TUNING, TRAIL);
+  addTuningSection(weatherPage, 'Living weather', 'brush-garden-weather-1', WEATHER_TUNING, WEATHER, true);
+  addTuningSection(weatherPage, 'Thunderstorm', 'brush-garden-storm-1', STORM_TUNING, STORM);
+  addTuningSection(weatherPage, 'Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
+  addTuningSection(grassPage, 'Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS, true);
+
+  // the state of the garden and the renderer, in the Performance tab under the experiments
+  /** @type {[label: string, read: () => string, note: string][]} */
+  const statusRows = [
     ['Painted triangles', () => `${formatCount(garden.triangles)} / ${formatCount(TRIANGLE_BUDGET)} (${(garden.triangles / TRIANGLE_BUDGET * 100).toFixed(0)}%)`,
       'Triangles of everything placed with brushes, against the budget. At 100% the brushes stop planting.'],
     ['Painted objects', () => `${formatCount(garden.all().length)} in ${Object.keys(garden.pools).length} pools`,
@@ -43,89 +142,54 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       'Glows are real point lights: every lit pixel pays for all six slots. Fireflies are sprites and nearly free.'],
     ['Waterfalls', () => `${waterfalls.count} falls, ${waterfalls.width.toFixed(1)} units wide`,
       'Stretches of the rim where painted water spills over. All falls share two draw calls; the rim is rescanned only when water changes.'],
-    ['Resolution', () => `${renderer.domElement.width} x ${renderer.domElement.height} (pixel ratio ${quality().pixelRatio.toFixed(2)})`,
-      'Size of the rendered image. The game lowers the pixel ratio by itself when frames stay slow.'],
-    ['Effects', () => `tilt-shift ${quality().tiltShift ? 'on' : 'off'}, bloom ${quality().bloom ? 'on' : 'off'}, shadows ${sky.sun.castShadow ? 'on' : 'off'}, light shafts ${quality().lightShafts ? 'on' : 'off'}`,
-      'The three most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
-    ['GPU resources', () => `${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs?.length ?? 0} shaders`,
-      'Objects kept in GPU memory. These should stay flat while you paint; steady growth means a leak.'],
-    ['JS memory', () => (jsHeap() ? `${(jsHeap().usedJSHeapSize / 1048576).toFixed(0)} MB` : 'not available in this browser'),
-      'JavaScript heap in use (Chrome and Edge only). Undo snapshots and the item list live here.'],
+    ['Resolution', () => `${renderer.domElement.width} x ${renderer.domElement.height}, pixel ratio ${quality().pixelRatio.toFixed(2)}`,
+      'Size of the rendered image. Adaptive quality lowers the pixel ratio by itself when frames stay slow.'],
+    ['Effects', () => `tilt-shift ${quality().tiltShift ? 'on' : 'off'}, bloom ${quality().bloom ? 'on' : 'off'}\nshadows ${sky.sun.castShadow ? 'on' : 'off'}, light shafts ${quality().lightShafts ? 'on' : 'off'}`,
+      'The most expensive effects. Adaptive quality turns them off, in that order, as a last resort.'],
   ];
-
-  const panel = document.createElement('aside');
-  panel.id = 'dev';
-  panel.hidden = !new URLSearchParams(location.search).has('dev');
-  panel.innerHTML = '<h2>Developer panel <small>press ` to hide</small></h2>'
-    + meters.map(([label, , note]) => `<div><b>${label}</b><output></output><p>${note}</p></div>`).join('');
-
-  // --- live tuning: sliders write straight into the values the game reads; they survive a reload so you can iterate
-  /**
-   * @param {string} title @param {string} storageKey where the changes are kept
-   * @param {Record<string, (string | number)[]>} table a *_TUNING table from config/tuning.js
-   * @param {Record<string, number>} values the object the game reads
-   */
-  const addTuningSection = (title, storageKey, table, values) => {
-    try { Object.assign(values, JSON.parse(localStorage.getItem(storageKey) ?? 'null')); } catch { /* nothing stored */ }
-    const section = document.createElement('section');
-    const json = document.createElement('textarea'); // the current values, ready to copy into config/tuning.js
-    const showJson = () => { json.value = JSON.stringify(values); };
-    /** @type {(() => void)[]} */
-    const resets = [];
-    section.innerHTML = `<h2>${title} <small>changes apply at once</small></h2>`;
-    for (const [name, [defaultValue, min, max, note]] of Object.entries(table)) {
-      const row = document.createElement('div');
-      row.innerHTML = `<b>${name}</b><span><input type="range" min="${min}" max="${max}" step="any" aria-label="${name}"><output class="tune"></output></span><p>${note}</p>`;
-      const input = /** @type {HTMLInputElement} */ (row.querySelector('input')), readout = /** @type {HTMLOutputElement} */ (row.querySelector('output'));
-      const setValue = (/** @type {number} */ value) => { values[name] = value; input.value = String(value); readout.textContent = value.toFixed(2); };
-      setValue(values[name]);
-      input.oninput = () => { setValue(+input.value); localStorage.setItem(storageKey, JSON.stringify(values)); showJson(); };
-      resets.push(() => setValue(+defaultValue));
-      section.append(row);
-    }
-    const resetButton = document.createElement('button');
-    resetButton.textContent = 'Reset to defaults';
-    resetButton.onclick = () => { resets.forEach((reset) => reset()); localStorage.removeItem(storageKey); showJson(); };
-    json.readOnly = true;
-    json.setAttribute('aria-label', `Current ${title.toLowerCase()} values as JSON`);
-    section.append(resetButton, json);
-    panel.append(section);
-    showJson();
-  };
-  addTuningSection('Pointer trail', 'brush-garden-tuning-3', TRAIL_TUNING, TRAIL);
-  addTuningSection('Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
-  addTuningSection('Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT);
-  addTuningSection('Light shafts', 'brush-garden-shaft-1', SHAFT_TUNING, SHAFT);
-  addTuningSection('Travelling wind', 'brush-garden-wind-1', WIND_TUNING, WIND);
-  addTuningSection('Wind streaks', 'brush-garden-streak-1', STREAK_TUNING, STREAK);
-  addTuningSection('Living weather', 'brush-garden-weather-1', WEATHER_TUNING, WEATHER);
-  addTuningSection('Thunderstorm', 'brush-garden-storm-1', STORM_TUNING, STORM);
-  addTuningSection('Glow light', 'brush-garden-glow-1', GLOW_TUNING, GLOW);
-  addTuningSection('Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS);
-  addTuningSection('Performance experiments', 'brush-garden-perf-3', PERF_TUNING, PERF);
-  addTuningSection('Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
-  addTuningSection('Frozen waterfall', 'brush-garden-ice-1', ICE_TUNING, ICE);
-
-  document.body.append(panel);
-  const meterOutputs = [...panel.querySelectorAll('output:not(.tune)')];
+  const statusFolder = performancePage.addFolder({ title: 'Garden and renderer' });
+  const status = /** @type {Record<string, string>} */ ({});
+  const statusBindings = statusRows.map(([label, read, note]) => {
+    status[label] = read();
+    const lines = status[label].split('\n').length;
+    const binding = statusFolder.addBinding(status, label, { readonly: true, multiline: lines > 1, rows: lines, interval: 0 });
+    binding.element.title = note;
+    return binding;
+  });
 
   addEventListener('keydown', (event) => {
     if (event.key === '`' && /** @type {HTMLElement} */ (event.target).tagName !== 'INPUT') panel.hidden = !panel.hidden;
   });
 
+  /** Take one sample of every counter and redraw the readouts; only while the panel is open. */
+  const refresh = () => {
+    counterGraphs.forEach(({ sample, binding, graphProps }, i) => {
+      const [label, read, show] = counters[i];
+      const value = read();
+      sample.value = Number.isNaN(value) ? 0 : value;
+      if (sample.value > graphProps.get('max')) graphProps.set('max', niceCeiling(sample.value * 1.25)); // only grows, so a past peak stays on the graph
+      binding.label = `${label}: ${show(value)}`;
+      binding.refresh();
+    });
+    statusRows.forEach(([label, read], i) => { status[label] = read(); statusBindings[i].refresh(); });
+  };
+  refresh();
+
   return {
     /** Call at the start of every frame, before rendering. */
-    begin() { info.reset(); },
+    begin() { info.reset(); fpsGraph.begin(); gpuTimer.begin(); },
     /** Call after rendering, with the unclamped frame time in seconds. */
     /** @param {number} frameSeconds */
     end(frameSeconds) {
+      gpuTimer.end();
+      fpsGraph.end();
       frameCount++; elapsed += frameSeconds; worstFrame = Math.max(worstFrame, frameSeconds);
       if (elapsed < REFRESH_SECONDS) return;
-      fps = frameCount / elapsed; frameMs = elapsed / frameCount * 1000; worstFrameMs = worstFrame * 1000;
+      frameMs = elapsed / frameCount * 1000; worstFrameMs = worstFrame * 1000;
+      const measuredGpuMs = gpuTimer.takeAverageMs();
+      if (!Number.isNaN(measuredGpuMs)) gpuMs = measuredGpuMs; // no query finished this time: keep the last value
       frameCount = elapsed = worstFrame = 0;
-      if (panel.hidden) return;
-      meters.forEach(([, read], i) => { meterOutputs[i].textContent = read(); });
-      meterOutputs[0].className = fps >= 55 ? 'good' : fps >= 40 ? 'warn' : 'bad';
+      if (!panel.hidden) refresh();
     },
   };
 }
