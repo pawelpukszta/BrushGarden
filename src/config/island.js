@@ -8,7 +8,8 @@ try { size = localStorage.getItem(SIZE_KEY); } catch { /* blocked storage: mediu
 export const ISLAND_SIZE = size !== null && ISLAND_SIZES[+size] ? +size : 1;
 export const ISLAND_RADIUS = ISLAND_SIZES[ISLAND_SIZE]; // nominal island radius in world units
 export const ISLAND_SCALE = ISLAND_RADIUS / 9;              // scale for anything laid out for the medium island
-export const MASK_HALF = ISLAND_RADIUS + 2;             // paint masks cover [-MASK_HALF, MASK_HALF] on X and Z
+export const MASK_MARGIN = 2;                          // how far the paint masks and the terrain grid reach past the nominal radius
+export const MASK_HALF = ISLAND_RADIUS + MASK_MARGIN;  // paint masks cover [-MASK_HALF, MASK_HALF] on X and Z
 export const MASK_RES = 512;
 export const MODEL_SCALE = 0.3;    // raw pack is in metres; the island is a miniature
 export const TRIANGLE_BUDGET = 2_500_000; // hard cap on painted triangles (60 fps guard)

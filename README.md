@@ -3,7 +3,7 @@
 A cozy browser sandbox where building a world feels like painting. Drag a brush across a small
 floating island and a garden grows under the cursor. No goals, no score: a quiet five-minute break.
 
-Built with three.js and plain ES modules. No install, no build step, no CDN: three.js is vendored in `vendor/`.
+Built with three.js and plain ES modules. No install, no build step, no CDN: three.js and Tweakpane (developer panel) are vendored in `vendor/`.
 
 ## What you can do
 
@@ -55,7 +55,7 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 | `[` and `]` | Brush size |
 | `D` | Day / night |
 | `Ctrl+Z` | Undo |
-| `` ` `` (backquote) | Developer panel: FPS, frame time, draw calls, triangles and more, each with a short explanation, plus live tuning sliders for the pointer trail, waterfalls, tilt-shift, wind, wind streaks, living weather, thunderstorms, snow and icicles. Also `?dev` in the address. |
+| `` ` `` (backquote) | Developer panel: an FPS graph and one-minute graphs of frame time, GPU time, draw calls, triangles, geometries, textures, shaders and JS memory (hover a row for what it means), plus live tuning sliders in tabs: performance experiments, effects, wind, weather and grass. Also `?dev` in the address. |
 
 ## Project layout
 
@@ -82,6 +82,7 @@ assets/icons/         toolbar icons, one PNG per tool id
 assets/fonts/         Nunito, the interface font
 assets/logo.png, wordmark.png, favicon.png   logo (source of the favicon), wordmark (start screen), favicon
 vendor/three/         three.js r170 (only the files the game imports)
+vendor/tweakpane/     Tweakpane 4 and its Essentials plugin, for the developer panel
 tools/
   build_assets.py     converts the raw model pack into assets/models
   smoke_test.mjs      browser smoke test (Playwright)
@@ -176,4 +177,4 @@ through its own branch and a pull request.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), and `vendor/three` is three.js (MIT).
+The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), `vendor/three` is three.js (MIT), and `vendor/tweakpane` is Tweakpane with its Essentials plugin (MIT).

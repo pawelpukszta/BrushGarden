@@ -12,12 +12,13 @@ Status: the structure, the names, the types and the interface files are in place
 ## The big picture
 
 ```
-index.html              the page: markup and the import map for three.js
+index.html              the page: markup and the import map for three.js and Tweakpane
 styles/                 the look of the interface
 jsconfig.json           strict type checking of the JavaScript (editors and `npx tsc -p jsconfig.json`)
 src/
   main.js               entry point: load, build, start
   types.d.ts            the shapes of the data shared between modules (types only)
+  vendor.d.ts           types for the vendored libraries that have none in the repo (Tweakpane)
   config/               static data: what exists and how it is tuned
   core/                 the machinery: renderer, frame loop, shared state
   world/                everything that is in the scene
@@ -30,6 +31,7 @@ src/
   dev/                  developer panel
 assets/                 models, textures, toolbar icons, font, logo
 vendor/three/           three.js r170 (only the files the game imports)
+vendor/tweakpane/       Tweakpane 4 and its Essentials plugin (the developer panel)
 tools/                  asset build script and the browser smoke test
 docs/                   this file, the game design document, the prototype
 ```
@@ -72,6 +74,12 @@ restores the saved garden or, on a first visit, plants the starter garden as a p
 `window.brushGarden` (the world, the settings, the brushes, `frame` and `undo`) for the console and the smoke test.
 Nothing else belongs here.
 
+### `src/vendor.d.ts`
+
+Types for the vendored libraries that bring none into the repo: only the part of Tweakpane the developer panel uses.
+No imports or exports at the top level on purpose, so its `declare module` blocks are global. Add to it when the panel
+uses more of Tweakpane; the full types are in the npm packages `tweakpane` and `@tweakpane/plugin-essentials`.
+
 ### `src/types.d.ts`
 
 The shared data shapes: `GardenItem`, `PoolItem`, `ModelDefinition`, `Firefly`, `GlowLight`, `Environment`,
@@ -85,7 +93,7 @@ field or control kind is declared here first.
 | File | Responsible for |
 | --- | --- |
 | `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
-| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description]`) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
+| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description, step?]`; a step of 1 makes a switch) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
 | `models.js` | `MODELS`: every 3D model the brushes can place, with its category, scale, wind behaviour and flags. |
 | `tools.js` | `TOOLS`: the toolbar. Order, button colours and the controls in each tool's panel (their labels and tile names are keys into `src/i18n/`; a tool's name is its id there), plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
 
@@ -188,7 +196,8 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | File | Responsible for |
 | --- | --- |
-| `devPanel.js` | The developer panel (backquote key or `?dev`): performance meters and the tuning sliders. |
+| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in the label), the tuning sliders under them in tabs (Performance, Effects, Wind, Weather, Grass) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. |
+| `gpuTimer.js` | GPU time per frame from `EXT_disjoint_timer_query_webgl2`, averaged between readings; reports `supported: false` where the browser lacks the extension. |
 
 ### Outside `src/`
 
@@ -197,7 +206,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `index.html` | Page markup (toolbar, panel, top bar, controls box, start screen, New island dialog, the plain background shown while loading) and the import map. No styles. |
 | `styles/tokens.css` | Design tokens: every colour, size, radius, shadow and the font of the interface, as CSS custom properties. Change the look here. |
 | `styles/interface.css` | The layout and look of the interface. Uses only the tokens: no colours or sizes of its own. |
-| `styles/dev-panel.css` | The developer panel. |
+| `styles/dev-panel.css` | The developer panel's place and size: about 30 percent of the screen width, the whole width on phones; only its tabs scroll. Its look is Tweakpane's own. |
 | `assets/models/` | Optimized `.glb` models and shared `.webp` textures. |
 | `assets/icons/` | The toolbar icons: one 256 x 256 PNG per tool, named after the tool's id in `config/tools.js` (`grass.png`, `daynight.png`, ...). |
 | `assets/fonts/` | Nunito, the interface font, upright and italic (the italic is used by the tip box), with its licence. |
@@ -205,6 +214,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `assets/starter-garden.json` | The starter garden shown on a first visit: `{ size, garden }`, a save exported from the game and the island size it was painted on. |
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r170, vendored. |
+| `vendor/tweakpane/` | Tweakpane 4.0.5 and @tweakpane/plugin-essentials 0.2.1 (both MIT, by cocopon; the Essentials bundle carries its own copy of Tweakpane's core), minified, with the licence. Mapped to `tweakpane` and `@tweakpane/plugin-essentials` in the import map of `index.html`. |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
 | `jsconfig.json` | Turns on strict type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |
