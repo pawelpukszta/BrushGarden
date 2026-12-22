@@ -1,20 +1,57 @@
 // Render resolution: follows the window size, and steps down when frames stay slow.
 import { view, renderer, camera } from './renderer.js';
-import { composer, tiltShift, lightShafts, effects } from './postprocessing.js';
+import { composer, tiltShift, lightShafts, effects, fxaa } from './postprocessing.js';
 import { world } from '../world/world.js';
+import { MODELS } from '../config/models.js';
+import { PERF } from '../config/tuning.js';
+
+const ECONOMY_PIXEL_SCALE = 0.5;
+/** Economy mode, behind the start screen: half the resolution (core/frameLoop.js also halves the frame rate). Its blur hides both. */
+export const economy = { on: false };
+
+/** @param {boolean} on */
+export function setEconomy(on) {
+  economy.on = on;
+  resize();
+}
 
 /** Apply the window size and the current pixel ratio to everything that depends on them. */
 export function resize() {
+  const pixelRatio = view.pixelRatio * (economy.on ? ECONOMY_PIXEL_SCALE : 1) * PERF.resolution;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(view.pixelRatio);
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
-  composer.setPixelRatio(view.pixelRatio);
+  composer.setPixelRatio(pixelRatio);
   composer.setSize(innerWidth, innerHeight);
   tiltShift.uniforms.uAspect.value = camera.aspect;
+  fxaa.uniforms.resolution.value.set(1 / (innerWidth * pixelRatio), 1 / (innerHeight * pixelRatio));
   world.sky?.resize(renderer);
   world.lights?.resize(renderer);
   world.particles?.resize(renderer, camera);
+}
+
+let appliedSamples = 0, appliedResolution = 1;
+
+/** Apply the switches of PERF_TUNING (see config/tuning.js). Called every frame: pools build new meshes as they grow. */
+export function applyPerformanceExperiments() {
+  for (const name in world.garden.pools) {
+    if (MODELS[name].category !== 'grass') continue;
+    for (const mesh of world.garden.pools[name].meshes) {
+      mesh.visible = PERF.grass > 0.5;
+      mesh.receiveShadow = PERF.grassShadows > 0.5;
+    }
+  }
+  const antialias = Math.round(PERF.antialias), samples = [0, 0, 2, 4][antialias];
+  fxaa.enabled = antialias === 1;
+  if (samples !== appliedSamples) {
+    appliedSamples = samples;
+    for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = samples; target.dispose(); }
+  }
+  if (PERF.resolution !== appliedResolution) {
+    appliedResolution = PERF.resolution;
+    resize();
+  }
 }
 
 let slowSeconds = 0;

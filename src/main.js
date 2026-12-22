@@ -7,21 +7,21 @@ import { frame, frameTimer } from './core/frameLoop.js';
 import { environment, brushSettings, savedGarden } from './core/state.js';
 import { loadModels } from './world/garden/modelLoader.js';
 import { world, createWorld } from './world/world.js';
-import { audio } from './audio/gardenAudio.js';
 import { BRUSHES } from './brushes/index.js';
 import { initStrokes } from './editing/strokes.js';
 import { undo } from './editing/undo.js';
 import { restoreGarden } from './persistence/save.js';
-import { plantStarterGarden } from './persistence/starterGarden.js';
+import { loadStarterGarden, plantStarterGarden } from './persistence/starterGarden.js';
 import { initInterface } from './ui/interface.js';
 import { createDevPanel } from './dev/devPanel.js';
 import { translatePage, setPageText } from './ui/pageText.js';
+import { openStartScreen, showLoadProgress, startScreenReady } from './ui/startScreen.js';
 
-const startButton = /** @type {HTMLButtonElement} */ (elementById('start'));
 const paused = new URLSearchParams(location.search).has('paused'); // test hook: drive frames by hand
-translatePage(); // the loading screen is the first thing seen
+translatePage();
+openStartScreen(); // at once: the language can be chosen while the garden loads
 
-loadModels((fraction) => { elementById('progress').style.width = `${fraction * 100}%`; }).then(() => {
+Promise.all([loadModels(showLoadProgress), loadStarterGarden()]).then(() => {
   createWorld();
   resize();
   addEventListener('resize', resize);
@@ -32,19 +32,14 @@ loadModels((fraction) => { elementById('progress').style.width = `${fraction * 1
     quality: () => ({ pixelRatio: view.pixelRatio, bloom: effects.bloom, tiltShift: tiltShift.enabled && effects.bloom, lightShafts: lightShafts.enabled && effects.bloom }),
   }));
   if (savedGarden) restoreGarden(savedGarden); else plantStarterGarden();
-  startButton.disabled = false;
-  setPageText(startButton, 'page.enterGarden');
   // console and test access (tools/smoke_test.mjs)
   window.brushGarden = {
     ...world, frame, tiltShift, lightShafts, controls, environment, brushSettings, renderer, brushes: BRUSHES, undo,
   };
   if (!paused) renderer.setAnimationLoop(frame);
+  elementById('intro').classList.add('gone'); // the plain background fades into the live island behind the start screen
+  startScreenReady();
 }).catch((e) => {
   console.error(e);
-  setPageText(startButton, 'page.loadFailed');
+  setPageText(elementById('start'), 'page.loadFailed');
 });
-
-startButton.onclick = () => {
-  audio.start();
-  elementById('intro').classList.add('gone');
-};

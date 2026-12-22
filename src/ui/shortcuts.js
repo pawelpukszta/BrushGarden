@@ -9,7 +9,8 @@ const BRUSH_SIZE_STEP = 0.08; // of the slider's range per key press
 
 export function initShortcuts() {
   addEventListener('keydown', (event) => {
-    if (/** @type {HTMLElement} */ (event.target).tagName === 'INPUT') return;
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (target.tagName === 'INPUT' || target.closest('dialog')) return; // typing in a field, or a menu or dialog is open
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === 'z') { event.preventDefault(); undo(); }
     else if (key === 'd') toggleDayNight();

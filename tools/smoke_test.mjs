@@ -25,10 +25,18 @@ const [cx, cy] = [500, 330]; // the island centre sits near the middle of the vi
 
 await page.goto(url);
 await ready();
-await page.click('#start');
+// a first visit: the starter garden is only a picture behind the start screen, and the way in is a new island
+const startScreen = () => page.evaluate(() => { const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('startScreen')); return [dialog.open, dialog.dataset.background, !!document.querySelector('#startScreen form')?.hidden, brushGarden.garden.all().length > 100]; });
+assert.deepEqual(await startScreen(), [true, 'reference', true, true], 'a first visit shows the starter garden blurred and offers only a new island');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+assert.equal((await startScreen())[0], true, 'Escape on a first visit has nothing to continue to');
+await page.click('#newIslandButton');
+await page.click('#newIsland button[value="1"]'); // medium: the size already built, so the island is cleared in place
+await page.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.getElementById('startScreen'))).open, null, { timeout: 5000 });
 await frame();
 const n0 = await count();
-assert.ok(n0 > 100, 'starter garden is planted');
+assert.equal(n0, 0, 'the first island starts empty');
 
 await tool('Trees');
 assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .tiles [aria-pressed=true]').length]), [0.9, 2],
@@ -61,7 +69,7 @@ assert.ok(wet > dry, 'closing a rock loop adds water, undo takes it away');
 // water painted across the rim becomes a waterfall and parts the rim decoration; erasing it removes the fall
 const rimItems = () => page.evaluate(() => brushGarden.island.rim.filter((decoration) => decoration.item.pool).length);
 const rim0 = await rimItems();
-assert.equal(await page.evaluate(() => brushGarden.waterfalls.count), 0, 'no waterfall on the starter island');
+assert.equal(await page.evaluate(() => brushGarden.waterfalls.count), 0, 'no waterfall on the new island');
 await page.evaluate(() => { brushGarden.island.water.stamp(8.6, 0, 1.2); brushGarden.waterfalls.scan(); });
 assert.equal(await page.evaluate(() => brushGarden.waterfalls.count), 1, 'water at the rim makes one waterfall');
 assert.ok(await page.evaluate(() => brushGarden.waterfalls.width) > 0.5, 'the fall has a width');
@@ -116,6 +124,12 @@ const short = (await grassAt()).length;
 assert.ok(short > 0, 'short grass is planted');
 await page.evaluate(() => brushGarden.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 1, density: 1, kind: 0 }));
 assert.ok((await grassAt()).every((isShort) => !isShort), 'tall grass painted over short grass replaces it');
+// grass keeps a least distance between clumps, so painting the same spot again adds almost nothing
+const paintTall = (times) => page.evaluate((times) => { for (let i = 0; i < times; i++) brushGarden.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 1, density: 1, kind: 0 }); }, times);
+await paintTall(60); // until the spot is about full
+const full = (await grassAt()).length;
+await paintTall(60);
+assert.ok((await grassAt()).length < full * 1.2, 'painting over grass does not pile up clumps (without the least distance it would double)');
 await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); });
 
 // terrain: the brush raises a hill, a tree planted on it stands on the ground, undo flattens it again
@@ -174,9 +188,14 @@ await page.mouse.move(cx, 5); // onto the sky
 await frame();
 assert.equal(await lit(), g0, 'the preview goes out when the cursor leaves the island');
 
+await tool('Grass'); // the island started empty: something to erase
+await page.mouse.move(cx - 160, cy); // right of the tool panel
+await page.mouse.down();
+await page.mouse.move(cx + 200, cy, { steps: 20 });
+await page.mouse.up();
 const beforeErase = await count();
 await tool('Eraser');
-await page.mouse.move(cx - 160, cy); // right of the tool panel
+await page.mouse.move(cx - 160, cy);
 await page.mouse.down();
 await page.mouse.move(cx + 200, cy, { steps: 20 });
 await page.mouse.up();
@@ -227,7 +246,9 @@ await page.click('#panel button:has-text("New island")');
 await Promise.all([page.waitForNavigation(), page.click('#newIsland button[value="2"]')]);
 await ready();
 assert.ok(await reach() > r1 * 1.25, 'the large island is larger');
-assert.equal(await count(), 0, 'and starts empty');
+assert.deepEqual(await startScreen(), [true, 'own', false, false], 'after a game the start screen shows the player\'s own island, even an empty one');
+await page.click('#start');
+assert.equal(await count(), 0, 'and it starts empty');
 // a save written before the settings got their full names (save format 1) still loads, converted
 await page.evaluate(() => localStorage.setItem('brush-garden-v1', JSON.stringify({
   v: 1, items: { Pine_1: [[1, 1, 0.5, 1.2, 1.3, -1, 0.8]] },
@@ -260,6 +281,19 @@ await page.click('#start');
 await page.click('#settingsButton');
 await page.click('#panel button[lang="en"]');
 assert.equal(await page.textContent('#panel h2'), 'Settings', 'and English comes back');
+// start screen: the main menu button opens it over the live island; Escape continues like the Continue button
+await page.click('#homeButton');
+assert.deepEqual(await page.evaluate(() => [/** @type {HTMLDialogElement} */ (document.getElementById('startScreen')).open, brushGarden.controls.autoRotate, document.getElementById('start')?.textContent]),
+  [true, true, 'Continue'], 'the main menu button opens the start screen and the camera circles the island');
+const economyRatio = await page.evaluate(() => brushGarden.renderer.getPixelRatio());
+await page.click('#startLanguages button[lang="de"]');
+assert.equal(await page.textContent('#start'), 'Weiter', 'the language can be chosen on the start screen');
+await page.click('#startLanguages button[lang="en"]');
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => !brushGarden.controls.autoRotate, null, { timeout: 5000 }); // the close event comes as a separate task
+assert.deepEqual(await page.evaluate(() => [/** @type {HTMLDialogElement} */ (document.getElementById('startScreen')).open, brushGarden.controls.autoRotate]),
+  [false, false], 'Escape leaves the start screen for the garden and the camera stops');
+assert.equal(await page.evaluate(() => brushGarden.renderer.getPixelRatio()), economyRatio * 2, 'behind the start screen the game drew at half resolution');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

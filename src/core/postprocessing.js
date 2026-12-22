@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { SHAFT, TILT } from '../config/tuning.js';
 import { renderer, scene, camera } from './renderer.js';
 
@@ -13,9 +14,9 @@ export const effects = { bloom: true, lightShafts: true };
 
 const FULL_SCREEN_VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
-// Bloom: the scene renders into an HDR, multisampled target; only values above 1 (fireflies,
+// Bloom: the scene renders into an HDR target (no multisampling: FXAA below does the antialiasing); only values above 1 (fireflies,
 // glow orbs, sun and moon) bleed light. Tone mapping then happens once, in the output pass.
-export const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+export const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 }));
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.55, 1.0));
 
@@ -65,6 +66,11 @@ export const tiltShift = new ShaderPass({
 });
 composer.addPass(tiltShift);
 composer.addPass(new OutputPass());
+// FXAA: antialiasing as one cheap pass over the finished picture (after the output pass, as in three.js's own example),
+// instead of 4x multisampling the scene, which made every grass pixel cost several samples: on the author's machine a
+// densely planted large island ran at 40 to 60 fps with it and at 60 with FXAA (GDD D23)
+export const fxaa = new ShaderPass(FXAAShader);
+composer.addPass(fxaa);
 
 const sunOnScreen = new THREE.Vector3();
 

@@ -2,7 +2,8 @@
 import { elementById } from '../core/dom.js';
 import { ICONS, toolIconUrl } from './icons.js';
 import { settingsEditedBy } from '../core/state.js';
-import { LANGUAGES, text, languageCode, setLanguage, onLanguageChange } from '../i18n/language.js';
+import { text, languageCode, onLanguageChange } from '../i18n/language.js';
+import { languageTiles } from './languageTiles.js';
 
 /** @typedef {import('../types').Tool} Tool */
 /** @typedef {import('../types').Control} Control */
@@ -87,19 +88,7 @@ export function showToolPanel(tool) {
       row.append(toggle);
     } else if (control.type === 'language') {
       row.innerHTML = `<div class="label">${controls[control.label]}</div>`;
-      const tiles = document.createElement('div');
-      tiles.className = 'tiles';
-      for (const language of LANGUAGES) {
-        const tile = document.createElement('button');
-        tile.type = 'button';
-        tile.className = 'tile word';
-        tile.lang = language.code; // each name is read out in its own language
-        tile.textContent = language.name;
-        tile.setAttribute('aria-pressed', String(language.code === languageCode()));
-        tile.onclick = () => setLanguage(language.code);
-        tiles.append(tile);
-      }
-      row.append(tiles);
+      row.append(languageTiles());
     } else {
       const button = document.createElement('button');
       button.type = 'button';

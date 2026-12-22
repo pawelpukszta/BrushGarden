@@ -1,4 +1,5 @@
-// Grass brush: scatters clumps; taller grass replaces the short grass under it.
+// Grass brush: scatters clumps a least distance apart; taller grass replaces the short grass under it.
+import { GRASS } from '../config/tuning.js';
 import { randomBetween } from '../core/random.js';
 import { world } from '../world/world.js';
 import { models } from '../world/garden/modelLoader.js';
@@ -16,8 +17,16 @@ export const grassBrush = {
     for (const item of world.garden.query(position.x, position.z, settings.size * 0.85, (category) => category === 'grass')) {
       if (models[item.model].height * item.scaleY < models[model].height * heightScale * 0.6) remove(item);
     }
-    scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9 * settings.density), (x, z) =>
-      place(model, x, z, randomBetween(1.2, 1.8), { scaleY: heightScale * randomBetween(0.8, 1.2), tint: settings.kind ? 0x5fb878 : undefined }));
+    // Without a least distance every dab adds clumps on top of the last ones (a stroke covers each spot about four
+    // times, and painting again doubles it), which filled the large island's triangle budget with grass alone.
+    const spacing = GRASS.spacing / Math.sqrt(settings.density), spacingSquared = spacing * spacing;
+    /** @type {{ x: number, z: number }[]} */
+    const near = world.garden.query(position.x, position.z, settings.size + spacing, (category) => category === 'grass');
+    scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9 * settings.density), (x, z) => {
+      if (near.some((clump) => (clump.x - x) ** 2 + (clump.z - z) ** 2 < spacingSquared)) return;
+      place(model, x, z, randomBetween(1.2, 1.8), { scaleY: heightScale * randomBetween(0.8, 1.2), tint: settings.kind ? 0x5fb878 : undefined });
+      near.push({ x, z });
+    });
     audio.pluck(4, 0.35, 0.04);
   },
 };

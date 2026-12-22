@@ -7,7 +7,7 @@ need to find their way around or add something.
 or changes what a file is responsible for, must update this document in the same commit.
 
 Status: the structure, the names, the types and the interface files are in place (refactor stages 1 to 4,
-20 December 2026), and so are the translations (stage 5, 21 December); see "Refactor plan" at the end.
+20 December 2026), the translations (stage 5) and the start screen (stage 6, both 21 December); see "Refactor plan" at the end.
 
 ## The big picture
 
@@ -57,7 +57,7 @@ and deliberate; do not add new ones without a reason written next to the import:
 Four folders stand beside the chain:
 
 - `persistence` reads and writes the world. `save.js` is called from wherever something worth saving
-  changes (`editing`, `ui`, `world/sky/timeOfDay.js`); `starterGarden.js` plants through the brushes.
+  changes (`editing`, `ui`, `world/sky/timeOfDay.js`); `starterGarden.js` lays out a saved garden through `save.js`.
 - `audio/gardenAudio.js` depends on nothing in the game and can be imported from anywhere.
 - `i18n` holds the texts and the chosen language. It depends on nothing in the game and can be imported from
   anywhere: whatever shows text calls `text()` when it draws and draws again on `onLanguageChange`.
@@ -67,8 +67,8 @@ Four folders stand beside the chain:
 
 ### `src/main.js`
 
-Entry point. Loads the models, creates the world, the interface and the developer panel, restores the
-saved garden or plants the starter garden, then starts the frame loop. Also publishes
+Entry point. Opens the start screen, loads the models, creates the world, the interface and the developer panel,
+restores the saved garden or, on a first visit, plants the starter garden as a picture, then starts the frame loop and lets the start screen continue. Also publishes
 `window.brushGarden` (the world, the settings, the brushes, `frame` and `undo`) for the console and the smoke test.
 Nothing else belongs here.
 
@@ -95,9 +95,9 @@ field or control kind is declared here first.
 | --- | --- |
 | `dom.js` | `elementById()`: an element of `index.html`, or an error at start-up when the page has none. |
 | `renderer.js` | The WebGL renderer, canvas, scene, camera, orbit controls and the current pixel ratio (`view`). |
-| `postprocessing.js` | The effect composer: bloom, light shafts, tilt-shift. `renderFrame()` draws a frame; `effects` holds what adaptive quality has switched off. |
-| `quality.js` | `resize()` and `adaptQuality()`: render resolution follows the window and steps down when frames stay slow. |
-| `frameLoop.js` | `frame(now)`: everything that happens once per frame, in order. Read this to see how the parts fit together. |
+| `postprocessing.js` | The effect composer: bloom, light shafts, tilt-shift, FXAA. `renderFrame()` draws a frame; `effects` holds what adaptive quality has switched off. |
+| `quality.js` | `resize()` and `adaptQuality()`: render resolution follows the window and steps down when frames stay slow. `setEconomy()`: half resolution behind the start screen. `applyPerformanceExperiments()`: the temporary switches of the performance pass (`PERF_TUNING`). |
+| `frameLoop.js` | `frame(now)`: everything that happens once per frame, in order (at 30 fps in economy mode). Read this to see how the parts fit together. |
 | `state.js` | What the player has set: `environment` (time, season, weather, wind, volumes), `brushSettings` (per tool), `editing` (tool in hand, painting or not) and `savedGarden` (the save read at start-up). `brushSettingsOf(toolId)` and `settingsEditedBy(tool)` give the settings of whichever tool is in hand. |
 | `random.js` | `randomBetween`, `pickOne`, `randomVariant`. |
 
@@ -151,7 +151,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | --- | --- |
 | `save.js` | Autosave to `localStorage`, restoring a save, and storing a new island size. Documents the save format. |
 | `saveMigration.js` | `upgradeSave()`: converts a save written in an older format to the current one. The save version lives here. |
-| `starterGarden.js` | The ready-made garden of a first visit. |
+| `starterGarden.js` | The starter garden, read from `assets/starter-garden.json` and fitted to the island's size: the blurred picture behind the start screen of a first visit. Never the player's garden. |
 
 ### `src/i18n/`: texts and languages
 
@@ -176,7 +176,9 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `toolPanel.js` | The panel on the left with the controls of the tool in hand: the tool's picture and name, sliders with a readout, tiles, toggles, buttons, and the tool's tip. |
 | `topBar.js` | The top bar: day / night, photo, settings, main menu. Settings opens the panel of the `menu` tool, which has no toolbar button. |
 | `icons.js` | The plain line icons of the top bar and the tips (plain on purpose: another set than the toolbar's pictures) and `toolIconUrl()`, where a tool's picture lives. |
-| `newIslandDialog.js` | The "New island" dialog and what its choices do. |
+| `startScreen.js` | The start screen: a modal dialog over the live island with Continue (the loading bar until the game has loaded), New island and the languages. Shown at start-up and from the main menu button; while open it turns the camera and puts the game in economy mode. On a first visit it hides Continue: the way in is New island. |
+| `languageTiles.js` | The choice of language as word tiles, shared by the Settings panel and the start screen. |
+| `newIslandDialog.js` | The "New island" dialog (the three sizes, each with what it means) and what its choices do. |
 | `photo.js` | "Take a photo". |
 | `shortcuts.js` | Keyboard shortcuts. |
 | `toast.js` | `showToast()`: a short message at the top of the screen. |
@@ -192,14 +194,15 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | Path | Responsible for |
 | --- | --- |
-| `index.html` | Page markup (toolbar, panel, top bar, controls box, dialog, loading screen) and the import map. No styles. |
+| `index.html` | Page markup (toolbar, panel, top bar, controls box, start screen, New island dialog, the plain background shown while loading) and the import map. No styles. |
 | `styles/tokens.css` | Design tokens: every colour, size, radius, shadow and the font of the interface, as CSS custom properties. Change the look here. |
 | `styles/interface.css` | The layout and look of the interface. Uses only the tokens: no colours or sizes of its own. |
 | `styles/dev-panel.css` | The developer panel. |
 | `assets/models/` | Optimized `.glb` models and shared `.webp` textures. |
 | `assets/icons/` | The toolbar icons: one 256 x 256 PNG per tool, named after the tool's id in `config/tools.js` (`grass.png`, `daynight.png`, ...). |
 | `assets/fonts/` | Nunito, the interface font, upright and italic (the italic is used by the tip box), with its licence. |
-| `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` | The author's logo and wordmark, shown on the loading screen (not in the game itself), and the favicon cut from the logo. |
+| `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` | The author's logo (not shown in the game; the favicon is cut from it), the wordmark on the start screen, and the favicon. |
+| `assets/starter-garden.json` | The starter garden shown on a first visit: `{ size, garden }`, a save exported from the game and the island size it was painted on. |
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r170, vendored. |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. |
@@ -222,6 +225,8 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | Add a tip to a tool's panel | `hint` on the tool in `src/config/tools.js` (a key), and its text under `hints` in every language file |
 | Reorder tools, regroup them, change a slider's range or default | `src/config/tools.js` (`TOOLS`, `TOOLBAR_GROUPS`) |
 | Rename a tool, a slider or a tile | `src/i18n/` (names live there, in every language) |
+| Replace the starter garden | Paint it in the game, then run this in the browser console on the game's page and put the downloaded file in `assets/`: `(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ size: +(localStorage.getItem('brush-garden-size') ?? 1), garden: JSON.parse(localStorage.getItem('brush-garden-v1')) })], { type: 'application/json' })); a.download = 'starter-garden.json'; a.click(); })()` |
+| Change what the start screen holds | `index.html` (`#startScreen`) and `src/ui/startScreen.js`; its look in `styles/interface.css`; its width, the gap under the name and the two blurs in `styles/tokens.css` |
 | Change what the top bar holds | `index.html` (the buttons) and `src/ui/topBar.js` |
 | Change what a button or control does | `src/ui/interface.js` |
 | Change how a brush behaves | Its file in `src/brushes/` |
@@ -325,6 +330,6 @@ in tight maths.
 4. **Interface files** (done): CSS out of `index.html` into `styles/`; icons as files in `assets/icons/`; the
    interface rebuilt after the author's mock-up (GDD, "Interface").
 5. **Translations** (done): every text of the game in `src/i18n/`; EN, PL, DE, ES, FR, chosen in Settings and applied at once.
-6. **Start screen**: continue or new island with a choice of size, choice of language, a live island behind it.
+6. **Start screen** (done): continue or new island with a choice of size, choice of language, a live island behind it.
 7. **Accessibility**: keyboard for everything including painting, screen reader announcements, reduced motion.
 8. **Documentation**: bring the README and the GDD fully in line.

@@ -35,32 +35,37 @@
   </ul>
   <div id="toolbar" class="glass" role="toolbar" focusgroup="toolbar wrap" data-label="page.toolbar"></div>
 
+  <dialog id="startScreen" aria-labelledby="startTitle">
+    <h1 id="startTitle"><img src="./assets/wordmark.png" alt="Brush Garden: Floating Island" width="729" height="556" /></h1>
+    <div class="menu glass">
+      <form method="dialog"><button id="start" class="primary" autofocus disabled></button></form>
+      <button type="button" id="newIslandButton" class="wide" data-text="controls.newIsland" disabled></button>
+      <div class="row"><div class="label" data-text="controls.language"></div><div id="startLanguages"></div></div>
+    </div>
+  </dialog>
+
   <dialog id="newIsland" class="glass" aria-labelledby="newIslandText">
     <form method="dialog">
       <p id="newIslandText" data-text="page.newIslandQuestion"></p>
       <div class="sizes">
-        <button class="wide" value="0" data-text="page.small"></button>
-        <button class="wide" value="1" data-text="page.medium"></button>
-        <button class="wide" value="2" data-text="page.large"></button>
+        <button class="wide" value="0"><strong data-text="page.small"></strong><span data-text="page.smallInfo"></span></button>
+        <button class="wide" value="1"><strong data-text="page.medium"></strong><span data-text="page.mediumInfo"></span></button>
+        <button class="wide" value="2"><strong data-text="page.large"></strong><span data-text="page.largeInfo"></span></button>
       </div>
       <button class="wide" value="" autofocus data-text="page.keepGarden"></button>
     </form>
   </dialog>
 
-  <div id="intro">
-    <img src="./assets/logo.png" alt="" width="200" height="200" />
-    <h1><img src="./assets/wordmark.png" alt="Brush Garden: Floating Island" width="729" height="556" /></h1>
-    <div id="bar"><div id="progress"></div></div>
-    <button id="start" disabled data-text="page.loading">Growing the garden…</button> <!-- English until the language files have loaded -->
-  </div>
+  <!-- the plain background until the island is ready; it speaks only if the game's own files fail to load -->
+  <div id="intro"><p id="loadStatus" role="status"></p></div>
 
   <script>
     // Never hang silently on the loading screen: say what went wrong. These two messages stay in English: they are
     // for whoever runs the game folder, and they must work when the game's own files (the languages too) fail to load.
     const fail = (msg) => {
-      const b = document.getElementById('start');
-      if (!b || !b.disabled) return; // only while still loading; never lock a running game
-      b.textContent = msg;
+      const status = document.getElementById('loadStatus');
+      if (!status || document.getElementById('intro').classList.contains('gone')) return; // only while still loading
+      status.textContent = msg;
     };
     if (location.protocol === 'file:') fail('Run "npx serve ." in the game folder and open the address it prints.');
     else addEventListener('error', (e) => fail('Could not start: ' + (e.message || 'a game file failed to load') + '. See the browser console.'), true);

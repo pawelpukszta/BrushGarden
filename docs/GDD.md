@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.29 (21 December 2026). Living document: update it together with the code.
+Version 0.31 (22 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.29 (21 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are built (D20). Next: start screen, then accessibility. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). Next: the rest of the performance pass, the developer panel rebuild, then accessibility. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -79,7 +79,7 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
-| Grass | Brush, Length, Density, Kind | Scatters grass clumps; Density sets how many per dab. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
+| Grass | Brush, Length, Density, Kind | Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
 | Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of five colours. |
 | Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant, mushrooms. |
 | Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, four leaf colours, crown density from sparse to full. |
@@ -168,7 +168,10 @@ noise that follow the weather, crickets at night and a soft pluck for every brus
 ### 5.6 Persistence
 
 The garden autosaves to `localStorage` about a second after each change (items, both masks,
-lights, environment, brush settings). The first visit gets a small ready-made garden.
+lights, environment, brush settings). A first visit has no garden: the player starts with New island
+and an empty island of the chosen size. Behind its start screen stands the starter garden, the
+author's own garden exported from the game into `assets/starter-garden.json` (it replaced a sparse
+garden planted by code, which he found lacking in detail), scaled to the island's size.
 The save carries a format version; a save in an older format is converted when it loads
 (`persistence/saveMigration.js`), so renaming a setting never costs the player a garden.
 
@@ -196,7 +199,7 @@ colours of the garden.
   live only here: the author removed their doubles from the toolbar on 21 December.
 - **Controls box** bottom right: paint, turn the camera, zoom.
 - No logo or name on screen while playing (the author, 21 December: the interface stays clean, the
-  game is about playing). The logo and the wordmark are for the loading and start screens.
+  game is about playing). The wordmark is for the start screen; the logo is only the favicon's source.
 - The top bar and the controls box keep plain line icons on purpose: they should read as another
   set than the toolbar's pictures.
 - Every frosted surface (panel, toolbar, top bar, controls box) shares one background, 60 percent
@@ -205,12 +208,23 @@ colours of the garden.
 - **Languages** (D20): English by default, also Polish, German, Spanish and French. Chosen in the
   Settings panel (each language named in itself), applied at once without reloading, remembered in
   the browser and never guessed from the system. Numbers follow the language ("29 %" in French).
+- **Start screen** (D22): the first thing on screen, shown at once while the game still loads, and again
+  from the main menu button. The wordmark in a column on the left (no logo: the author, 21 December),
+  with air under it, then Continue, New island and the five languages. While the game loads, Continue
+  is the loading bar. The island turns slowly behind it (one turn in two minutes; it stands still under
+  reduced motion) and the game's own interface steps aside. Behind the start screen the game draws at
+  half resolution and 30 fps (the blur hides it). New island opens the size dialog, which says what
+  each size means. Escape works as Continue once the game has loaded.
+- **First visit** (the author, 22 December): behind the start screen stands the starter garden, a garden
+  the author painted (`assets/starter-garden.json`), behind a strong blur: a picture of what the game
+  can do, never the player's garden. There is no Continue yet; the way in is New island, where the
+  player picks the size of their first, empty island. From then on the start screen always shows the
+  player's own island behind a light blur, even an empty one.
 - On small screens the panel shrinks and moves above the toolbar (without the picture on top), and
   the controls box hides: the interface gives way, not the island.
 - Every colour, size, radius and the font are tokens in `styles/tokens.css`.
 
-Still to come, in this order: a start screen with a choice of island size and language over a
-live island, and accessibility (full keyboard use including painting,
+Still to come: accessibility (full keyboard use including painting,
 screen reader announcements, reduced motion). Pictures on the tiles wait for artwork from the author; until then the tiles show colours. What
 each picture should show: `docs/model-reference.png`, rendered from the game's models.
 
@@ -233,7 +247,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
 | Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, strict mode); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted, switching languages (Polish, the French percent, the choice surviving a reload) |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, grass not piling up when painted over, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted, switching languages (Polish, the French percent, the choice surviving a reload), the start screen (opened from the main menu button, a language chosen there, half resolution behind it, Escape back to the garden; a first visit with the starter garden behind it, no Continue and Escape doing nothing, the way in through New island; an empty island shown as it is) |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -252,6 +266,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `core/postprocessing.js` |
 | Light shafts | 1 full-screen pass, 25 texture reads per pixel, only while a low sun is in view | shader in `core/postprocessing.js` |
 | Shadow map | 2048 px, updated every other frame | `core/frameLoop.js` |
+| Antialiasing | FXAA, one pass over the finished picture; the scene target is not multisampled (D23) | `core/postprocessing.js` |
 | Per-frame CPU | independent of object count | GPU animation only |
 | Download | about 12 MB assets, textures at most 1024 px | `tools/build_assets.py` |
 
@@ -416,6 +431,30 @@ Kept in `docs/poc/index.html`.
   open-ground drifts and the starter garden scale with the radius. A choice of island shapes is not
   built: it can follow, the outline is one function (`edgeRadius`).
 - Lanterns, fences, benches (needs new models).
+- Performance pass (started 22 December; the author: on the large island grass alone filled the
+  triangle budget, and 6 million triangles ran at 45 to 50 fps). Done: grass keeps a least distance
+  (see Tools); FXAA instead of 4x MSAA (D23). Temporary: a "Performance experiments" section in the
+  developer panel (`PERF_TUNING`: adaptive quality, grass visible, grass shadows, antialiasing,
+  resolution) used for the measurements. Still to do, in this order: grass shadows (measured with
+  MSAA still on, the result was too noisy to judge), cheaper grass geometry (simplified meshes from
+  meshoptimizer, level of detail or per-instance culling), then a triangle budget per island size.
+- Developer panel rebuild (the author, 22 December): with more and more settings the panel is hard
+  to use; he has to scroll a long list and cannot see how a change affects the frame rate. Wanted: a
+  parameter panel for changing values live, joined with an inspector that finds memory leaks, shader
+  problems and a growing number of draw calls. Options, to decide when it is built:
+  - Parameter panel. lil-gui: about 5 KB, the one three.js's own examples use, folders and plain
+    controls; little more. Tweakpane: about 30 KB, folders and tabs, and plugins, among them an FPS
+    graph (Essentials), so a frame-rate graph can sit right next to the slider being moved. Leva:
+    React only, so not usable here without moving the interface to React (D19). Leaning: Tweakpane,
+    for the graph and the tabs; keep `config/tuning.js` as the one source of every value.
+  - Inspector. Needle Inspector (Chrome extension, free; its Pro version adds memory and leak tools,
+    live editing on development servers): scene hierarchy and live property editing of any three.js
+    page, no code in the game. Spector.js (Chrome extension): one frame captured call by call, for
+    draw calls and shaders. Inside the panel itself: counters with a short history (draw calls,
+    triangles, geometries, textures, shader programs, JS memory), so a value that only grows stands
+    out as a leak.
+  - The extensions run in Chrome on the author's machine; the agent can drive them through Claude in
+    Chrome when needed.
 
 ### M4: Custom models (roadmap item)
 
@@ -524,7 +563,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 
 - **Pros:** Nights look the way the game is meant to look without the player finding a setting;
   no fifth control in the Island panel (pillar 1).
-- **Cons:** Costs an HDR multisampled render target plus the blur passes on every frame; weak GPUs
+- **Cons:** Costs an HDR render target (multisampled until D23) plus the blur passes on every frame; weak GPUs
   pay for it for the first few seconds until adaptive quality turns it off; no manual override.
 - **Long term:** If players ask for control, a single "Effects" toggle would have to replace one of
   the four Island controls. Any new custom shader must include the tone mapping chunk (see AGENTS.md).
@@ -632,7 +671,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Pros:** No code rebuilds the world at runtime: every module keeps treating the radius as a
   constant, so nothing can be left over from the old size. Existing saves stay valid as the medium
   island. No fifth control in the Island panel: the dialog replaces the browser's confirm box.
-- **Cons:** Changing size shows the loading screen and the start button again. The paint masks and
+- **Cons:** Changing size loads the page again and shows the start screen once more. The paint masks and
   the terrain grid keep their resolution, so on the large island pond and path edges are about a
   third softer and terrain cells are 22 cm. The triangle budget is the same for every size: the
   large island has 1.8 times the area, so a densely planted one reaches the budget sooner. The
@@ -699,6 +738,50 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   deciding when a release is worth a tag stays a judgement call.
 - **Long term:** a GitHub Action can later build and publish each tag (GitHub Pages, M7) and run the
   type check and smoke test on every pull request.
+
+### D22: The start screen is a native modal dialog over the running game
+
+- **Built** (21 December): `<dialog id="startScreen">` opened with `showModal()` as soon as the code has
+  loaded (before the 12 MB of models) and from the main menu button. The separate loading screen is gone:
+  Continue fills up as the loading bar. The game keeps rendering behind it while OrbitControls'
+  `autoRotate` turns the camera.
+- **Chosen by the author** (21 December) for the background, from three options each: a live 3D island
+  rather than a pre-rendered picture, for new and returning players alike; economy rendering behind it
+  (half resolution, 30 fps; `setEconomy()` in `core/quality.js`, the frame skip in `core/frameLoop.js`,
+  adaptive quality paused meanwhile); the start screen at once instead of a loading screen first. On
+  22 December: the starter garden is only the background of a first visit, whose way in is New island
+  (so it never counts against the player's triangle budget and its island size does not matter); after
+  that the player's own island, even an empty one.
+- **Pros:** The browser makes the game inert, keeps focus inside, gives Escape and returns focus, so
+  there is no hand-written focus trap (Modern Web Guidance, "dialog"). The island behind it is real, with
+  wind and the slow orbit. Economy mode draws a quarter of the pixels half as often: roughly an eighth of
+  the GPU work of playing. The language can be chosen while the game loads. The starter garden is never
+  saved and never in the undo history.
+- **Cons:** Still a running 3D scene: a pre-rendered picture (about 50 KB, GPU idle) would be lighter,
+  and would show before the models load; now the screen shows a plain gradient until they have. The
+  blur costs a full-screen backdrop filter per frame. Escape gives the page no user activation, so after
+  it the sound starts with the first click in the game. The camera keeps the angle it turned to. Picking
+  another island size here loads the page again and shows the start screen once more (D18).
+- **Long term:** Idea from the author: if performance allows, the start screen could show the island at
+  the real time of day and season (more immersion). Garden slots (several saved gardens, M5) fit as more
+  buttons in the same column. If weak GPUs struggle, the picture option replaces the reference garden
+  without touching the rest.
+
+### D23: FXAA instead of 4x multisampling
+
+- **Measured by the author** (22 December), a densely planted large island, adaptive quality off: no
+  antialiasing 60 fps, FXAA 60, MSAA 2x 50 to 56, MSAA 4x (the old default) 40 to 60. Hiding the grass
+  gave 60 and half the resolution about 50: the cost was in pixels, and 4x MSAA multiplied the cost of
+  every grass pixel in a half-float target.
+- **Built:** the scene target has no multisampling; `fxaa` (three.js's FXAAShader, vendored from the
+  same r170) runs after the output pass. When adaptive quality turns bloom off, the composer is
+  skipped and the canvas's own antialiasing takes over.
+- **Pros:** the frame rate of no antialiasing at the price of one cheap pass; a quarter of the memory
+  and bandwidth of the scene target.
+- **Cons:** FXAA guesses edges from the finished picture: thin blades can shimmer a little in motion
+  and the picture is a touch softer. Not judged by eye in motion yet.
+- **Long term:** if the softness bothers, SMAA (three.js addon, three passes) is the next step up;
+  MSAA 2x stays one constant away.
 
 ### Open decisions for the developer
 

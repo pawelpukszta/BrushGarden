@@ -108,6 +108,23 @@ export const GLOW_TUNING = {
 };
 export const GLOW = defaultsOf(GLOW_TUNING);
 
+// Performance experiments (22 December): switches to find out what limits the frame rate on a real GPU, read in
+// core/quality.js. shortcut: developer-panel switches only; remove them or turn the winners into settings after the performance pass.
+export const PERF_TUNING = {
+  adaptive: [1, 0, 1, 'Adaptive quality (0 = off). Turn it off while measuring, or it lowers the resolution and drops effects as FPS falls and hides the real cost.'],
+  grass: [1, 0, 1, 'Draw the grass (0 = hidden). The FPS gained is what the grass costs.'],
+  grassShadows: [1, 0, 1, 'Grass receives the soft shadows of trees and rocks (0 = no shadow lookups on grass pixels).'],
+  antialias: [1, 0, 3, 'Antialiasing: 0 = none, 1 = FXAA (the default since 22 December: one cheap pass over the finished picture), 2 = MSAA 2x, 3 = MSAA 4x (the old default). MSAA multiplies the cost of every grass pixel.'],
+  resolution: [1, 0.25, 1, 'Render resolution. If FPS rises a lot as this falls, pixels cost more than triangles.'],
+};
+export const PERF = defaultsOf(PERF_TUNING);
+
+// Grass brush (brushes/grass.js): clumps keep a distance, so painting over grass again does not stack more on it.
+export const GRASS_TUNING = {
+  spacing: [0.15, 0.08, 0.5, 'Least distance between two grass clumps at Density 100 percent (it grows as Density falls). Painting over grass adds clumps only where there is room, so grass costs the same triangles however often it is painted. Lower = thicker grass, more triangles.'],
+};
+export const GRASS = defaultsOf(GRASS_TUNING);
+
 // Tracks in snow (world/effects/pointerTrail.js): while there is snow on the ground the cursor presses a track into it.
 export const SNOW_TUNING = {
   width: [1, 0.2, 1, 'Track width as a fraction of the pointer trail radius.'],
