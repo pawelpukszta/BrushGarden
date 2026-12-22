@@ -4,7 +4,8 @@
 // Hover a row (desktop) to read what it measures or does.
 import { Pane } from 'tweakpane';
 import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
-import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES } from '../config/island.js';
+import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
+import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
@@ -12,6 +13,19 @@ const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleS
 const jsHeap = () => /** @type {any} */ (performance).memory; // Chrome and Edge only, not in the standard types
 const REFRESH_SECONDS = 0.5; // the counters show averages over this long and keep one sample per refresh
 const HISTORY = 120;         // samples per counter graph: one minute
+const REPORT_SAMPLES = 10;   // the copied report averages the last 5 seconds
+const ISLAND_SIZE_NAMES = ['small', 'medium', 'large'];
+const ANTIALIAS_NAMES = ['none', 'FXAA', 'MSAA 2x', 'MSAA 4x'];
+/** @param {Record<string, number>} table @param {number} value */
+const nameOf = (table, value) => (Object.keys(table).find((key) => table[key] === value) ?? String(value)).toLowerCase();
+const average = (/** @type {number[]} */ values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** Copy a text, saying on the button whether it worked; where the clipboard is blocked, print it to the console. @param {import('tweakpane').ButtonApi} button @param {string} text */
+const copyWithFeedback = (button, text) => {
+  const idleTitle = button.title;
+  navigator.clipboard.writeText(text).then(() => { button.title = 'Copied'; }, () => { console.log(text); button.title = 'Blocked: printed to the console'; });
+  setTimeout(() => { button.title = idleTitle; }, 2000);
+};
 
 /**
  * A bold readout added after the text of a Tweakpane label or title, so the number stands out from its name.
@@ -40,13 +54,17 @@ const niceCeiling = (value) => {
  * @param {import('../world/sky/lights.js').PlacedLights} game.lights
  * @param {import('../world/effects/waterfalls.js').Waterfalls} game.waterfalls
  * @param {() => { pixelRatio: number, bloom: boolean, tiltShift: boolean, lightShafts: boolean }} game.quality what adaptive quality has left switched on
+ * @param {import('../types').Environment} game.environment the atmosphere the player has set
+ * @param {import('three/addons/controls/OrbitControls.js').OrbitControls} game.controls the camera, for its distance in the report
  */
-export function createDevPanel({ renderer, garden, sky, lights, waterfalls, quality }) {
+export function createDevPanel({ renderer, garden, sky, lights, waterfalls, quality, environment, controls }) {
   const info = renderer.info;
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
   const gpuTimer = createGpuTimer(/** @type {WebGL2RenderingContext} */ (renderer.getContext()));
   let frameCount = 0, elapsed = 0, worstFrame = 0; // since the counters were last refreshed
   let fps = 0, frameMs = 0, worstFrameMs = 0, gpuMs = NaN; // what the counters show
+  /** @type {{ fps: number, frameMs: number, worstFrameMs: number, gpuMs: number }[]} */
+  const recent = []; // the last REPORT_SAMPLES readings, for the copied report
 
   const panel = document.createElement('aside');
   panel.id = 'dev';
@@ -100,6 +118,34 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
     return { sample, binding, graphProps, readout };
   });
 
+  const glContext = renderer.getContext();
+  const rendererInfo = glContext.getExtension('WEBGL_debug_renderer_info');
+  const gpuName = String(glContext.getParameter(rendererInfo ? rendererInfo.UNMASKED_RENDERER_WEBGL : glContext.RENDERER));
+
+  /** Everything that moves the frame rate, with the measurements of the last 5 seconds: one text to paste into a chat or an issue. */
+  const measurementReport = () => {
+    if (!recent.length) return 'Brush Garden: no measurements yet, the first arrive half a second after start.';
+    const effects = quality();
+    const onOff = (/** @type {boolean | number} */ on) => (on ? 'on' : 'off');
+    const gpuReadings = recent.map((reading) => reading.gpuMs).filter((ms) => !Number.isNaN(ms));
+    const heap = jsHeap();
+    return [
+      `Brush Garden measurement, ${new Date().toLocaleString('en-GB')}, average of the last ${(recent.length * REFRESH_SECONDS).toFixed(1)} s`,
+      `Measured: ${average(recent.map((reading) => reading.fps)).toFixed(1)} FPS, frame ${average(recent.map((reading) => reading.frameMs)).toFixed(1)} ms (worst ${Math.max(...recent.map((reading) => reading.worstFrameMs)).toFixed(1)}), GPU ${gpuReadings.length ? `${average(gpuReadings).toFixed(1)} ms` : (gpuTimer.supported ? 'no reading yet' : 'not available in this browser')}`,
+      `Per frame: ${formatCount(info.render.calls)} draw calls, ${formatCount(info.render.triangles)} triangles drawn (shadow casters count twice)`,
+      `Memory: ${info.memory.geometries} geometries, ${info.memory.textures} textures, ${info.programs?.length ?? 0} shader programs, JS heap ${heap ? `${(heap.usedJSHeapSize / 1048576).toFixed(0)} MB` : 'not available'}`,
+      `Garden: ${ISLAND_SIZE_NAMES[ISLAND_SIZE]} island (radius ${ISLAND_RADIUS}), painted triangles ${formatCount(garden.triangles)} / ${formatCount(TRIANGLE_BUDGET)} (${(garden.triangles / TRIANGLE_BUDGET * 100).toFixed(0)}%), ${formatCount(garden.all().length)} objects in ${Object.keys(garden.pools).length} pools, ${lights.glows.length} glows, ${lights.fireflies.length} fireflies, ${waterfalls.count} waterfalls`,
+      `Screen: canvas ${renderer.domElement.width} x ${renderer.domElement.height}, pixel ratio ${effects.pixelRatio.toFixed(2)}, camera ${controls.getDistance().toFixed(1)} units from the centre`,
+      `Effects: tilt-shift ${onOff(effects.tiltShift)}, bloom ${onOff(effects.bloom)}, shadows ${onOff(sky.sun.castShadow)}, light shafts ${onOff(effects.lightShafts)}`,
+      `Experiments: adaptive ${onOff(PERF.adaptive > 0.5)}, grass ${onOff(PERF.grass > 0.5)}, grass shadows ${onOff(PERF.grassShadows > 0.5)}, antialias ${ANTIALIAS_NAMES[Math.round(PERF.antialias)] ?? PERF.antialias}, resolution ${PERF.resolution}, grass spacing ${GRASS.spacing}`,
+      `Scene: ${nameOf(SEASON, environment.season)}, weather ${nameOf(WEATHER_TYPE, environment.weather)} (in effect: ${nameOf(WEATHER_TYPE, sky.weather)} ${sky.weatherStrength.toFixed(2)}), ${environment.time.toFixed(1)} h, wind ${environment.wind.toFixed(2)}`,
+      `GPU: ${gpuName}`,
+    ].join('\n');
+  };
+  const reportButton = measurePane.addButton({ title: 'Copy measurements and settings' });
+  reportButton.element.title = 'Copies the last 5 seconds of measurements with everything that changes the frame rate. Hold the camera still for 5 seconds first.';
+  reportButton.on('click', () => copyWithFeedback(reportButton, measurementReport()));
+
   // --- tuning and status: one tab per area, under the measurements
   const settingsPane = new Pane({ container: tabsBox, title: 'Tuning' }); // a title makes it collapsible: phones have no backquote key
   const tabs = settingsPane.addTab({ pages: [{ title: 'Performance' }, { title: 'Effects' }, { title: 'Wind' }, { title: 'Weather' }, { title: 'Grass' }] });
@@ -131,11 +177,7 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       localStorage.removeItem(storageKey);
     });
     const copyButton = folder.addButton({ title: 'Copy values as JSON' });
-    copyButton.on('click', () => {
-      const json = JSON.stringify(values);
-      navigator.clipboard.writeText(json).then(() => { copyButton.title = 'Copied'; }, () => { console.log(title, json); copyButton.title = 'Blocked: printed to the console'; });
-      setTimeout(() => { copyButton.title = 'Copy values as JSON'; }, 2000);
-    });
+    copyButton.on('click', () => copyWithFeedback(copyButton, JSON.stringify(values)));
   };
   addTuningSection(performancePage, 'Performance experiments', 'brush-garden-perf-3', PERF_TUNING, PERF, true);
   addTuningSection(effectsPage, 'Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT, true);
@@ -209,6 +251,8 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       fps = frameCount / elapsed; frameMs = elapsed / frameCount * 1000; worstFrameMs = worstFrame * 1000;
       const measuredGpuMs = gpuTimer.takeAverageMs();
       if (!Number.isNaN(measuredGpuMs)) gpuMs = measuredGpuMs; // no query finished this time: keep the last value
+      recent.push({ fps, frameMs, worstFrameMs, gpuMs: measuredGpuMs });
+      if (recent.length > REPORT_SAMPLES) recent.shift();
       frameCount = elapsed = worstFrame = 0;
       if (!panel.hidden) refresh();
     },
