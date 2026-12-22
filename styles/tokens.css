@@ -60,6 +60,7 @@
   --colour-close: #e5484d;                     /* the close button of the tool panel */
   --colour-close-hover: #c9353a;
   --colour-backdrop: rgba(30, 24, 80, 0.5);    /* dims the game behind a dialog */
+  --colour-start-shade: rgba(30, 24, 80, 0.55); /* darkens the left of the screen behind the start screen, fading out towards the island */
 
   /* --- shapes */
   --radius-panel: 22px;
@@ -80,6 +81,10 @@
   --tile-size: 54px;
   --close-size: 34px;                          /* the close button, which sits over the panel's top right corner */
   --bar-button-size: 52px;                     /* the buttons in the top bar */
+  --start-width: 424px;                        /* the column of the start screen (logo, name, menu), its margin for shadows included */
+  --start-gap: clamp(24px, 9vh, 110px);       /* the air between the game's name and the menu under it */
+  --start-blur-own: 2px;                       /* the player's own garden behind the start screen */
+  --start-blur-reference: 10px;                /* the starter garden standing in for a player who has none yet */
 
   /* --- motion */
   --motion-quick: 0.15s;

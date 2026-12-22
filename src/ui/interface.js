@@ -1,6 +1,5 @@
 // Connects the interface to the game: what happens when a tool is picked, a control moves or a button is pressed.
 import { settingsEditedBy, environment, editing } from '../core/state.js';
-import { elementById } from '../core/dom.js';
 import { audio } from '../audio/gardenAudio.js';
 import { undo } from '../editing/undo.js';
 import { scheduleSave } from '../persistence/save.js';
@@ -11,6 +10,7 @@ import { initToolPanel } from './toolPanel.js';
 import { openNewIslandDialog } from './newIslandDialog.js';
 import { takePhoto } from './photo.js';
 import { initShortcuts } from './shortcuts.js';
+import { openStartScreen } from './startScreen.js';
 
 export function initInterface() {
   initToolPanel({
@@ -31,7 +31,7 @@ export function initInterface() {
     onDayNight: toggleDayNight,
     onPhoto: takePhoto,
     onSettings: () => toggleSettingsTool('menu'),
-    onMainMenu: () => elementById('intro').classList.remove('gone'), // shortcut: the loading screen doubles as the main menu until the start screen is built
+    onMainMenu: openStartScreen,
   });
   initShortcuts();
   selectTool('grass');

@@ -1,24 +1,49 @@
-// First visit: a small ready-made garden so the island never starts empty.
-import * as THREE from 'three';
-import { ISLAND_SCALE } from '../config/island.js';
-import { randomBetween } from '../core/random.js';
+// The starter garden: what a player who has never played sees, blurred, behind the start screen (ui/startScreen.js).
+// It is only a picture of what the game can do; the player's own first island starts empty. It is a garden the author
+// painted in the game and exported (assets/starter-garden.json, see docs/STRUCTURE.md), so replacing it needs no code.
+import { ISLAND_SIZES, MASK_HALF, MASK_MARGIN, MASK_RES } from '../config/island.js';
+import { inside } from '../world/island/outline.js';
 import { world } from '../world/world.js';
-import { BRUSHES } from '../brushes/index.js';
+import { upgradeSave } from './saveMigration.js';
+import { restoreGarden } from './save.js';
 
+const FILE = './assets/starter-garden.json';
+/** The garden without its paint masks, positions already fitted to this island. @type {import('../types').SavedGarden | null} */
+let starter = null;
+/** The masks decoded up front: drawing a PNG data URL waits for the image, which would make planting asynchronous. */
+const masks = { dirt: /** @type {ImageData | null} */ (null), water: /** @type {ImageData | null} */ (null) };
+
+/** Fetch and prepare the starter garden. Call once, while the models load. */
+export async function loadStarterGarden() {
+  /** @type {{ size: number, garden: any }} the island size it was painted on (an index into ISLAND_SIZES) and the save */
+  const file = await (await fetch(FILE)).json();
+  const saved = upgradeSave(file.garden);
+  if (!saved) throw new Error(`${FILE}: not a save this version of the game can read`);
+  // Painted on an island of another size: the masks and the terrain grid stretch with the island by themselves (they
+  // span the whole mask area), so positions are scaled by the same ratio, and whatever lands past the rim is left out.
+  const scale = MASK_HALF / (ISLAND_SIZES[file.size] + MASK_MARGIN);
+  /** @template {{ x: number, z: number }} T @param {T[] | undefined} points */
+  const fit = (points) => (points ?? []).map((point) => ({ ...point, x: point.x * scale, z: point.z * scale })).filter((point) => inside(point.x, point.z));
+  const items = Object.fromEntries(Object.entries(saved.items).map(([model, rows]) => [model,
+    rows.map(([x, z, ...rest]) => [x * scale, z * scale, ...rest]).filter(([x, z]) => inside(x, z))]));
+  [masks.dirt, masks.water] = await Promise.all([saved.dirt, saved.water].map((url) => (url ? decode(url) : null)));
+  starter = { ...saved, items, fireflies: fit(saved.fireflies), glows: fit(saved.glows), dirt: undefined, water: undefined };
+}
+
+/** @param {string} url a PNG data URL of a paint mask */
+async function decode(url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const context = /** @type {CanvasRenderingContext2D} */ (Object.assign(document.createElement('canvas'), { width: MASK_RES, height: MASK_RES }).getContext('2d'));
+  context.drawImage(image, 0, 0, MASK_RES, MASK_RES);
+  return context.getImageData(0, 0, MASK_RES, MASK_RES);
+}
+
+/** Plant the starter garden on the island, at once. Not saved and not in the undo history. */
 export function plantStarterGarden() {
-  /** @param {number} x @param {number} z */
-  const at = (x, z) => new THREE.Vector3(x * ISLAND_SCALE, 0, z * ISLAND_SCALE); // laid out for the medium island
-  const pond = Array.from({ length: 16 }, (_, i) => at(-1.6 + Math.cos(i * 0.3927) * 2.1, 1.4 + Math.sin(i * 0.3927) * 1.3));
-  world.island.water.fillPolygon(pond);
-  pond.forEach((point, i) => { if (i > 6) BRUSHES.rock.step(point, { size: 1 }); });
-  for (let i = 0; i < 120 * ISLAND_SCALE * ISLAND_SCALE; i++) {
-    const angle = randomBetween(0, 6.283), distance = randomBetween(0, 8);
-    BRUSHES.grass.step(at(Math.cos(angle) * distance, Math.sin(angle) * distance), { size: 1.3, length: Math.random(), density: 1, kind: +(Math.random() < 0.3) });
-  }
-  BRUSHES.tree.step(at(0.9, -2.3), { size: 1.3, kind: 1, leafColour: 2, fullness: 0.9 });
-  BRUSHES.tree.step(at(-3.9, -2.6), { size: 1.0, kind: 0, leafColour: 1, fullness: 0.85 });
-  for (const [x, z] of [[-3.2, 3.2], [0.6, 2.9], [-0.4, 3.3]]) BRUSHES.flower.step(at(x, z), { size: 0.7, flowerSize: 1, colour: 0 });
-  for (const [x, z] of [[4.5, 1.5], [5.2, -2], [-5.5, 0.5]]) BRUSHES.plant.step(at(x, z), { size: 1.1, kind: 0 });
-  BRUSHES.flower.step(at(3.5, 3), { size: 1, flowerSize: 0.9, colour: 2 });
-  for (let i = 0; i < 12; i++) BRUSHES.fireflies.step(at(randomBetween(-5, 5), randomBetween(-4, 4)), { size: 1.5, fireflySize: 1, brightness: 1 });
+  if (!starter) return;
+  restoreGarden(structuredClone(starter)); // a copy: the lights' arrays become the player's own and must not change the original
+  if (masks.dirt) world.island.dirt.restore(masks.dirt);
+  if (masks.water) world.island.water.restore(masks.water);
 }

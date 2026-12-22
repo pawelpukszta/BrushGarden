@@ -5,10 +5,14 @@ import { history } from '../editing/undo.js';
 import { scheduleSave, saveEmptyIslandOfSize } from '../persistence/save.js';
 import { showToast } from './toast.js';
 import { text } from '../i18n/language.js';
+import { setPageText } from './pageText.js';
 
 const dialog = /** @type {HTMLDialogElement} */ (document.getElementById('newIsland'));
 
-export function openNewIslandDialog() {
+/** @param {boolean} [firstIsland] a player who has never played: no garden to lose, so the dialog only asks for a size */
+export function openNewIslandDialog(firstIsland = false) {
+  setPageText(/** @type {HTMLElement} */ (dialog.querySelector('p')), firstIsland ? 'page.firstIslandQuestion' : 'page.newIslandQuestion');
+  setPageText(/** @type {HTMLElement} */ (dialog.querySelector('[value=""]')), firstIsland ? 'page.back' : 'page.keepGarden');
   dialog.returnValue = '';
   for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (dialog.querySelectorAll('[value]'))) button.classList.toggle('on', button.value === String(ISLAND_SIZE));
   dialog.showModal();
@@ -28,7 +32,7 @@ function clearIsland() {
 }
 
 dialog.addEventListener('close', () => {
-  if (dialog.returnValue === '') return; // Escape or "Keep my garden"
+  if (dialog.returnValue === '') return; // Escape, "Keep my garden" or "Back"
   if (+dialog.returnValue === ISLAND_SIZE) return clearIsland();
   // another size: the island is built at load (config/island.js), so store the size with an empty garden and load again
   try {

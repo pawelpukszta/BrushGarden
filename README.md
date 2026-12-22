@@ -80,7 +80,7 @@ src/
 assets/models/        optimized .glb models and shared .webp textures
 assets/icons/         toolbar icons, one PNG per tool id
 assets/fonts/         Nunito, the interface font
-assets/logo.png, wordmark.png, favicon.png   logo and wordmark (loading screen), favicon
+assets/logo.png, wordmark.png, favicon.png   logo (source of the favicon), wordmark (start screen), favicon
 vendor/three/         three.js r170 (only the files the game imports)
 tools/
   build_assets.py     converts the raw model pack into assets/models

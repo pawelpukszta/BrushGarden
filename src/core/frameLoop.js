@@ -1,9 +1,9 @@
 // The frame loop: everything that happens once per frame, in order.
 import { WEATHER_TYPE } from '../config/tools.js';
-import { TRAIL, WIND } from '../config/tuning.js';
+import { TRAIL, WIND, PERF } from '../config/tuning.js';
 import { renderer, controls } from './renderer.js';
 import { updatePostprocessing, renderFrame } from './postprocessing.js';
-import { adaptQuality } from './quality.js';
+import { adaptQuality, applyPerformanceExperiments, economy } from './quality.js';
 import { environment, editing } from './state.js';
 import { world } from '../world/world.js';
 import { sharedUniforms } from '../world/garden/foliageMaterial.js';
@@ -19,6 +19,7 @@ import { refreshToolPanel } from '../ui/toolPanel.js';
 export const frameTimer = { begin() {}, end() {} };
 
 const MAX_FRAME_SECONDS = 0.1; // a longer gap (tab in the background) is treated as this much time
+const ECONOMY_FRAME_MS = 1000 / 30 - 2; // 30 fps in economy mode; the 2 ms let a 60 Hz display draw exactly every other frame
 let lastFrameTime = performance.now(), frameNumber = 0;
 
 /** Pointer trail: feed the lean field (effects/pointerTrail.js) with the cursor position and its smoothed speed. */
@@ -38,6 +39,7 @@ function feedPointerTrail(dt) {
 
 /** One frame. @param {number} now a timestamp in milliseconds, as requestAnimationFrame gives it */
 export function frame(now) {
+  if (economy.on && now - lastFrameTime < ECONOMY_FRAME_MS) return;
   const { sky, lights, particles, waterfalls, snowdrifts } = world;
   const frameSeconds = (now - lastFrameTime) / 1000, dt = Math.min(frameSeconds, MAX_FRAME_SECONDS);
   lastFrameTime = now;
@@ -45,7 +47,7 @@ export function frame(now) {
   sharedUniforms.uTime.value += dt;
 
   const gliding = updateTimeGlide(dt);
-  controls.update();
+  controls.update(dt); // with the time step the start screen's slow orbit keeps its speed at any frame rate
   sky.update(dt);
   lights.update(dt, sky.night);
   sharedUniforms.uGust.value.set(WIND.gust, WIND.size, WIND.stretch, WIND.sway);
@@ -65,5 +67,6 @@ export function frame(now) {
   renderer.shadowMap.needsUpdate = frameNumber++ % 2 === 0;
   renderFrame();
   frameTimer.end(frameSeconds);
-  if (frameSeconds < MAX_FRAME_SECONDS && !document.hidden) adaptQuality(frameSeconds);
+  applyPerformanceExperiments();
+  if (frameSeconds < MAX_FRAME_SECONDS && !document.hidden && !economy.on && PERF.adaptive > 0.5) adaptQuality(frameSeconds); // 30 fps on purpose is not slow
 }

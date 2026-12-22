@@ -84,18 +84,32 @@ input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius
 #newIsland { max-width: min(380px, 90vw); padding: 20px; color: var(--colour-text); }
 #newIsland::backdrop { background: var(--colour-backdrop); }
 #newIsland p { margin: 0 0 14px; }
-#newIsland .sizes { display: flex; gap: 8px; margin-bottom: 8px; }
+#newIsland .sizes { display: grid; gap: 8px; margin-bottom: 8px; }
+#newIsland .sizes button { display: grid; gap: 2px; text-align: start; }
+#newIsland .sizes span { color: var(--colour-text-dim); font-size: var(--text-size-small); }
 #newIsland .on { outline: 2px solid var(--colour-accent); }
+/* MANDATORY with a modal dialog: scrolling over it must not scroll the page behind */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+
+/* --- start screen: a column on the left, so the island turning behind it stays in view */
+#startScreen { margin: auto auto auto calc(var(--space) * 2); inline-size: min(var(--start-width), 100vw); max-block-size: 100dvh; padding: calc(var(--space) * 2); /* room for the shadows: a modal dialog clips what overflows it */ border: 0; background: none; color: var(--colour-text); }
+#startScreen[open] { display: grid; justify-items: center; gap: 6px; }
+#startScreen::backdrop { background: linear-gradient(to right, var(--colour-start-shade), transparent 60%); backdrop-filter: blur(var(--start-blur-own)); }
+#startScreen[data-background=reference]::backdrop { backdrop-filter: blur(var(--start-blur-reference)); } /* someone else's garden: a hint, not a picture */
+#startScreen h1 { margin: 0; }
+#startScreen h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(var(--shadow-raised)); }
+#startScreen .menu { display: grid; gap: 10px; inline-size: 100%; margin-top: var(--start-gap); padding: 18px; }
+#startScreen .row { margin-top: 4px; }
 
 /* --- loading screen */
 #intro { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: radial-gradient(circle at 50% 40%, #8f8bf0, #4a45a8); transition: opacity 0.8s; }
-#intro h1 { margin: 0; }
-#intro img { max-width: 70vw; height: auto; }
-#intro h1 img { width: min(420px, 70vw); }
-#bar { width: 240px; height: 10px; border-radius: var(--radius-pill); background: var(--colour-control); overflow: hidden; }
-#progress { width: 0; height: 100%; background: var(--colour-slider); transition: width 0.2s; }
-#start { margin-top: 8px; padding: 12px 28px; font-size: 19px; font-weight: var(--text-weight-strong); color: #2a2560; background: var(--colour-accent); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-raised); cursor: pointer; }
-#start:disabled { max-width: min(560px, 90vw); background: var(--colour-control); color: var(--colour-text-dim); box-shadow: none; cursor: default; }
+#loadStatus { margin: 8px 0 0; max-width: min(560px, 90vw); color: var(--colour-text-dim); font-size: 17px; }
+/* the main way in: Continue, or New island for a player who has never played (Continue is hidden then) */
+#start, #startScreen .menu:has(> form[hidden]) #newIslandButton { width: 100%; padding: 12px 28px; font-size: 19px; font-weight: var(--text-weight-strong); color: #2a2560; background: var(--colour-accent); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow-raised); cursor: pointer; }
+/* while the game loads, Continue is the loading bar: --progress is set by ui/startScreen.js */
+#start:disabled { background: linear-gradient(to right, var(--colour-slider) var(--progress, 0%), var(--colour-control) var(--progress, 0%)); color: var(--colour-text); box-shadow: none; cursor: progress; }
+#newIslandButton:disabled { color: var(--colour-text-dim); cursor: progress; }
 
 /* --- small screens: the interface shrinks, the island keeps its room */
 @media (max-width: 900px) {
@@ -103,4 +117,8 @@ input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius
   #panel { top: auto; bottom: calc(var(--space) + var(--tool-size) + 36px); translate: none; width: min(var(--panel-width), calc(100vw - 2 * var(--space))); max-height: 38dvh; overflow-y: auto; }
   #panel .icon { display: none; } /* no room for it to stand above a panel that sits right over the toolbar */
   #panel .close { top: 8px; right: 8px; } /* this panel scrolls, which would clip a button that sticks out */
+  #startScreen { margin: auto; }
+  #startScreen::backdrop { background: var(--colour-start-shade); } /* centred over the island, the whole screen is shaded */
 }
+/* the game's own interface steps aside while the start screen is open: only the island stays behind it */
+body:has(#startScreen[open]) :is(#toolbar, #panel, #topbar, #controls) { visibility: hidden; }

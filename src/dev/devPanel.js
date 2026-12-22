@@ -2,7 +2,7 @@
 // It also hosts live tuning sliders for effects that need a human eye (config/tuning.js).
 // Hidden by default. Toggle with the ` (backquote) key, or open the game with ?dev.
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES } from '../config/island.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING } from '../config/tuning.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
 const jsHeap = () => /** @type {any} */ (performance).memory; // Chrome and Edge only, not in the standard types
@@ -101,6 +101,8 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
   addTuningSection('Living weather', 'brush-garden-weather-1', WEATHER_TUNING, WEATHER);
   addTuningSection('Thunderstorm', 'brush-garden-storm-1', STORM_TUNING, STORM);
   addTuningSection('Glow light', 'brush-garden-glow-1', GLOW_TUNING, GLOW);
+  addTuningSection('Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS);
+  addTuningSection('Performance experiments', 'brush-garden-perf-3', PERF_TUNING, PERF);
   addTuningSection('Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
   addTuningSection('Frozen waterfall', 'brush-garden-ice-1', ICE_TUNING, ICE);
 
