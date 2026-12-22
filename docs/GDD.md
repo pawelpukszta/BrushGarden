@@ -446,12 +446,16 @@ Kept in `docs/poc/index.html`.
   `vendor/tweakpane/`). Tweakpane 4.0.5 with Essentials 0.2.1, vendored and mapped in the import map.
   On top, always visible: the Essentials FPS graph, then one-minute graphs (one sample every half
   second) of frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS
-  memory, the current value in each label; a graph's top only rises, so a past peak stays visible.
+  memory, the current value in bold under each name; a graph's top only rises, so a past peak stays visible.
+  The frame rate also stands in the panel's title. At the author's request (22 December, after
+  v0.3.2): the game's colours (Tweakpane's theme mapped to `styles/tokens.css`), every number in bold
+  white, sliders like the game's (teal fill, round white knob), and 0 / 1 values as on / off switches
+  (a step of 1 over a 0 to 1 range; the game still reads 0 or 1).
   Under it, tabs: Performance (the experiments, then the state of the garden and renderer), Effects,
   Wind, Weather, Grass; the first section of each tab starts open, only the tabs scroll. Every row
   explains itself on hover (desktop only; there is no hover on touch screens). Values are stored
   under the same keys as before, so tuned values survive the change; "Copy values as JSON" replaces
-  the old JSON box. Switches have a step of 1 (a fifth, optional field in a `*_TUNING` entry). Both
+  the old JSON box. Switches and choices have a step of 1 (a fifth, optional field in a `*_TUNING` entry). Both
   panes collapse by their title, which is how to make room on a phone. Not built: Needle Inspector and
   Spector.js (Chrome extensions, nothing in the game) and the A/B button (not chosen). Known limit:
   the graphs' range is set through Tweakpane internals (marked shortcut in the code), to recheck when
