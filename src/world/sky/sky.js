@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ISLAND_RADIUS, MASK_HALF } from '../../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../../config/tools.js';
 import { COLOURS, WEATHER, STORM, FIREFLY } from '../../config/tuning.js';
+import { camera } from '../../core/renderer.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 
 const PRECIPITATION_BOX = 2 * MASK_HALF + 4; // rain and snow fall in a box this wide, a little wider than the island
@@ -118,9 +119,9 @@ export class Sky {
     this.precipitationMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { uTime: sharedUniforms.uTime, uWind: sharedUniforms.uWind, uWindDir: sharedUniforms.uWindDir, uFall: { value: 1 }, uSize: { value: 1 },
-        uStreak: { value: 0 }, uCol: { value: colour(0xffffff) }, uAlpha: { value: 0.8 }, uScale: { value: 500 } },
+        uStreak: { value: 0 }, uSpread: { value: 1 }, uCol: { value: colour(0xffffff) }, uAlpha: { value: 0.8 }, uScale: { value: 500 } },
       vertexShader: /* glsl */ `
-        uniform float uTime, uWind, uFall, uSize, uScale, uStreak; uniform vec2 uWindDir; attribute float aSeed; varying float vS;
+        uniform float uTime, uWind, uFall, uSize, uScale, uStreak, uSpread; uniform vec2 uWindDir; attribute float aSeed; varying float vS;
         void main() {
           vec3 p = position; vS = aSeed;
           float fallen = uTime * uFall * (0.7 + 0.6 * aSeed);
@@ -129,8 +130,9 @@ export class Sky {
           p.xz += uWindDir * uWind * lean * (12.0 - p.y) * 0.35
                 + (1.0 - uStreak) * vec2(sin(uTime * 0.9 + aSeed * 40.0), cos(uTime * 0.7 + aSeed * 23.0)) * 0.5;
           p.xz = mod(p.xz + ${(PRECIPITATION_BOX / 2).toFixed(1)}, ${PRECIPITATION_BOX.toFixed(1)}) - ${(PRECIPITATION_BOX / 2).toFixed(1)};
+          p = vec3(p.x, p.y - 4.0, p.z) * uSpread + vec3(0.0, 4.0, 0.0); // the box grows with the camera's distance, so from afar it rains in the whole sky, not in a box
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = uSize * (0.6 + 0.8 * aSeed) * uScale / -mv.z;
+          gl_PointSize = uSize * uSpread * (0.6 + 0.8 * aSeed) * uScale / -mv.z;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
@@ -183,7 +185,7 @@ export class Sky {
     this.sun.position.copy(lightDirection).multiplyScalar(35);
 
     // --- weather
-    this.updateWeatherInEffect(dt);
+    this.updateWeatherInEffect(dt, snap);
     const weather = this.weather, strength = this.weatherStrength;
     const raining = weather === WEATHER_TYPE.RAIN, snowing = weather === WEATHER_TYPE.SNOW;
     const daylight = raining ? 1 - 0.6 * strength : weather ? 1 - 0.35 * strength : 1; // clouds dim the light
@@ -255,21 +257,29 @@ export class Sky {
       if (weather === WEATHER_TYPE.MIST) count *= 0.5;
     }
     this.precipitation.geometry.setDrawRange(0, count | 0);
+    falling.uSpread.value = 1 + WEATHER.far * Math.max(0, camera.position.length() / (PRECIPITATION_BOX * 0.6) - 1); // at 0.6 of its width away the box still fills the view
   }
 
-  /** Work out the weather in effect: the player's choice, or what the living weather has arrived at. @param {number} dt */
-  updateWeatherInEffect(dt) {
+  /**
+   * Work out the weather in effect: the player's choice, or what the living weather has arrived at. It never jumps
+   * (the author: real weather does not): what is there dies down first, then the next kind builds up.
+   * @param {number} dt @param {boolean} snap jump to the wanted weather at once
+   */
+  updateWeatherInEffect(dt, snap) {
     const environment = this.environment;
-    this.weather = environment.weather;
-    this.weatherStrength = environment.weather ? environment.intensity : 0;
-    if (environment.weather !== WEATHER_TYPE.CHANGING) return;
-    // one slowly drifting "humidity" value: high = rain (snow in winter), low = mist, in between = clear.
-    // Each spell ramps up from zero, so nothing pops; the Intensity slider caps how rough it gets.
-    const clock = this.weatherClock += dt * WEATHER.pace;
-    const humidity = 0.5 + 0.5 * (0.5 * Math.sin(clock / 31) + 0.3 * Math.sin(clock / 17 + 1.3) + 0.2 * Math.sin(clock / 7.3 + 4));
-    const wet = clamp((humidity - 1 + WEATHER.wet) / 0.2, 0, 1), misty = clamp((WEATHER.mist - humidity) / 0.1, 0, 1);
-    this.weather = wet ? (environment.season === SEASON.WINTER ? WEATHER_TYPE.SNOW : WEATHER_TYPE.RAIN) : misty ? WEATHER_TYPE.MIST : WEATHER_TYPE.CLEAR;
-    this.weatherStrength = (wet || misty) * environment.intensity;
+    let wanted = environment.weather, strength = environment.weather ? environment.intensity : 0;
+    if (environment.weather === WEATHER_TYPE.CHANGING) {
+      // one slowly drifting "humidity" value: high = rain (snow in winter), low = mist, in between = clear.
+      // Each spell ramps up from zero; the Intensity slider caps how rough it gets.
+      const clock = this.weatherClock += dt * WEATHER.pace;
+      const humidity = 0.5 + 0.5 * (0.5 * Math.sin(clock / 31) + 0.3 * Math.sin(clock / 17 + 1.3) + 0.2 * Math.sin(clock / 7.3 + 4));
+      const wet = clamp((humidity - 1 + WEATHER.wet) / 0.2, 0, 1), misty = clamp((WEATHER.mist - humidity) / 0.1, 0, 1);
+      wanted = wet ? (environment.season === SEASON.WINTER ? WEATHER_TYPE.SNOW : WEATHER_TYPE.RAIN) : misty ? WEATHER_TYPE.MIST : WEATHER_TYPE.CLEAR;
+      strength = (wet || misty) * environment.intensity;
+    }
+    if (snap || this.weatherStrength <= 0) this.weather = wanted;
+    const goal = this.weather === wanted ? strength : 0, step = snap ? 1 : dt / Math.max(WEATHER.change, 0.01);
+    this.weatherStrength += clamp(goal - this.weatherStrength, -step, step);
   }
 
   /** Thunderstorm: in heavy rain lightning strikes from a random side (two soft pulses, no hard flicker) and thunder follows. @param {number} dt */

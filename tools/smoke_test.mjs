@@ -81,6 +81,21 @@ assert.deepEqual(await page.evaluate(() => {
   return out;
 }), [[1, false, true], [1, true, true], [0, true, false], [0, true, false], [0, true, false], [0, true, false], [1, true, true]], 'mist: a cool, calm, dry morning over water; the veil in the shaders follows');
 
+// a rainbow stands in the spray of a waterfall in sun after rain, and at no other time
+assert.deepEqual(await page.evaluate(() => {
+  const { island, sky, waterfalls, rainbow, environment } = brushGarden, before = { ...environment }, dry = island.water.snapshot();
+  const rainbowAt = (changes, seconds = 0) => { Object.assign(environment, { season: 1, weather: 0, time: 12, dayCycle: false }, changes); sky.update(0, true); rainbow.update(seconds, sky); return [Math.round(rainbow.wanted(sky)), rainbow.mesh.visible]; };
+  const out = [rainbowAt({ weather: 1, intensity: 1 }, 30), rainbowAt({}, 5)]; // rain, then sun, but no fall
+  island.water.stamp(8.6, 0, 1.2);
+  waterfalls.scan();
+  out.push(rainbowAt({}, 5), rainbowAt({ time: 0 }), rainbowAt({ weather: 1, intensity: 1 }), rainbowAt({}, 100)); // the last one: the rain is forgotten and the bow has faded
+  island.water.restore(dry);
+  waterfalls.scan();
+  Object.assign(environment, before);
+  sky.update(0, true);
+  return out;
+}), [[0, false], [0, false], [1, true], [0, true], [0, true], [0, false]], 'rainbow: after rain, in daylight, dry, with a waterfall that flows');
+
 await tool('Trees');
 assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .tiles [aria-pressed=true]').length]), [0.9, 2],
   'the tool panel shows the settings of the brush: its size, and one chosen dot each for kind and leaves');
@@ -141,11 +156,25 @@ const living = (clock, season) => page.evaluate(([clock, season]) => {
   const { environment, sky } = brushGarden;
   Object.assign(environment, { weather: 4, season });
   sky.weatherClock = clock;
-  brushGarden.frame(performance.now());
+  sky.update(0, true); // at once: a frame would only start the change
   return sky.weather;
 }, [clock, season]);
 assert.deepEqual([await living(431.5, 1), await living(431.5, 3), await living(52, 1), await living(914, 1)], [1, 2, 0, 3],
   'changing weather: rain in summer, snow in winter, clear in between, mist when dry');
+// the weather never jumps: what falls dies down first, then the next kind builds up (5 seconds from nothing to full)
+assert.deepEqual(await page.evaluate(() => {
+  const { environment, sky } = brushGarden, now = () => [sky.weather, Math.round(sky.weatherStrength * 10) / 10];
+  Object.assign(environment, { weather: 0, season: 1, intensity: 1 });
+  sky.update(0, true);
+  const out = [now()];
+  environment.weather = 1;
+  for (const seconds of [1.5, 10]) { sky.update(seconds); out.push(now()); }
+  environment.weather = 2;
+  for (const seconds of [2, 3, 2.5]) { sky.update(seconds); out.push(now()); }
+  environment.weather = 0;
+  sky.update(0, true);
+  return out;
+}), [[0, 0], [1, 0.3], [1, 1], [1, 0.6], [1, 0], [2, 0.5]], 'weather builds up and dies down; rain is gone before snow begins');
 // thunderstorm: heavy rain strikes lightning and orders thunder; light rain does not
 const storm = (intensity) => page.evaluate((intensity) => {
   const { environment, sky } = brushGarden, keep = sky.onThunder;
@@ -153,7 +182,7 @@ const storm = (intensity) => page.evaluate((intensity) => {
   sky.onThunder = (delay, volume) => { thunder = volume; keep(delay, volume); };
   Object.assign(environment, { weather: 1, intensity });
   sky.secondsToLightning = 0;
-  brushGarden.frame(performance.now());
+  sky.update(0, true);
   sky.onThunder = keep;
   return thunder > 0;
 }, intensity);

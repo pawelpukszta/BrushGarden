@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.50 (23 December 2026). Living document: update it together with the code.
+Version 0.54 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.50 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -81,7 +81,7 @@ over water, on calm summer evenings (5.4).
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
-| Grass | Brush, Length, Density, Kind | Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
+| Grass | Brush, Length, Density, Kind | Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Low meadow grass (Length up to 50 percent) stands closer and gets 2.5 times the clumps per dab (`GRASS_TUNING.shortFill`, 23 December): its clump has few, narrow blades and half the triangles of the tall one, so at the same number it stood in tufts with bare ground between (the author); a stroke of it now costs about as many triangles as a stroke of tall grass. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
 | Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of five colours. |
 | Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant, mushrooms. |
 | Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, four leaf colours, crown density from sparse to full. |
@@ -161,6 +161,11 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
     strength. Out-of-season flowers stay in the garden, shrunk to nothing, and return in spring.
 - **Weather:** rain, snow or mist with an intensity slider. Changes light, fog, particles and ambience.
   The fifth choice, Changing, lets rain (snow in winter) and mist come and go by themselves; Intensity then caps how rough it gets.
+  Weather never jumps (the author, 23 December: real weather does not): whatever the player or the living weather
+  asks for, what is there dies down first and the next kind builds up, 5 seconds from nothing to full strength
+  (`WEATHER.change`, the author's value). Rain, snow and the drifting petals and leaves fall in a box around the island that grows with
+  the camera's distance (`WEATHER.far`), so from afar they fill the sky instead of showing as a box (the author:
+  it looked artificial).
 - **Mist over water** (D28): on a calm, dry morning in spring or autumn (about 4:30 to 8:30, wind
   up to about 0.57) a pale veil lies on ponds and streams and spreads over their banks, with soft
   puffs hanging in the air above it, in the colour of the sky's horizon.
@@ -173,6 +178,11 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
   through the grass. The cursor frees petals too (the author's idea): sweeping it over flowers in
   bloom sends a few flying the way it moves, in any season with flowers and any wind.
   The petals are the pack's own petal models.
+- **Rainbow over a waterfall** (D28): for a while after rain (about a minute and a half), once the sky is
+  clear and the sun is up, the spray of a flowing waterfall carries a rainbow. It is a real bow: a
+  ring of colours around the point opposite the sun, as the camera sees it (48 degrees wide, the author's value; in nature 42). So it shows
+  when the sun is behind the viewer, and it moves over the fall as the camera turns. No rainbow at
+  night, while it rains or snows, in mist, or on a frozen fall.
 - **Wind:** one strength and direction shared by plants, particles and sound.
 - **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
 
@@ -282,6 +292,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Mist over water | 1 draw call, at most 400 soft sprites, drawn only while mist shows | `MAX_PUFFS` in `world/effects/pondMist.js` |
 | Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `world/effects/particles.js` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `world/effects/waterfalls.js` |
+| Rainbow | 1 draw call on the waterfall curtain's geometry, drawn only while a rainbow shows; pixels outside the band are discarded | `world/effects/rainbow.js` |
 | Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `world/island/island.js` |
 | Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `world/effects/snowdrifts.js` |
 | Tilt-shift | 1 full-screen pass, 17 texture reads per blurred pixel, 1 in the sharp band | shader in `core/postprocessing.js` |
@@ -1053,6 +1064,22 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   like leaves). Any season in which the flower is in bloom, any wind; not while painting; nothing where
   no flowers stand, and nothing saved up for the next flower bed. A still cursor frees none. The
   other numbers are guesses until he has tuned them.
+- **Built fourth:** a rainbow over a waterfall in sun after rain (`world/effects/rainbow.js`,
+  `RAINBOW_TUNING`, developer panel section "Rainbow over a waterfall" in the Weather tab). The game
+  had no memory of past weather: `Rainbow.wet` is that memory, kept by the effect itself (it fills
+  in `soak` 8 seconds of full rain and runs out `lasts` 45 seconds after the rain; nothing else needs
+  it yet). Mesh near the fall or a band on the screen: neither. The colours are computed per pixel
+  from the angle between the line of sight and the point opposite the sun (`angle` 42 degrees,
+  `width` 5, wider than the real 2 so that it is easier to find), and drawn additively on one
+  see-through sheet: the curtain's geometry pushed `spread` 0.8 units out, with spray that thins out
+  `sides` 2.5 units past each fall. The sheet only says where there is spray; the bow itself is
+  always a true arc on the screen. Pros: it behaves like a real rainbow (found by standing with the
+  sun at one's back, a rule the album can hint at), never looks like a sticker seen from the side,
+  costs one draw call and no texture. Cons: from many camera positions there is nothing to see, and
+  a fall on the side of the island away from the sun shows none until the sun or the camera moves;
+  no second bow, no brighter sky inside it. The numbers above were the first guesses; the defaults are
+  the author's slider values (23 December): soak 35, lasts 97, angle 48, width 4.4, strength 0.72,
+  sides 5.25 (slider widened to 10), spread 1.53.
 - **Removed:** the Fireflies tool (14 toolbar buttons), its brush settings and texts, fireflies in
   the save, the undo record and the eraser. Saves keep format 3: painted fireflies in older saves
   (and in `assets/starter-garden.json`) are ignored. The icon `assets/icons/fireflies.png` stays for

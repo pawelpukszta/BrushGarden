@@ -19,10 +19,13 @@ export const grassBrush = {
     }
     // Without a least distance every dab adds clumps on top of the last ones (a stroke covers each spot about four
     // times, and painting again doubles it), which filled the large island's triangle budget with grass alone.
-    const spacing = GRASS.spacing / Math.sqrt(settings.density), spacingSquared = spacing * spacing;
+    // the short meadow clump has few, narrow blades (half the triangles of the tall one): the same number of clumps
+    // left bare ground between tufts (the author), so low meadow grass stands closer and gets more of them
+    const fill = model === 'Grass_Common_Short' ? GRASS.shortFill : 1;
+    const spacing = GRASS.spacing / Math.sqrt(settings.density * fill), spacingSquared = spacing * spacing;
     /** @type {{ x: number, z: number }[]} */
     const near = world.garden.query(position.x, position.z, settings.size + spacing, (category) => category === 'grass');
-    scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9 * settings.density), (x, z) => {
+    scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9 * settings.density * fill), (x, z) => {
       if (near.some((clump) => (clump.x - x) ** 2 + (clump.z - z) ** 2 < spacingSquared)) return;
       place(model, x, z, randomBetween(1.2, 1.8), { scaleY: heightScale * randomBetween(0.8, 1.2) });
       near.push({ x, z });
