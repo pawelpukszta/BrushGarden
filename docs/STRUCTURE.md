@@ -135,6 +135,7 @@ field or control kind is declared here first.
 | `effects/snowdrifts.js` | `Snowdrifts`: the winter snow sheet with its drifts. |
 | `effects/pondMist.js` | `PondMist`: mist over water on calm spring and autumn mornings, from `MIST` in `config/tuning.js`: when it shows, the puffs in the air, and the strength of the veil that the surface shaders draw. The second rule of the living island (GDD D28). |
 | `effects/windPetals.js` | `WindPetals`: petals (the pack's petal models, instanced, flown in the vertex shader) that come off the flowers when the wind blows hard in spring, and under the sweeping cursor (`stir()`), from `PETAL` in `config/tuning.js`. The third rule of the living island (GDD D28). |
+| `effects/rainbow.js` | `Rainbow`: a rainbow in the spray of a waterfall in sun after rain, from `RAINBOW` in `config/tuning.js`: the memory of rain (`wet`), when it shows, and the sheet in front of the falls (the curtain geometry of `waterfalls.js`) on which the shader draws the bow by the angle to the sun. The fourth rule of the living island (GDD D28). |
 | `effects/pointerTrail.js` | `PointerTrail`: the field the cursor presses into plants, and the tracks it leaves in snow. |
 
 ### `src/brushes/`: what the tools do

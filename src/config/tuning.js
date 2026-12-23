@@ -92,6 +92,8 @@ export const WEATHER_TUNING = {
   pace: [1, 0.2, 10, 'How fast the weather changes. At 1 a full swing from dry to wet and back takes about 3 minutes.'],
   wet: [0.35, 0, 1, 'How readily it rains or snows: 0 = never, 0.35 = roughly a quarter of the time.'],
   mist: [0.25, 0, 0.5, 'How readily mist forms in the dry spells. 0 = never.'],
+  change: [5, 0, 60, 'Seconds the weather takes to build up to full strength or to die down from it, whoever changed it (the player or the living weather). One kind of weather dies down before the next builds up. 0 = at once.'],
+  far: [1, 0, 2, 'How much the box of falling rain, snow, petals and leaves grows as the camera moves away. 0 = a fixed box around the island (it shows as a box from afar), 1 = it always fills the view.'],
 };
 export const WEATHER = defaultsOf(WEATHER_TUNING);
 
@@ -143,6 +145,18 @@ export const MIST_TUNING = {
 };
 export const MIST = defaultsOf(MIST_TUNING);
 
+// Rainbow over a waterfall (world/effects/rainbow.js): in the spray of a fall, in sun after rain. Defaults tuned by the author on 23 December.
+export const RAINBOW_TUNING = {
+  soak: [35, 1, 60, 'Seconds of full rain before a rainbow can follow it (lighter rain takes longer).'],
+  lasts: [97, 5, 240, 'Seconds the rainbow stays after the rain has stopped; it fades over the last third. A day of the day cycle is 240 seconds.'],
+  angle: [48, 20, 60, 'Radius of the bow in degrees, around the point opposite the sun. 42 is the real one.'],
+  width: [4.4, 1, 20, 'Width of the band of colours in degrees. The real one is about 2; wider is easier to find.'],
+  strength: [0.72, 0, 2, 'Brightness of the colours. 0 = off.'],
+  sides: [5.25, 0, 10, 'How far past the sides of a fall its spray reaches, thinning out (world units). The bow is drawn only where there is spray.'],
+  spread: [1.53, 0, 3, 'How far in front of the falling water the spray that carries the colours hangs (world units).'],
+};
+export const RAINBOW = defaultsOf(RAINBOW_TUNING);
+
 // Petals in the spring wind (world/effects/windPetals.js): flowers let go of petals when the wind picks up in spring.
 export const PETAL_TUNING = {
   from: [1.6, 0, 2, 'Wind strength at which the first petals come off (the Wind slider goes from 0 to 2, so 1.6 is 80 percent); from there the number of petals grows with the wind, up to the full amount at 2.'],
@@ -174,6 +188,7 @@ export const PERF = defaultsOf(PERF_TUNING);
 // Grass brush (brushes/grass.js): clumps keep a distance, so painting over grass again does not stack more on it.
 export const GRASS_TUNING = {
   spacing: [0.15, 0.08, 0.5, 'Least distance between two grass clumps at Density 100 percent (it grows as Density falls). Painting over grass adds clumps only where there is room, so grass costs the same triangles however often it is painted. Lower = thicker grass, more triangles.'],
+  shortFill: [2.5, 1, 5, 'How many times more clumps low meadow grass (Length up to 50 percent) gets than tall grass, so that it covers the ground instead of standing in tufts. Its clump has half the triangles of the tall one, so 2 costs about the same as tall grass. The least distance above shrinks with it.'],
 };
 export const GRASS = defaultsOf(GRASS_TUNING);
 

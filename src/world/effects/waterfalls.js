@@ -11,11 +11,11 @@ import { edgeRadius } from '../island/outline.js';
 const RIM_SAMPLES = 256, CURTAIN_ROWS = 12, VERTICES_PER_COLUMN = CURTAIN_ROWS + 1;
 const DROPLETS = 700;        // droplets + mist puffs shared by all falls
 const MASK_INSET = 0.12;     // the mask is read this far inside the rim
-const WET_THRESHOLD = 0.46;  // same threshold as the pond shader
+export const WET_THRESHOLD = 0.46;  // same threshold as the pond shader
 const RESCAN_EVERY_FRAMES = 6;
 
 // Shared by the curtain and the droplets. uFall = (height, reach, speed, breakup), uFall2 = (foam, mist), from FALL.
-const FALL_SHAPE_GLSL = /* glsl */ `
+export const FALL_SHAPE_GLSL = /* glsl */ `
 uniform vec4 uFall; uniform vec2 uFall2, uWindDir; uniform float uWind, uTime, uIce;
 // Point on a falling sheet: v = 0 at the lip, 1 at the bottom. Out is linear and down is
 // quadratic in v, so anything moving through v at constant speed accelerates like falling water.
@@ -57,7 +57,7 @@ export class Waterfalls {
         }
       }
     }
-    const curtainGeometry = new THREE.BufferGeometry();
+    const curtainGeometry = this.curtainGeometry = new THREE.BufferGeometry(); // shared with the rainbow (effects/rainbow.js)
     /** Per curtain vertex: the water mask value at its rim sample. The shader cuts the curtain down to the wet stretches. */
     this.wetness = new THREE.BufferAttribute(new Float32Array((RIM_SAMPLES + 1) * VERTICES_PER_COLUMN), 1);
     curtainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

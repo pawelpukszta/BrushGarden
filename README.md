@@ -13,7 +13,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
 - **Let it spill:** paint water up to the island rim and it pours over the edge as a waterfall.
   In winter ponds freeze over and the falls turn into icicles.
-- **Watch it answer:** fireflies gather in groves and over ponds on summer evenings, mist hangs over the water on calm spring and autumn mornings, and the spring wind carries petals off the flowers.
+- **Watch it answer:** fireflies gather in groves and over ponds on summer evenings, mist hangs over the water on calm spring and autumn mornings, the spring wind carries petals off the flowers, and when the sun comes out after rain a rainbow stands in the spray of a waterfall (look with the sun behind you).
 - **Stir it:** sweep the cursor over flowers in bloom and petals fly up behind it.
 - **Feel the wind:** gusts roll across the grass in waves, and faint white streaks drift along with it.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
