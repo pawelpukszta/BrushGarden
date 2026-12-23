@@ -44,6 +44,16 @@ export class Mask {
   }
   /** The mask value at (x, z), 0..1. @param {number} x @param {number} z */
   sample(x, z) { return this.context.getImageData(this.toPixel(x) | 0, this.toPixel(z) | 0, 1, 1).data[0] / 255; }
+  /** The painted part of the mask cut into squares `step` wide: the centre of each, nudged off-centre by a repeatable amount. @param {number} step @returns {{ x: number, z: number }[]} */
+  paintedSquares(step) {
+    const pixels = this.snapshot().data, squares = [];
+    /** @param {number} x @param {number} z @param {number} n */
+    const nudge = (x, z, n) => (Math.abs(Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453) % 1 - 0.5) * step;
+    for (let z = -MASK_HALF + step / 2; z < MASK_HALF; z += step) for (let x = -MASK_HALF + step / 2; x < MASK_HALF; x += step) {
+      if (pixels[4 * ((this.toPixel(z) | 0) * MASK_RES + (this.toPixel(x) | 0))] >= 128) squares.push({ x: x + nudge(x, z, 1), z: z + nudge(x, z, 2) });
+    }
+    return squares;
+  }
   snapshot() { return this.context.getImageData(0, 0, MASK_RES, MASK_RES); }
   /** @param {ImageData} snapshot */
   restore(snapshot) { this.context.putImageData(snapshot, 0, 0); this.texture.needsUpdate = true; }

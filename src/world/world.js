@@ -9,13 +9,14 @@ import { PlacedLights } from './sky/lights.js';
 import { Particles } from './effects/particles.js';
 import { Waterfalls } from './effects/waterfalls.js';
 import { Snowdrifts } from './effects/snowdrifts.js';
+import { PondMist } from './effects/pondMist.js';
 import { PointerTrail } from './effects/pointerTrail.js';
 
 /**
  * The one object holding the parts of the scene. Everything but pointerTrail is null until createWorld() has run.
- * @type {{ island: Island, garden: Garden, sky: Sky, lights: PlacedLights, particles: Particles, waterfalls: Waterfalls, snowdrifts: Snowdrifts, pointerTrail: PointerTrail }}
+ * @type {{ island: Island, garden: Garden, sky: Sky, lights: PlacedLights, particles: Particles, waterfalls: Waterfalls, snowdrifts: Snowdrifts, pondMist: PondMist, pointerTrail: PointerTrail }}
  */
-export const world = /** @type {any} */ ({ island: null, garden: null, sky: null, lights: null, particles: null, waterfalls: null, snowdrifts: null, pointerTrail: new PointerTrail() });
+export const world = /** @type {any} */ ({ island: null, garden: null, sky: null, lights: null, particles: null, waterfalls: null, snowdrifts: null, pondMist: null, pointerTrail: new PointerTrail() });
 
 export function createWorld() {
   world.island = new Island(scene);
@@ -26,6 +27,7 @@ export function createWorld() {
   world.particles = new Particles(scene);
   world.waterfalls = new Waterfalls(scene, world.island, world.particles.pointScale);
   world.snowdrifts = new Snowdrifts(scene, world.island, world.garden);
+  world.pondMist = new PondMist(scene, world.island, world.particles.pointScale);
 }
 
 /** The terrain changed (a dab can reshape slopes well beyond the brush): whatever stands on it follows the ground. */

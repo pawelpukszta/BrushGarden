@@ -4,7 +4,7 @@ import { ISLAND_SCALE, MASK_HALF } from '../../config/island.js';
 import { COLOURS } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { Pool } from '../garden/instancePool.js';
-import { NOISE } from '../shaderChunks.js';
+import { NOISE, mistChunk, MIST_WORLD_POSITION } from '../shaderChunks.js';
 import { cliffGeometry } from './cliff.js';
 import { edgeRadius, outlineFan, polarGrid } from './outline.js';
 import { Mask } from './paintMask.js';
@@ -17,15 +17,17 @@ export class Island {
     this.water = new Mask();
     this.groundColour = new THREE.Color(COLOURS.groundSummerColour);
     const maskUniforms = { uDirt: { value: this.dirt.texture }, uWater: { value: this.water.texture } };
+    const { uMist, uMistCol, uMistMask, uMistTime } = sharedUniforms, mistUniforms = { uMist, uMistCol, uMistMask, uMistTime };
+    const MIST = mistChunk(2 * MASK_HALF);
 
     // --- ground: grass / soil blend driven by the masks
     const groundMaterial = new THREE.MeshLambertMaterial();
     groundMaterial.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, maskUniforms, { uSnow: sharedUniforms.uSnow, uTrack: sharedUniforms.uTrack, uTrackDepth: sharedUniforms.uTrackDepth, uGround: { value: this.groundColour } });
-      shader.vertexShader = 'varying vec2 vXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nvXZ = position.xz;');
-      shader.fragmentShader = `uniform sampler2D uDirt, uWater, uTrack; uniform float uSnow, uTrackDepth; uniform vec3 uGround; varying vec2 vXZ;${NOISE}\n`
-        + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
+      Object.assign(shader.uniforms, maskUniforms, mistUniforms, { uSnow: sharedUniforms.uSnow, uTrack: sharedUniforms.uTrack, uTrackDepth: sharedUniforms.uTrackDepth, uGround: { value: this.groundColour } });
+      shader.vertexShader = 'varying vec2 vXZ; varying vec3 vMistPos;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvXZ = position.xz;').replace('#include <fog_vertex>', `#include <fog_vertex>\n${MIST_WORLD_POSITION}`);
+      shader.fragmentShader = `uniform sampler2D uDirt, uWater, uTrack; uniform float uSnow, uTrackDepth; uniform vec3 uGround; varying vec2 vXZ; varying vec3 vMistPos;${NOISE}${MIST}\n`
+        + shader.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb = bgMist(gl_FragColor.rgb, vMistPos);\n#include <fog_fragment>').replace('#include <color_fragment>', /* glsl */ `
         vec2 muv = vXZ / ${(2 * MASK_HALF).toFixed(1)} + 0.5;
         float n = bgNoise(vXZ * 1.6) * 0.6 + bgNoise(vXZ * 6.0) * 0.4;
         vec3 soil = vec3(0.56, 0.34, 0.19) * (0.85 + 0.3 * n);
@@ -51,11 +53,11 @@ export class Island {
     // --- water surface: only drawn where the water mask is set
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { ...maskUniforms, uTime: sharedUniforms.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
+      uniforms: { ...maskUniforms, ...mistUniforms, uTime: sharedUniforms.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
         uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: sharedUniforms.uIce },
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uWater; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}
+        uniform sampler2D uWater; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}${MIST}
         float rings(vec2 p) { // raindrop circles: one expanding ring per grid cell
           vec2 cell = floor(p), f = fract(p) - 0.5 + (vec2(bgHash(cell + 3.1), bgHash(cell + 7.7)) - 0.5) * 0.5;
           float ph = fract(uTime * 0.9 + bgHash(cell));
@@ -81,7 +83,7 @@ export class Island {
           ice = mix(ice, vec3(0.36, 0.56, 0.74), crack);
           ice = mix(ice, vec3(0.92, 0.95, 1.0), smoothstep(0.66, 0.5, m));
           c = mix(c, mix(ice * uLight, uSky, 0.3), uIce);
-          gl_FragColor = vec4(c, smoothstep(0.46, 0.54, m) * mix(0.9, 0.98, uIce));
+          gl_FragColor = vec4(bgMist(c, vec3(vXZ.x, 0.0, vXZ.y)), smoothstep(0.46, 0.54, m) * mix(0.9, 0.98, uIce));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

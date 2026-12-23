@@ -1,6 +1,5 @@
 // Wild fireflies: the player does not paint them, the island grows them where the garden invites them:
 // among trees that stand close together and over water. The first rule of the "living island" (GDD D28).
-import { MASK_HALF, MASK_RES } from '../../config/island.js';
 import { MODELS } from '../../config/models.js';
 import { FIREFLY } from '../../config/tuning.js';
 
@@ -39,12 +38,8 @@ export function wildFireflies(garden, island) {
     }
   }
 
-  // water: one firefly per square of water, a little off the square's centre
-  const water = island.water.snapshot().data, step = Math.max(FIREFLY.pondSpacing, 0.2);
-  for (let z = -MASK_HALF + step / 2; z < MASK_HALF; z += step) for (let x = -MASK_HALF + step / 2; x < MASK_HALF; x += step) {
-    if (water[4 * ((island.water.toPixel(z) | 0) * MASK_RES + (island.water.toPixel(x) | 0))] < 128) continue;
-    add(x + (spotNoise(x, z, 1) - 0.5) * step, z + (spotNoise(x, z, 2) - 0.5) * step, 0);
-  }
+  // water: one firefly per square of water
+  for (const square of island.water.paintedSquares(Math.max(FIREFLY.pondSpacing, 0.2))) add(square.x, square.z, 0);
 
   // too many for the limit: keep every n-th, so they thin out evenly instead of one corner going dark
   const keepEvery = Math.ceil(fireflies.length / Math.max(FIREFLY.limit, 1));

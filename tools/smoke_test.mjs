@@ -66,6 +66,20 @@ assert.deepEqual(await page.evaluate(() => {
   sky.update(0, true);
   return out;
 }), [0, 0, 1, 1, 1, 1, 0], 'fireflies are out from 18:00 to 5:20 only');
+// mist hangs over water on calm spring and autumn mornings, and only where there is water
+assert.deepEqual(await page.evaluate(() => {
+  const { island, sky, pondMist, environment } = brushGarden, before = { ...environment }, dry = island.water.snapshot();
+  const mistAt = (changes) => { Object.assign(environment, { season: 0, weather: 0, wind: 0, time: 6, dayCycle: false }, changes); sky.update(0, true); pondMist.settle(); pondMist.update(100, sky); return [Math.round(pondMist.amount), pondMist.points.geometry.drawRange.count > 0, island.waterMaterial.uniforms.uMist.value.x > 0]; };
+  const out = [mistAt({})];
+  island.water.stamp(2, 2, 1.5);
+  out.push(mistAt({}), mistAt({ time: 13 }), mistAt({ season: 1 }), mistAt({ wind: 1.5 }), mistAt({ weather: 1, intensity: 1 }), mistAt({ season: 2 }));
+  island.water.restore(dry);
+  Object.assign(environment, before);
+  sky.update(0, true);
+  pondMist.settle();
+  pondMist.update(100, sky);
+  return out;
+}), [[1, false, true], [1, true, true], [0, true, false], [0, true, false], [0, true, false], [0, true, false], [1, true, true]], 'mist: a cool, calm, dry morning over water; the veil in the shaders follows');
 
 await tool('Trees');
 assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .tiles [aria-pressed=true]').length]), [0.9, 2],

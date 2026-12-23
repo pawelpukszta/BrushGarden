@@ -125,6 +125,24 @@ export const FIREFLY_TUNING = {
 };
 export const FIREFLY = defaultsOf(FIREFLY_TUNING);
 
+// Mist over water (world/effects/pondMist.js): hangs over ponds on calm spring and autumn mornings.
+export const MIST_TUNING = {
+  from: [4.5, 0, 12, 'Hour of the morning at which the mist forms.'],
+  until: [8.5, 0, 12, 'Hour at which it lifts.'],
+  calm: [0.57, 0, 2, 'Wind strength up to which the mist is whole (the Wind slider goes from 0 to 2); it is gone 0.3 above that.'],
+  surface: [0.8, 0, 1, 'The veil on the water and on whatever stands low near it. 0 = off, 1 = the water disappears in the densest patches.'],
+  top: [2.87, 0.1, 5, 'Height up to which things near water are veiled (world units): densest at the water, nothing above this.'],
+  reach: [7, 0, 9, 'How far the veil spreads past the water. Each step doubles it; 4 is about 0.7 units on the medium island, 7 about 5.', 1],
+  patch: [0.86, 0.05, 3, 'Grain of the denser and thinner patches drifting through the veil. Smaller = larger patches.'],
+  spacing: [0.7, 0.3, 3, 'One puff per square of water this wide (world units). At most 400 puffs: above that they thin out.'],
+  size: [2.8, 0.5, 6, 'Width of a puff (world units). Half of it reaches past the water it sits on.'],
+  opacity: [0.16, 0, 1, 'How dense a puff is. 0 = no puffs, only the veil.'],
+  height: [1.8, 0, 4, 'How high above the water the puffs hang (world units).'],
+  flat: [0.62, 0.05, 1, 'Thickness of the mist seen from the side, as a share of the puff size. 1 = round balls.'],
+  drift: [2, 0, 4, 'How far a puff wanders around its spot (world units).'],
+};
+export const MIST = defaultsOf(MIST_TUNING);
+
 // Performance experiments (22 December): switches to find out what limits the frame rate on a real GPU, read in
 // core/quality.js. shortcut: developer-panel switches only; remove them or turn the winners into settings after the performance pass.
 export const PERF_TUNING = {
