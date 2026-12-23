@@ -215,7 +215,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r170, vendored. |
 | `vendor/tweakpane/` | Tweakpane 4.0.5 and @tweakpane/plugin-essentials 0.2.1 (both MIT, by cocopon; the Essentials bundle carries its own copy of Tweakpane's core), minified, with the licence. Mapped to `tweakpane` and `@tweakpane/plugin-essentials` in the import map of `index.html`. |
-| `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. |
+| `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. Grass and flower models keep half their triangles (meshoptimizer, GDD D26). |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
 | `jsconfig.json` | Turns on strict type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |
 | `docs/GDD.md` | Game design document: vision, systems, milestones, decision log. |

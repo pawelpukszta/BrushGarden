@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.37 (23 December 2026). Living document: update it together with the code.
+Version 0.38 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.37 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Next: accessibility; cheaper grass stays on the list. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. Next: accessibility. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -440,10 +440,9 @@ Kept in `docs/poc/index.html`.
   the 60 fps cap with them and without them (the author, 22 December), so turning them off buys
   nothing measurable. At the cap the frame rate hides the headroom left; a GPU frame timer (see the
   developer panel rebuild, built) now shows it. Done next: a triangle budget per island size,
-  measured with that timer (D24). Still possible later: cheaper grass geometry (simplified meshes
-  from meshoptimizer, level of detail or per-instance culling) and a lower fixed cost of the
-  full-screen passes, either of which would allow raising the budgets. Per-instance culling with
-  InstancedMesh2 was tried and removed (D25).
+  measured with that timer (D24). Per-instance culling with InstancedMesh2 was tried and removed
+  (D25). Done: grass and flowers simplified to half their triangles (D26). Still possible later: a
+  lower fixed cost of the full-screen passes, and simplified trees, bushes and rocks.
 - Developer panel rebuild: **built on 22 December** (`src/dev/devPanel.js`, `src/dev/gpuTimer.js`,
   `vendor/tweakpane/`). Tweakpane 4.0.5 with Essentials 0.2.1, vendored and mapped in the import map.
   On top, always visible: the Essentials FPS graph, then one-minute graphs (one sample every half
@@ -886,15 +885,42 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   leave part of the island off screen, at the price of more draw calls. Cheaper geometry (simplified
   meshes, level of detail) would help every view.
 
+### D26: Grass and flowers at half their triangles
+
+- **Chosen by the author** (23 December) from four next steps after D25 (tiles for culling, cheaper
+  geometry, a lower budget, or moving on to accessibility): cheaper geometry. Then, from renders and
+  his own A/B measurement, half the triangles over 30 percent, and the budgets unchanged.
+- **Built:** `tools/build_assets.py` runs meshoptimizer's `simplify` on every `Grass_*` and `Flower_*`
+  model (`SIMPLIFY_RATIO` 0.5). Only the index buffers change; the vertices stay, so the model's height,
+  the wind, the leaf groups for thinning and the tint behave as before. No game code changed:
+  `garden.triangles` counts the new, smaller models, so an existing garden costs about half its old budget.
+- **Measured by the author** (23 December), the same flower-heavy large island, pixel ratio 1.00,
+  effects on, adaptive off:
+
+  | Models | From above | Level, closest zoom | Garden |
+  | --- | --- | --- | --- |
+  | Original (same morning) | 15.7 ms, 54 fps | 15.4 ms, 54 fps | 10.07 M |
+  | Half | 10.9 ms, 60 fps | 12.3 ms, 60 fps | 5.02 M |
+  | 30 percent | 11.6 ms, 60 fps | 11.1 ms, 60 fps | 2.98 M |
+
+  Below about 11 ms the fixed cost (full-screen passes, shadows, pixels) is all that is left, so 30
+  percent bought nothing more and costs the thinnest stems a little length. Worst frames fell from
+  34 to 50 ms to about 17 ms.
+- **Pros:** steady 60 fps with headroom for the same garden; twice as many plants fit in each budget.
+- **Cons:** a full budget of the new models costs about what a full budget of the old ones did (about
+  15.5 ms, 54 fps on his GPU), because the budget counts triangles. Building the assets needs two more
+  Python packages (`numpy`, `meshoptimizer`). The old index lists stay in the files as dead bytes.
+- **Long term:** trees, bushes and rocks can follow with their own ratio (one more prefix). If a full
+  budget must hold 60 fps, lower the budgets by about a quarter (D24 explains why that is hard later).
+
 ### Open decisions for the developer
 
 | Decision | Option A | Option B | Long-term effect |
 | --- | --- | --- | --- |
 | PRO version of the model pack | Stay on the free 68 models | Buy PRO (116 models) | More variety for M3; the licence stays CC0-style but check before committing the files. |
 
-**Next step of the performance pass:** settled on 22 December. Option 1 (measure, then a budget per
-island size) is done as D24, using the GPU timer that was option 2. Option 3, cheaper grass, stays
-available for when more headroom is needed.
+**Next step of the performance pass:** settled. Option 1 (a budget per island size) is D24, option 2
+(the GPU timer) is built, option 3 (cheaper grass) is D26 after the culling trial of D25.
 
 ## 10. Risks
 
