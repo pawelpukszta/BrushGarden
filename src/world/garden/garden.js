@@ -6,7 +6,7 @@ import { Pool } from './instancePool.js';
 
 /**
  * A garden item: { model: name in MODELS, x, z, y: ground height under it, rotation: radians around the vertical,
- * scale: width and depth, scaleY: height, tint?: colour (default: the model's), fullness?: share of leaf clumps shown, 0..1 }.
+ * scale: width and depth, scaleY: height, tint?: index of its leaf or petal swatch (trees and flowers), fullness?: share of leaf clumps shown, 0..1 }.
  * While an item is in the garden its pool adds `pool` and `index` (its slot in the pool's buffers).
  */
 export class Garden {

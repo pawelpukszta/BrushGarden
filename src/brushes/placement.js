@@ -3,6 +3,7 @@ import { TRIANGLE_BUDGET } from '../config/island.js';
 import { MODELS } from '../config/models.js';
 import { randomBetween } from '../core/random.js';
 import { world, settleOnTerrain } from '../world/world.js';
+import { itemColour } from '../world/garden/instancePool.js';
 import { inside } from '../world/island/outline.js';
 import { history } from '../editing/undo.js';
 import { showToast } from '../ui/toast.js';
@@ -11,7 +12,7 @@ import { text } from '../i18n/language.js';
 /** Model categories that paths, water and ponds clear away. @type {import('../types').ModelCategory[]} */
 export const SOFT_PLANTS = ['grass', 'flower', 'plant'];
 
-// The sparkle when something is planted, by model category: number of particles, colour (default: the item's tint), size.
+// The sparkle when something is planted, by model category: number of particles, colour (default: the item's own colour), size.
 /** @type {Partial<Record<import('../types').ModelCategory, { count: number, colour: number | null, size: number }>>} */
 const PLANTING_BURSTS = {
   tree: { count: 14, colour: null, size: 1 }, plant: { count: 7, colour: 0x9fd06a, size: 0.8 },
@@ -33,7 +34,7 @@ export function place(model, x, z, scale = 1, extra) {
   if (!history.current) return; // starter garden / restore: no undo record, no sparkle
   history.current.added.push(item);
   const burst = PLANTING_BURSTS[MODELS[model].category];
-  if (burst) particles.burst(x, 0.2 + (item.y ?? 0), z, burst.count, { colour: burst.colour ?? item.tint ?? 0x9fd06a, speed: 1.1, lift: 1.9, life: 0.7, gravity: 6, size: burst.size });
+  if (burst) particles.burst(x, 0.2 + (item.y ?? 0), z, burst.count, { colour: burst.colour ?? itemColour(item, MODELS[model]).getHex(), speed: 1.1, lift: 1.9, life: 0.7, gravity: 6, size: burst.size });
 }
 
 /** Plants grow on land, a little way in from the rim. @param {number} x @param {number} z */

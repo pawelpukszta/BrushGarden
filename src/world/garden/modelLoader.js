@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MODEL_SCALE } from '../../config/island.js';
 import { MODELS } from '../../config/models.js';
+import { COLOURS } from '../../config/tuning.js';
 import { applyFoliageShader } from './foliageMaterial.js';
 
 /**
@@ -11,6 +12,9 @@ import { applyFoliageShader } from './foliageMaterial.js';
  * @type {Record<string, import('../../types').LoadedModel>}
  */
 export const models = {};
+
+/** The pack's rock texture is dark grey: boulders are drawn this many times brighter, in COLOURS.boulderColour. */
+export const BOULDER_LIGHT = 12;
 
 THREE.Cache.enabled = true; // every model references the same few textures: fetch and decode each once
 
@@ -80,7 +84,7 @@ export async function loadModels(onProgress) {
       const material = applyFoliageShader(new THREE.MeshLambertMaterial({
         ...textureOptions, side: THREE.DoubleSide, vertexColors: kind === 'solid' && !!geometry.attributes.color,
       }), shaderOptions);
-      if (definition.category === 'rock') material.color.setRGB(2.1, 1.9, 2.9); // lavender boulders
+      if (definition.category === 'rock') material.color.set(COLOURS.boulderColour).multiplyScalar(BOULDER_LIGHT);
       const depthMaterial = applyFoliageShader(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...textureOptions }), shaderOptions);
       return { geometry, kind, texture, material, depthMaterial };
     });

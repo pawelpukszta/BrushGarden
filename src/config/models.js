@@ -1,7 +1,9 @@
 // Catalogue of the 3D models the brushes can place.
+import { COLOURS } from './tuning.js';
 
 /**
  * name -> { category, scale (on top of MODEL_SCALE), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint, late }
+ * tint: the colour of leaves or blades. Trees and flowers take the swatch stored with each item instead (world/garden/instancePool.js).
  * category drives what the eraser, path and water brushes are allowed to remove.
  * wind 'grad': sway follows the base-to-tip gradient painted into the model; 'height': sway grows with height.
  */
@@ -12,20 +14,20 @@ const define = (names, definition) => names.forEach((name) => (MODELS[name] = { 
 /** @param {string} baseName @param {number} count */
 const numbered = (baseName, count) => Array.from({ length: count }, (_, i) => `${baseName}_${i + 1}`);
 
-define(['Grass_Common_Short', 'Grass_Common_Tall', 'Grass_Wispy_Short', 'Grass_Wispy_Tall'],
-  { category: 'grass', wind: 'grad', flex: 0.2, scale: 1.3, tint: 0x7cc436 });
+define(['Grass_Common_Short', 'Grass_Common_Tall'], { category: 'grass', wind: 'grad', flex: 0.2, scale: 1.3, tint: COLOURS.grassColour });
+define(['Grass_Wispy_Short', 'Grass_Wispy_Tall'], { category: 'grass', wind: 'grad', flex: 0.2, scale: 1.3, tint: COLOURS.wispyGrassColour });
 define(['Flower_3_Single', 'Flower_3_Group'], { category: 'flower', wind: 'grad', flex: 0.12, tint: 0xffffff, late: true }); // still in bloom in autumn
 define(['Flower_4_Single', 'Flower_4_Group'], { category: 'flower', wind: 'grad', flex: 0.12, tint: 0xffffff });
 define(['Clover_1', 'Clover_2', 'Plant_1', 'Plant_7', 'Plant_7_Big'], { category: 'plant', wind: 'grad', flex: 0.1 });
 define(['Plant_1_Big'], { category: 'plant', wind: 'grad', flex: 0.08, scale: 0.5, shadow: true });
 define(['Fern_1'], { category: 'plant', wind: 'grad', flex: 0.06, scale: 0.4, shadow: true });
 define(['Bush_Common', 'Bush_Common_Flowers'],
-  { category: 'plant', wind: 'height', flex: 0.035, scale: 1.5, shadow: true, tint: 0x4f8f3a });
+  { category: 'plant', wind: 'height', flex: 0.035, scale: 1.5, shadow: true, tint: COLOURS.bushColour });
 define(['Mushroom_Common'], { category: 'plant', scale: 1.6 });
 define(['Mushroom_Laetiporus'], { category: 'plant', scale: 0.9 });
-define(numbered('CommonTree', 5), { category: 'tree', wind: 'height', flex: 0.03, scale: 1.7, shadow: true, tint: 0x5c9a2e });
-define(numbered('Pine', 5), { category: 'tree', wind: 'height', flex: 0.025, scale: 1.7, shadow: true, evergreen: true, tint: 0x3f7f45 });
-define(numbered('TwistedTree', 5), { category: 'tree', wind: 'height', flex: 0.02, scale: 0.85, shadow: true, tint: 0x5c9a2e });
+define(numbered('CommonTree', 5), { category: 'tree', wind: 'height', flex: 0.03, scale: 1.7, shadow: true, tint: COLOURS.leaf1Colour });
+define(numbered('Pine', 5), { category: 'tree', wind: 'height', flex: 0.025, scale: 1.7, shadow: true, evergreen: true, tint: COLOURS.leaf1Colour });
+define(numbered('TwistedTree', 5), { category: 'tree', wind: 'height', flex: 0.02, scale: 0.85, shadow: true, tint: COLOURS.leaf1Colour });
 define(numbered('DeadTree', 5), { category: 'tree', wind: 'height', flex: 0.012, scale: 0.95, shadow: true });
 define(numbered('Rock_Medium', 3), { category: 'rock', scale: 0.55, shadow: true });
 define([...numbered('Pebble_Round', 5), ...numbered('Pebble_Square', 6)], { category: 'stone', scale: 1.2 });

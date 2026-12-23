@@ -93,9 +93,9 @@ field or control kind is declared here first.
 | File | Responsible for |
 | --- | --- |
 | `island.js` | Island sizes (`ISLAND_SIZES`, `ISLAND_RADIUS`, `ISLAND_SCALE`), mask size, hard limits (`TRIANGLE_BUDGETS` per island size and the island's own `TRIANGLE_BUDGET`, `MAX_GLOW_LIGHTS`, `MAX_FIREFLIES`), storage keys. The island size is read once, here, at load. |
-| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description, step?]`; a step of 1 on a 0 to 1 range makes an on / off switch in the panel) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). The developer panel builds its sliders from the tables. |
+| `tuning.js` | Values tuned by eye: one `*_TUNING` table per effect (`[default, min, max, description, step?]`; a step of 1 on a 0 to 1 range makes an on / off switch in the panel; an entry whose name ends in "Colour" is a colour with a colour picker) and the plain object the game reads (`TRAIL`, `FALL`, `WIND`, ...). Also every colour of the scene: `COLOURS` (plants, ground, boulders) and the cliff's colours in `CLIFF`. The developer panel builds its sliders from the tables. |
 | `models.js` | `MODELS`: every 3D model the brushes can place, with its category, scale, wind behaviour and flags. |
-| `tools.js` | `TOOLS`: the toolbar. Order, button colours and the controls in each tool's panel (their labels and tile names are keys into `src/i18n/`; a tool's name is its id there), plus the colour palettes (`LEAF_COLOURS`, `FLOWER_COLOURS`, `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
+| `tools.js` | `TOOLS`: the toolbar. Order, button colours and the controls in each tool's panel (their labels and tile names are keys into `src/i18n/`; a tool's name is its id there), plus the colour palettes (`LEAF_COLOURS` and `FLOWER_COLOURS`, whose colours come from `COLOURS` in `tuning.js`, and `GLOW_COLOURS`) and the values of the Season and Weather controls (`SEASON`, `WEATHER_TYPE`). The interface is generated from this. |
 
 ### `src/core/`: machinery
 
@@ -114,13 +114,15 @@ field or control kind is declared here first.
 | File | Responsible for |
 | --- | --- |
 | `world.js` | `world`: the one object holding the island, garden, sky, placed lights and effects. `createWorld()` builds them; `settleOnTerrain()` re-seats everything after the ground has moved. |
+| `colours.js` | `applyColours()`: puts the colours of `COLOURS` (`config/tuning.js`) into the running game after the developer panel changed one: swatches, model tints, ground per season, boulders, and everything already planted. |
 | `shaderChunks.js` | GLSL shared by several materials: value noise, and the tail every custom fragment shader must end with. |
 | `island/outline.js` | The island outline (`edgeRadius`, `inside`) and the meshes built from it (`polarGrid`, `outlineFan`). |
 | `island/paintMask.js` | `Mask`: a canvas the brushes draw soft dots into (dirt, water), with snapshot / restore for undo. |
 | `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim and level water, ground height lookup. Also the height limits (`MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`) and `TERRAIN_MODE`. |
-| `island/island.js` | `Island`: ground, water surface, cliff, rim boulders and grass fringe, and their shaders. Owns the two masks and the terrain. |
+| `island/cliff.js` | `cliffGeometry()`: the rock under the island (grass lip, soil band, pale ledge, rock hanging down in several peaks), built from `CLIFF` in `config/tuning.js` and coloured per face. Its colours are `CLIFF` values too (`lipColour`, `soilColour`, `rockColour`, `deepRockColour`). |
+| `island/island.js` | `Island`: ground, water surface, cliff, rim boulders and grass fringe, and their shaders. `rebuildCliff()` builds the cliff again after its sliders move. Owns the two masks and the terrain. |
 | `garden/modelLoader.js` | `loadModels()` and `models`: loads the GLB files and prepares geometry and materials for instancing. |
-| `garden/instancePool.js` | `Pool`: all copies of one model as one `InstancedMesh` per model part. |
+| `garden/instancePool.js` | `Pool`: all copies of one model as one `InstancedMesh` per model part. `itemColour()`: the colour of an item, from its swatch (trees, flowers) or its model's tint. |
 | `garden/garden.js` | `Garden`: every item the player has placed; add, remove, query by position. Documents the shape of a garden item. |
 | `garden/foliageMaterial.js` | `applyFoliageShader()`: the one shader patch applied to every model (wind, pop-in, tint, seasons, snow, pointer trail) and `sharedUniforms`, the uniforms shared across the whole scene. |
 | `sky/sky.js` | `Sky`: time of day, seasons, weather (including living weather and thunderstorms) and wind. Turns the environment settings into light, sky colours, fog, falling particles and shader uniforms. |
@@ -196,7 +198,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 
 | File | Responsible for |
 | --- | --- |
-| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in bold under its name; the frame rate also stands in the panel's title), the tuning sliders under them in tabs (Performance, Effects, Wind, Weather, Grass) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. "Copy measurements and settings" copies a plain-text report: the averages of the last 5 seconds plus everything that moves the frame rate (island size, painted triangles, screen, camera distance, effects, the performance experiments, season, weather, time, wind, the GPU's name). |
+| `devPanel.js` | The developer panel (backquote key or `?dev`), built with Tweakpane: the measurements on top (FPS graph, then frame time, GPU time, draw calls, triangles, geometries, textures, shader programs and JS memory, each a graph of the last minute with its value in bold under its name; the frame rate also stands in the panel's title), the tuning sliders and colour pickers under them in tabs (Performance, Effects, Wind, Weather, Grass, Island) generated from the `*_TUNING` tables in `config/tuning.js`, and the state of the garden and renderer in the Performance tab. Hover a row to read what it means. "Copy measurements and settings" copies a plain-text report: the averages of the last 5 seconds plus everything that moves the frame rate (island size, painted triangles, screen, camera distance, effects, the performance experiments, season, weather, time, wind, the GPU's name). |
 | `gpuTimer.js` | GPU time per frame from `EXT_disjoint_timer_query_webgl2`, averaged between readings; reports `supported: false` where the browser lacks the extension. |
 
 ### Outside `src/`
@@ -244,7 +246,9 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | Add a 3D model | A line in `src/config/models.js`; run `tools/build_assets.py` if the `.glb` does not exist yet |
 | Tune an effect | `src/config/tuning.js`, or live in the developer panel |
 | Change how fireflies or glow lights look or behave | `src/world/sky/lights.js` |
-| Change a season, the weather or the light | `src/world/sky/sky.js`; leaf and plant colours are in `src/world/garden/foliageMaterial.js` |
+| Change a season, the weather or the light | `src/world/sky/sky.js`; the autumn palette is in `src/world/garden/foliageMaterial.js` |
+| Change the colour of grass, bushes, leaf or flower swatches, the ground, the cliff or the boulders | `COLOURS` and `CLIFF` in `src/config/tuning.js`, or live in the developer panel (Island tab) |
+| Change the shape of the cliff | `CLIFF` in `src/config/tuning.js` (live in the developer panel); how it is built: `src/world/island/cliff.js` |
 | Change the island's shape | `edgeRadius` in `src/world/island/outline.js`; sizes in `src/config/island.js` |
 | Change the terrain rules (heights, slope limit) | `src/world/island/terrain.js` |
 | Change what is saved, or rename a setting | `src/persistence/save.js`; raise `SAVE_VERSION` and convert old saves in `src/persistence/saveMigration.js`, or players lose their settings |
@@ -333,7 +337,7 @@ in tight maths.
 
 1. **Structure** (done): the layout above, with no change in behaviour.
 2. **Names** (done): full names for classes, fields, garden items, tool settings and model definitions; the placed
-   lights moved out of `sky.js` into `world/sky/lights.js`; save format 2 with conversion of older saves. The table
+   lights moved out of `sky.js` into `world/sky/lights.js`; save format 2 with conversion of older saves (format 3 since 23 December: trees and flowers store a swatch index, GDD D27). The table
    "Old names" above lists what changed.
 3. **Types** (done): `jsconfig.json` with strict type checking, the shared shapes in `src/types.d.ts`, JSDoc types on
    every parameter; full names inside `gardenAudio.js` and `terrain.js`.

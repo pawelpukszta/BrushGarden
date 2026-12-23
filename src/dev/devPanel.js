@@ -6,7 +6,8 @@ import { Pane } from 'tweakpane';
 import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { applyColours } from '../world/colours.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -51,13 +52,14 @@ const niceCeiling = (value) => {
  * @param {import('three').WebGLRenderer} game.renderer
  * @param {import('../world/garden/garden.js').Garden} game.garden
  * @param {import('../world/sky/sky.js').Sky} game.sky
+ * @param {import('../world/island/island.js').Island} game.island for rebuilding the cliff after its sliders move
  * @param {import('../world/sky/lights.js').PlacedLights} game.lights
  * @param {import('../world/effects/waterfalls.js').Waterfalls} game.waterfalls
  * @param {() => { pixelRatio: number, bloom: boolean, tiltShift: boolean, lightShafts: boolean }} game.quality what adaptive quality has left switched on
  * @param {import('../types').Environment} game.environment the atmosphere the player has set
  * @param {import('three/addons/controls/OrbitControls.js').OrbitControls} game.controls the camera, for its distance in the report
  */
-export function createDevPanel({ renderer, garden, sky, lights, waterfalls, quality, environment, controls }) {
+export function createDevPanel({ renderer, island, garden, sky, lights, waterfalls, quality, environment, controls }) {
   const info = renderer.info;
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
   const gpuTimer = createGpuTimer(/** @type {WebGL2RenderingContext} */ (renderer.getContext()));
@@ -148,8 +150,8 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
 
   // --- tuning and status: one tab per area, under the measurements
   const settingsPane = new Pane({ container: tabsBox, title: 'Tuning' }); // a title makes it collapsible: phones have no backquote key
-  const tabs = settingsPane.addTab({ pages: [{ title: 'Performance' }, { title: 'Effects' }, { title: 'Wind' }, { title: 'Weather' }, { title: 'Grass' }] });
-  const [performancePage, effectsPage, windPage, weatherPage, grassPage] = tabs.pages;
+  const tabs = settingsPane.addTab({ pages: [{ title: 'Performance' }, { title: 'Effects' }, { title: 'Wind' }, { title: 'Weather' }, { title: 'Grass' }, { title: 'Island' }] });
+  const [performancePage, effectsPage, windPage, weatherPage, grassPage, islandPage] = tabs.pages;
 
   /**
    * Sliders write straight into the values the game reads; changes survive a reload so you can iterate.
@@ -157,9 +159,13 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
    * @param {Record<string, (string | number)[]>} table a *_TUNING table from config/tuning.js
    * @param {Record<string, number>} values the object the game reads
    * @param {boolean} [expanded] open at start; the first section of each tab is
+   * @param {() => void} [apply] for values that are built into a mesh: called once stored values are loaded and after every change
    */
-  const addTuningSection = (page, title, storageKey, table, values, expanded = false) => {
-    try { Object.assign(values, JSON.parse(localStorage.getItem(storageKey) ?? 'null')); } catch { /* nothing stored */ }
+  const addTuningSection = (page, title, storageKey, table, values, expanded = false, apply) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+      if (stored) { Object.assign(values, stored); apply?.(); }
+    } catch { /* nothing stored */ }
     const folder = page.addFolder({ title, expanded });
     for (const [name, [, min, max, note, step]] of Object.entries(table)) {
       const isSwitch = step !== undefined && +step === 1 && +max - +min === 1;
@@ -167,10 +173,11 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
       const switchState = { get on() { return values[name] > 0.5; }, set on(on) { values[name] = on ? 1 : 0; } };
       const binding = isSwitch
         ? folder.addBinding(switchState, 'on', { label: name })
+        : name.endsWith('Colour') ? folder.addBinding(values, name, { view: 'color' })
         : folder.addBinding(values, name, { min: +min, max: +max, step: step === undefined ? undefined : +step, format: (value) => String(+value.toFixed(3)) });
       binding.element.title = String(note);
     }
-    folder.on('change', () => localStorage.setItem(storageKey, JSON.stringify(values)));
+    folder.on('change', () => { localStorage.setItem(storageKey, JSON.stringify(values)); apply?.(); });
     folder.addButton({ title: 'Reset to defaults' }).on('click', () => {
       for (const [name, [defaultValue]] of Object.entries(table)) values[name] = +defaultValue;
       folder.refresh(); // fires 'change', which stores the defaults: remove them after it
@@ -192,6 +199,8 @@ export function createDevPanel({ renderer, garden, sky, lights, waterfalls, qual
   addTuningSection(weatherPage, 'Thunderstorm', 'brush-garden-storm-1', STORM_TUNING, STORM);
   addTuningSection(weatherPage, 'Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
   addTuningSection(grassPage, 'Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS, true);
+  addTuningSection(islandPage, 'Cliff', 'brush-garden-cliff-1', CLIFF_TUNING, CLIFF, true, () => island.rebuildCliff());
+  addTuningSection(islandPage, 'Colours: plants, ground, boulders', 'brush-garden-colours-1', COLOUR_TUNING, COLOURS, false, applyColours);
 
   // the state of the garden and the renderer, in the Performance tab under the experiments
   /** @type {[label: string, read: () => string, note: string][]} */

@@ -24,7 +24,7 @@ export const grassBrush = {
     const near = world.garden.query(position.x, position.z, settings.size + spacing, (category) => category === 'grass');
     scatter(position, settings.size, Math.ceil(settings.size * settings.size * 9 * settings.density), (x, z) => {
       if (near.some((clump) => (clump.x - x) ** 2 + (clump.z - z) ** 2 < spacingSquared)) return;
-      place(model, x, z, randomBetween(1.2, 1.8), { scaleY: heightScale * randomBetween(0.8, 1.2), tint: settings.kind ? 0x5fb878 : undefined });
+      place(model, x, z, randomBetween(1.2, 1.8), { scaleY: heightScale * randomBetween(0.8, 1.2) });
       near.push({ x, z });
     });
     audio.pluck(4, 0.35, 0.04);

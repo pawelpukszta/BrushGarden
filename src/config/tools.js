@@ -5,6 +5,8 @@
 // `key` names the setting it edits and `value` is that setting's starting value.
 // Tools with `editsEnvironment` change the shared environment (core/state.js) instead of a brush's own settings
 // and do not replace the brush in hand. Tools with `action` do one thing when clicked and have no panel.
+import { COLOURS } from './tuning.js';
+
 /** @typedef {import('../types').Control} Control */
 /** @typedef {import('../types').ControlLabel} ControlLabel */
 /** @param {string} key @param {ControlLabel} label @param {number} min @param {number} max @param {number} value @param {'clock' | 'degrees'} [display] how the value is shown; default: percent @returns {Control} */
@@ -18,8 +20,9 @@ const option = (colour, name) => ({ colour, name });
 export const SEASON = { SPRING: 0, SUMMER: 1, AUTUMN: 2, WINTER: 3 };
 export const WEATHER_TYPE = { CLEAR: 0, RAIN: 1, SNOW: 2, MIST: 3, CHANGING: 4 }; // changing: the weather comes and goes by itself
 
-export const LEAF_COLOURS = [0x5c9a2e, 0x9dc03a, 0x2f7a4a, 0xd9a441];
-export const FLOWER_COLOURS = [0xffffff, 0xf2a6c8, 0x9b7bea, 0xffd84a, 0xf0563c];
+// The swatches of the tree and flower brushes; a tree or flower stores the index of its swatch. Tuned in the developer panel (COLOURS).
+export const LEAF_COLOURS = [COLOURS.leaf1Colour, COLOURS.leaf2Colour, COLOURS.leaf3Colour, COLOURS.leaf4Colour];
+export const FLOWER_COLOURS = [COLOURS.flower1Colour, COLOURS.flower2Colour, COLOURS.flower3Colour, COLOURS.flower4Colour, COLOURS.flower5Colour];
 export const GLOW_COLOURS = [0xffb45e, 0xff8fc0, 0x7fe0ff, 0xa8ff8a];
 /** @param {number[]} colours */
 const swatches = (colours) => colours.map((colour) => option('#' + colour.toString(16).padStart(6, '0')));

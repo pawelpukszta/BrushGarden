@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.38 (23 December 2026). Living document: update it together with the code.
+Version 0.39 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.38 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. Next: accessibility. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). Next: accessibility. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -101,7 +101,10 @@ Brushes place objects; settings panels change the world and keep the current bru
 
 ### 5.1 Island
 
-A top with a wobbly outline (`edgeRadius()`), a low-poly cliff underneath and a ring of boulders.
+A top with a wobbly outline (`edgeRadius()`), a low-poly cliff underneath and boulders growing out of
+its wall. The cliff (`world/island/cliff.js`, decision D27) is a thin grass lip, a band of soil with a
+crumbled lower edge and rock that hangs down in several peaks, layered and coloured per face, pale under
+the soil and grey at the tips. Its shape and colours are the `CLIFF` values of `config/tuning.js`.
 The top starts flat and the Terrain brush shapes it into gentle hills and hollows (decision D17):
 one height value per cell of a 128 x 128 grid (`island.terrain.heights`, 17 cm cells), at most 1.5 units up and
 1 unit down. The rim always stays at zero, so the cliff, the rim boulders, the grass fringe and the
@@ -177,7 +180,9 @@ The save carries a format version; a save in an older format is converted when i
 
 ## 6. Art direction
 
-Stylized and soft: saturated greens, lavender rock. Lighting is Lambert with softened foliage
+Stylized and soft: yellow-green grass and leaves, warm pale rock, brown soil, after the floating
+islands of the *Sky Realms* pack by Harmashyn (decision D27; only the look, none of its files).
+Every colour of plants, ground, cliff and boulders is one value in `config/tuning.js` (`COLOURS`, `CLIFF`). Lighting is Lambert with softened foliage
 normals, so leaves never go black from behind. Models come from the Quaternius *Stylized Nature
 MegaKit* (CC0).
 
@@ -235,6 +240,7 @@ each picture should show: `docs/model-reference.png`, rendered from the game's m
 | The starting point: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look (no longer the target, see D15) | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
 | Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`world/effects/pointerTrail.js`), written from scratch. |
 | Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL on r170, so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
+| The cliff (grass lip, soil band, pale rock in layers, several hanging peaks) and the colours of grass, soil and rock | *Sky Realms* by Harmashyn, a free pack of floating island models: https://harmashyn.itch.io/sky-realms | The look only (D27): shapes rebuilt procedurally, colours sampled from its atlas and then tuned by the author. No model or texture of the pack is in the game; its licence forbids redistributing them as assets. |
 
 Add a row here whenever a feature is modelled on someone else's work.
 
@@ -458,7 +464,8 @@ Kept in `docs/poc/index.html`.
   performance experiments, grass spacing, season, weather, time, wind, the GPU's name), so a
   measurement is one click and one paste.
   Under it, tabs: Performance (the experiments, then the state of the garden and renderer), Effects,
-  Wind, Weather, Grass; the first section of each tab starts open, only the tabs scroll. Every row
+  Wind, Weather, Grass, Island (the cliff's shape and colours; the colours of plants, ground and
+  boulders, with colour pickers); the first section of each tab starts open, only the tabs scroll. Every row
   explains itself on hover (desktop only; there is no hover on touch screens). Values are stored
   under the same keys as before, so tuned values survive the change; "Copy values as JSON" replaces
   the old JSON box. Switches and choices have a step of 1 (a fifth, optional field in a `*_TUNING` entry). Both
@@ -912,6 +919,53 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   Python packages (`numpy`, `meshoptimizer`). The old index lists stay in the files as dead bytes.
 - **Long term:** trees, bushes and rocks can follow with their own ratio (one more prefix). If a full
   budget must hold 60 fps, lower the budgets by about a quarter (D24 explains why that is hard later).
+
+### D27: Cliff and colours after the Sky Realms pack; trees and flowers store a swatch
+
+- **Question** (the author, 23 December): can the islands of the free *Sky Realms* pack by Harmashyn
+  (`SR_01_SmallIsland`, `SR_02_MediumIsland`, `SR_03_StartingIsland`) replace the procedural islands,
+  and if not, can their style be carried over?
+- **Found:** each island is one mesh with one material and one shared 2048 px colour atlas (3,392,
+  3,800 and 5,800 triangles; grass at y = 0). Their outlines are jagged polygons (the medium one an
+  oval of 15.8 x 10.4 with terraces), while masks, the terrain grid, water, rim, fringe and waterfalls
+  all follow `edgeRadius()`. The top is static, with tufts, roots and the grass lip baked in: no
+  sculpting, no seasons, no wind. The licence allows use and changes in games but no redistribution
+  of the models as assets and no sublicensing, which a public MIT repository would come close to.
+- **Options:** (A) replace the island meshes; (B) the pack's rock from the lip down under our own
+  ground, with the outline read from each model; (C) copy the look into the procedural cliff.
+- **Chosen by the author:** C, with the pack's colours, and the existing models tuned towards them.
+- **Built:**
+  - `world/island/cliff.js`: a grass lip, a band of soil with a zigzag lower edge, an optional pale
+    ledge, then a height field over a polar grid: a slab under the whole island plus cone-shaped
+    peaks, pulled towards horizontal layers and jittered. One flat colour per face, from the top
+    rock colour to the deep one over the square root of the depth. Faces that look down or sideways
+    are brightened and warmed (`light`, `warm`), because only the dim, lilac sky light reaches them.
+  - `CLIFF_TUNING` (shape and four colours) and `COLOUR_TUNING` (grass, wispy grass, bushes, four leaf
+    swatches, five flower swatches, the ground of each season, boulders), both in the new Island tab
+    of the developer panel. A tuning entry whose name ends in "Colour" gets a colour picker. A cliff
+    slider rebuilds the mesh; a colour repaints the running game (`world/colours.js`).
+  - Rim boulders: about 84 on the medium island, sunk half-way into the wall at different heights,
+    so they read as rock growing out of the island (two tidy rows hid the layers; a sparse row
+    looked like stones laid on a shelf, the author).
+  - A tree or flower stores the index of its swatch, not a colour (`itemColour()` in
+    `world/garden/instancePool.js`; pines show every swatch 30 percent darker; wispy grass has its
+    own model tint). Save format 3: older saves are converted by the nearest hue
+    (`persistence/saveMigration.js`), the starter garden included.
+- **Values:** the cliff's shape and all colours are the author's (his slider and picker values of
+  23 December are the defaults). The colours first sampled from the pack's atlas, by area: grass
+  #93b828, lip #55801e, soil #824728, rock #c4b79e down to #82817e.
+- **Pros:** the island stays procedural: every size, the outline and every system on it work as
+  before; no file of the pack is in the repository; the whole palette is tuned live and kept in one
+  file; a change of palette repaints old gardens too.
+- **Cons:** less hand-made detail than the models (no roots, vines or crystals). The cliff carries
+  no snow. The swatch dots of the tool panel are built once at load, so they follow a colour tuned
+  in the panel only after a reload. Clover, fern, leafy plants and mushrooms take their colour from
+  textures and cannot be tuned. Boulders and the rocks of the rock brush share one colour.
+- **Long term:** roots, vines and crystals can come as our own props. A new palette is a change of
+  numbers in `config/tuning.js`; because items store swatches, it needs no new save format. If the
+  number of swatches ever shrinks, saved indices past the end fall back to the model's tint.
+- **Not checked yet:** the small and the large island with these cliff values, autumn and winter
+  with the new greens, waterfalls against the new wall.
 
 ### Open decisions for the developer
 

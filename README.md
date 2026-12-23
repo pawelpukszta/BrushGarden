@@ -55,7 +55,7 @@ Open the printed address in a recent Chrome, Edge, Firefox or Safari.
 | `[` and `]` | Brush size |
 | `D` | Day / night |
 | `Ctrl+Z` | Undo |
-| `` ` `` (backquote) | Developer panel: an FPS graph and one-minute graphs of frame time, GPU time, draw calls, triangles, geometries, textures, shaders and JS memory (hover a row for what it means), plus live tuning sliders in tabs: performance experiments, effects, wind, weather and grass. Also `?dev` in the address. |
+| `` ` `` (backquote) | Developer panel: an FPS graph and one-minute graphs of frame time, GPU time, draw calls, triangles, geometries, textures, shaders and JS memory (hover a row for what it means), plus live tuning sliders in tabs: performance experiments, effects, wind, weather, grass and island (the cliff's shape, and colour pickers for cliff, plants, ground and boulders). Also `?dev` in the address. |
 
 ## Project layout
 
@@ -168,6 +168,7 @@ through its own branch and a pull request.
 - Rendering: [three.js](https://threejs.org), MIT.
 - Inspiration for the game as a whole (look, toolbar, brush idea): a video by developer PEEP on X,
   <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden started as a hobby re-creation of that concept and is now growing its own character.
+- Look of the cliff and the colours of grass, soil and rock: after the floating islands of [Sky Realms by Harmashyn](https://harmashyn.itch.io/sky-realms). Only the look is copied; the game contains no asset of that pack.
 - Ideas for upcoming atmosphere effects: [folio-2025 by Bruno Simon](https://github.com/brunosimon/folio-2025) (MIT).
 - Inspiration for the pointer trail (grass that lies down under the cursor and slowly rises):
   the *Interactive Trail System* in the [procedural grass lab by penev.tech](https://penev.tech/labs/grass),

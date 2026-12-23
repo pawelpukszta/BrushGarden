@@ -82,7 +82,7 @@ export interface PoolItem extends GroundPoint {
   scale: number;
   /** Height. */
   scaleY: number;
-  /** Colour; default: the model's tint. */
+  /** Trees and flowers: index of the item's swatch (LEAF_COLOURS, FLOWER_COLOURS). Other models have none and take the model's tint. */
   tint?: number;
   /** Share of leaf clumps shown, 0..1; default 1. */
   fullness?: number;
@@ -230,7 +230,7 @@ export interface UndoRecord {
 /** The autosave, format version 2 (persistence/save.js). */
 export interface SavedGarden {
   v: number;
-  /** By model name: [x, z, rotation, scale, scaleY, tint or -1, fullness] per item. */
+  /** By model name: [x, z, rotation, scale, scaleY, swatch index or -1, fullness] per item. */
   items: Record<string, number[][]>;
   /** The paint masks as PNG data URLs. */
   dirt?: string;
