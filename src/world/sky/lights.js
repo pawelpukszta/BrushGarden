@@ -1,10 +1,11 @@
-// The lights the player places: fireflies and glow lights.
+// The small lights of the island: the glow lights the player places and the fireflies the island grows by itself (wildFireflies.js).
 // Fireflies and the orbs of glow lights are additive sprites in one point cloud; each glow light also gets one of a
 // fixed pool of real point lights. The pool never changes size, so placing or erasing a light never recompiles shaders.
 import * as THREE from 'three';
 import { MAX_GLOW_LIGHTS, MAX_FIREFLIES } from '../../config/island.js';
-import { GLOW } from '../../config/tuning.js';
+import { GLOW, FIREFLY } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
+import { wildFireflies } from './wildFireflies.js';
 
 const ORB_HEIGHT = 0.55; // a glow light floats this far above the ground
 
@@ -22,10 +23,12 @@ function glowSprite() {
 }
 
 export class PlacedLights {
-  /** @param {THREE.Scene} scene @param {THREE.WebGLRenderer} renderer @param {import('../island/island.js').Island} island */
-  constructor(scene, renderer, island) {
+  /** @param {THREE.Scene} scene @param {THREE.WebGLRenderer} renderer @param {import('../island/island.js').Island} island @param {import('../garden/garden.js').Garden} garden */
+  constructor(scene, renderer, island, garden) {
     this.island = island;
-    /** Fireflies: { x, y: height above the ground, z, size, brightness }. */
+    this.garden = garden;
+    this.sinceFireflies = Infinity; // seconds since the fireflies were last settled: the first frame settles them
+    /** Fireflies: { x, y: height above the ground, z, size, brightness }. Never saved: settleFireflies() derives them from the garden. */
     /** @type {import('../../types').Firefly[]} */
     this.fireflies = [];
     /** Glow lights, oldest first: { x, z, size, brightness, colour }. */
@@ -92,6 +95,13 @@ export class PlacedLights {
     this.spriteMaterial.uniforms.uScale.value = renderer.domElement.height * 0.5; // point sprites are sized in device pixels
   }
 
+  /** Let the fireflies follow the garden. update() does it every FIREFLY.every seconds; call it to see the answer at once. */
+  settleFireflies() {
+    this.sinceFireflies = 0;
+    this.fireflies = wildFireflies(this.garden, this.island);
+    this.sync();
+  }
+
   /** Call after fireflies, glows or the preview changed, or the ground moved: re-uploads the fireflies and re-assigns the pooled lights. */
   sync() {
     let index = 0;
@@ -114,6 +124,7 @@ export class PlacedLights {
 
   /** Per frame. night: 0 by day, 1 at night (fireflies and glows come alive at dusk). @param {number} dt @param {number} night */
   update(dt, night) {
+    if ((this.sinceFireflies += dt) >= FIREFLY.every) this.settleFireflies();
     const duskGlow = 0.25 + 0.75 * night;
     this.spriteMaterial.uniforms.uGlow.value = duskGlow;
     let upload = this.orbsNeedUpload;

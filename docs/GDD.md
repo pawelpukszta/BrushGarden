@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.39 (23 December 2026). Living document: update it together with the code.
+Version 0.41 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.39 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). Next: accessibility. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -76,6 +76,8 @@ change the mood (time, season, weather) → keep painting or take a photo.
 ## 4. Tools
 
 Brushes place objects; settings panels change the world and keep the current brush active.
+Fireflies have no brush (D28): they come by themselves around trees that stand close together and
+over water, on calm summer evenings (5.4).
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
@@ -87,10 +89,9 @@ Brushes place objects; settings panels change the world and keep the current bru
 | Path | Width, Kind | Dirt path painted into the ground, or round / square stepping stones. Clears grass. |
 | Water | Width | Paints water directly; use it to widen or reshape a pond. |
 | Terrain | Brush, Strength, Mode | Raises gentle hills, digs hollows or smooths them out. Everything planted follows the ground. Water stays level: the ground under and around it is pressed flat. |
-| Eraser | Brush | Removes everything under the cursor, including water, paths and lights. |
+| Eraser | Brush | Removes everything under the cursor, including water, paths and glow lights. |
 | Undo | none | Reverts the last stroke. |
 | Glow light | Size, Brightness, Colour | Places a glowing orb with a real point light (up to 6; the oldest is recycled). |
-| Fireflies | Brush, Firefly size, Brightness | Scatters drifting fireflies. Brightest at night. Size and brightness apply to the fireflies placed from then on, like the size of a tree. |
 | Wind | Strength, Direction | Drives plant sway, falling particles and the wind ambience. |
 | Sky & light | Time of day, Sun direction, Day cycle | Continuous 24 h lighting; optional automatic cycle (4 minutes per day). |
 | Season & weather | Season, Weather, Intensity | Spring, summer, autumn, winter; clear, rain, snow, mist, or changing (the weather comes and goes by itself). |
@@ -139,7 +140,7 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
 - **Seasonal character (author's rules):** every season has its own mood.
   - Spring: everything wakes up. Fresh green grass and small plants are still short (60 percent of full height), tree crowns are
     not quite full, flowers bloom, butterflies appear.
-  - Summer: full bloom, everything fully grown. Fireflies join in, on calm evenings only.
+  - Summer: full bloom, everything fully grown. Fireflies join in on calm evenings and nights, from about 18:00 to about 5:20 (the author's rule, `FIREFLY.from` and `until`).
   - Autumn: colourful on purpose (the author: autumn can be beautiful too). Grass, bushes and deciduous
     trees turn late green, amber (#FFC107, the widest band), orange, copper and brown; tree and bush
     leaves also turn red and burgundy, kept to the last sixth of the palette (the author allowed red on
@@ -171,7 +172,7 @@ noise that follow the weather, crickets at night and a soft pluck for every brus
 ### 5.6 Persistence
 
 The garden autosaves to `localStorage` about a second after each change (items, both masks,
-lights, environment, brush settings). A first visit has no garden: the player starts with New island
+glow lights, environment, brush settings; fireflies are derived from the garden and not saved). A first visit has no garden: the player starts with New island
 and an empty island of the chosen size. Behind its start screen stands the starter garden, the
 author's own garden exported from the game into `assets/starter-garden.json` (it replaced a sparse
 garden planted by code, which he found lacking in detail), scaled to the island's size.
@@ -192,7 +193,7 @@ The author set the look with a mock-up and his own low-poly icons. The island st
 the screen; the interface sits around it on translucent purple panels that do not compete with the
 colours of the garden.
 
-- **Toolbar** along the bottom, always visible: 15 tools with the author's icons, in four groups
+- **Toolbar** along the bottom, always visible: 14 tools with the author's icons, in four groups
   (brushes, editing, lights, atmosphere). Exactly one button has the lime glow: the tool whose
   settings the panel shows, or the brush in hand when no settings panel is open.
 - **Tool panel** on the left, shown once a tool is chosen: the tool's picture standing on top of the
@@ -264,7 +265,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Point lights | 6, fixed; the glow preview borrows one of them | `MAX_GLOW_LIGHTS` pool (`world/sky/lights.js`) |
 | Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `world/sky/sky.js` |
 | Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `world/effects/particles.js` |
-| Fireflies | 1500 | `MAX_FIREFLIES` |
+| Fireflies | 1186 grown by the island (`FIREFLY.limit`, the author's value); the sprite buffer holds 1500 | `MAX_FIREFLIES` |
 | Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `world/effects/particles.js` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `world/effects/waterfalls.js` |
 | Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `world/island/island.js` |
@@ -966,6 +967,41 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   number of swatches ever shrinks, saved indices past the end fall back to the model's tint.
 - **Not checked yet:** the small and the large island with these cliff values, autumn and winter
   with the new greens, waterfalls against the new wall.
+
+### D28: The living island: the garden is answered by rules; fireflies are grown, not painted
+
+- **Context (23 December):** the author wants the game to support the cognitive side (cause and
+  effect), hold attention and invite experiments, with no score, currency or tasks. Of eight ideas
+  (Project doc `claude/IDEAS.md`) he chose the discovery family first.
+- **Decided by the author:** (1) rules are hinted, not listed and not fully hidden; the album of
+  discoveries comes only after the first three or four phenomena exist; (2) the game places
+  fireflies and creatures itself, in its own pool, and the Fireflies brush is removed; (3) the
+  island stays natural for now (no glowing plants or crystals); (4) animal models later, he is
+  looking for a pack; (5) order: rules and phenomena without new interface, then accessibility,
+  then the album.
+- **Built first:** wild fireflies (`world/sky/wildFireflies.js`, `FIREFLY_TUNING`, developer panel
+  section "Wild fireflies"). A tree with at least 3 other trees within 3.3 units gets 3 fireflies;
+  every 1.2 x 1.2 square of water gets one; at most 1186, thinned evenly above that. The island
+  looks at the garden every 10 seconds, so they answer a change a little later, not at once.
+  These are the author's slider values (23 December), brightness 1.5 included; the sliders for
+  brightness and the interval were widened because his values sat at their ends. Positions come
+  from a hash of the spot, so fireflies do not jump when the garden changes elsewhere. Season,
+  weather and the hour decide whether they show (5.4): summer, no rain, snow or strong wind, and
+  only from about 18:00 to about 5:20 (the author's rule; `from` and `until` in `FIREFLY_TUNING`).
+- **Removed:** the Fireflies tool (14 toolbar buttons), its brush settings and texts, fireflies in
+  the save, the undo record and the eraser. Saves keep format 3: painted fireflies in older saves
+  (and in `assets/starter-garden.json`) are ignored. The icon `assets/icons/fireflies.png` stays for
+  the album.
+- **Pros:** the player learns a rule by watching (plant a grove or dig a pond, come back on a summer
+  evening); no limit to manage; smaller save. **Cons:** fireflies cannot be put in an exact place
+  any more, and gardens that had painted ones lose them; a garden with neither groves nor water has
+  none, and nothing says why until the hints exist.
+- **Long term:** the next phenomena (mist over water, petals in spring wind, a rainbow over a
+  waterfall) follow the same shape: a pure function from garden and atmosphere to what appears.
+  Extract a shared rule table only when a second rule shows what is common. The album and its hints
+  need texts in five languages (D20) and keyboard access (step 5).
+- **Not judged yet:** fireflies that the garden gains or loses appear and vanish at once, without a
+  fade (the hours and the weather do fade them); the lights group of the toolbar now holds a single button.
 
 ### Open decisions for the developer
 

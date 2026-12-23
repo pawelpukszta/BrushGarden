@@ -4,13 +4,13 @@
 export const PL = {
   tools: {
     grass: 'Trawa', flower: 'Kwiaty', plant: 'Krzewy i rośliny', tree: 'Drzewa', rock: 'Kamienie', path: 'Ścieżka', water: 'Woda',
-    terrain: 'Teren', eraser: 'Gumka', undo: 'Cofnij (Ctrl+Z)', glow: 'Światełko', fireflies: 'Świetliki', wind: 'Wiatr',
+    terrain: 'Teren', eraser: 'Gumka', undo: 'Cofnij (Ctrl+Z)', glow: 'Światełko', wind: 'Wiatr',
     sky: 'Niebo i światło', season: 'Pora roku i pogoda', menu: 'Ustawienia',
   },
   toolGroups: { brushes: 'Pędzle', editing: 'Edycja', lights: 'Światła', atmosphere: 'Atmosfera' },
   controls: {
     brush: 'Rozmiar pędzla', size: 'Rozmiar', width: 'Szerokość', length: 'Długość', density: 'Gęstość', kind: 'Rodzaj', colour: 'Kolor',
-    flowerSize: 'Wysokość kwiatów', fireflySize: 'Rozmiar świetlików', leaves: 'Kolor liści', fullness: 'Bujność', strength: 'Siła', brushStrength: 'Siła pędzla', mode: 'Tryb',
+    flowerSize: 'Wysokość kwiatów', leaves: 'Kolor liści', fullness: 'Bujność', strength: 'Siła', brushStrength: 'Siła pędzla', mode: 'Tryb',
     brightness: 'Jasność', direction: 'Kierunek', timeOfDay: 'Pora dnia', sunDirection: 'Kierunek słońca',
     dayCycle: 'Upływ dnia', season: 'Pora roku', weather: 'Pogoda', intensity: 'Natężenie', music: 'Muzyka', sounds: 'Dźwięki',
     language: 'Język', takePhoto: 'Zrób zdjęcie', newIsland: 'Nowa wyspa',

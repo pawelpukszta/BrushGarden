@@ -24,9 +24,8 @@ function clearIsland() {
   island.dirt.clear();
   island.water.clear();
   island.terrain.setHeights(null);
-  lights.fireflies = [];
   lights.glows = [];
-  lights.sync();
+  lights.settleFireflies();
   history.stack.length = 0;
   scheduleSave();
 }

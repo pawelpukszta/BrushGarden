@@ -18,7 +18,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Lay paths:** trodden dirt or stepping stones.
 - **Pick your island:** small, medium or large, chosen when you start a new island.
 - **Shape the land:** raise gentle hills, dig hollows and smooth them out; everything planted follows the ground.
-- **Light it up:** glowing orbs with real light and bloom, and fireflies with adjustable size and brightness.
+- **Light it up:** glowing orbs with real light and bloom, and fireflies that come by themselves to groves and ponds on calm summer evenings.
 - **Change the mood:** time of day (or an automatic day cycle), rain, snow, mist and wind, or weather that changes by itself. Heavy rain brings distant thunder.
 - **Four seasons with a character of their own:** short fresh grass and butterflies in spring, full bloom and
   fireflies on calm summer evenings, yellow, orange and brown in autumn, snow, drifts and bare trees in winter.

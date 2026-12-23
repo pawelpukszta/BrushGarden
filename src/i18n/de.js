@@ -4,13 +4,13 @@
 export const DE = {
   tools: {
     grass: 'Gras', flower: 'Blumen', plant: 'Büsche & Pflanzen', tree: 'Bäume', rock: 'Steine', path: 'Weg', water: 'Wasser',
-    terrain: 'Gelände', eraser: 'Radierer', undo: 'Rückgängig (Strg+Z)', glow: 'Leuchte', fireflies: 'Glühwürmchen', wind: 'Wind',
+    terrain: 'Gelände', eraser: 'Radierer', undo: 'Rückgängig (Strg+Z)', glow: 'Leuchte', wind: 'Wind',
     sky: 'Himmel & Licht', season: 'Jahreszeit & Wetter', menu: 'Einstellungen',
   },
   toolGroups: { brushes: 'Pinsel', editing: 'Bearbeiten', lights: 'Lichter', atmosphere: 'Atmosphäre' },
   controls: {
     brush: 'Pinsel', size: 'Größe', width: 'Breite', length: 'Länge', density: 'Dichte', kind: 'Art', colour: 'Farbe',
-    flowerSize: 'Blütengröße', fireflySize: 'Glühwürmchengröße', leaves: 'Blätter', fullness: 'Fülle', strength: 'Stärke', brushStrength: 'Stärke', mode: 'Modus',
+    flowerSize: 'Blütengröße', leaves: 'Blätter', fullness: 'Fülle', strength: 'Stärke', brushStrength: 'Stärke', mode: 'Modus',
     brightness: 'Helligkeit', direction: 'Richtung', timeOfDay: 'Tageszeit', sunDirection: 'Sonnenrichtung',
     dayCycle: 'Tageslauf', season: 'Jahreszeit', weather: 'Wetter', intensity: 'Intensität', music: 'Musik', sounds: 'Geräusche',
     language: 'Sprache', takePhoto: 'Foto aufnehmen', newIsland: 'Neue Insel',

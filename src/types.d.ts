@@ -159,7 +159,6 @@ export interface BrushSettings {
   terrain: { size: number; strength: number; mode: number };
   eraser: { size: number };
   glow: { size: number; brightness: number; colour: number };
-  fireflies: { size: number; fireflySize: number; brightness: number };
 }
 
 // ---- tools and brushes --------------------------------------------------------------------------------------------
@@ -222,7 +221,7 @@ export interface UndoRecord {
   dirt?: ImageData;
   water?: ImageData | null;
   height?: Float32Array;
-  lights?: [Firefly[], GlowLight[]];
+  glows?: GlowLight[];
 }
 
 // ---- persistence --------------------------------------------------------------------------------------------------
@@ -237,7 +236,6 @@ export interface SavedGarden {
   water?: string;
   /** Terrain heights in steps of 2 mm, when the island is not flat. */
   height?: number[];
-  fireflies?: Firefly[];
   glows?: GlowLight[];
   environment: Partial<Environment>;
   brushSettings: Partial<BrushSettings>;

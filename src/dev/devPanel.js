@@ -4,10 +4,10 @@
 // Hover a row (desktop) to read what it measures or does.
 import { Pane } from 'tweakpane';
 import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
-import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, MAX_FIREFLIES, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
+import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { applyColours } from '../world/colours.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -190,6 +190,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
   addTuningSection(effectsPage, 'Tilt-shift', 'brush-garden-tilt-1', TILT_TUNING, TILT, true);
   addTuningSection(effectsPage, 'Light shafts', 'brush-garden-shaft-1', SHAFT_TUNING, SHAFT);
   addTuningSection(effectsPage, 'Glow light', 'brush-garden-glow-1', GLOW_TUNING, GLOW);
+  addTuningSection(effectsPage, 'Wild fireflies', 'brush-garden-firefly-1', FIREFLY_TUNING, FIREFLY, false, () => lights.settleFireflies());
   addTuningSection(effectsPage, 'Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
   addTuningSection(effectsPage, 'Frozen waterfall', 'brush-garden-ice-1', ICE_TUNING, ICE);
   addTuningSection(windPage, 'Travelling wind', 'brush-garden-wind-1', WIND_TUNING, WIND, true);
@@ -209,7 +210,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
       'Triangles of everything placed with brushes, against the budget. At 100% the brushes stop planting.'],
     ['Painted objects', () => `${formatCount(garden.all().length)} in ${Object.keys(garden.pools).length} pools`,
       'Placed instances and the model pools holding them. More pools means more draw calls; more objects means more triangles.'],
-    ['Lights', () => `${lights.glows.length} / ${MAX_GLOW_LIGHTS} glows, ${formatCount(lights.fireflies.length)} / ${formatCount(MAX_FIREFLIES)} fireflies`,
+    ['Lights', () => `${lights.glows.length} / ${MAX_GLOW_LIGHTS} glows, ${formatCount(lights.fireflies.length)} / ${formatCount(FIREFLY.limit)} wild fireflies`,
       'Glows are real point lights: every lit pixel pays for all six slots. Fireflies are sprites and nearly free.'],
     ['Waterfalls', () => `${waterfalls.count} falls, ${waterfalls.width.toFixed(1)} units wide`,
       'Stretches of the rim where painted water spills over. All falls share two draw calls; the rim is rescanned only when water changes.'],

@@ -22,7 +22,7 @@ export function createWorld() {
   world.garden = new Garden(scene);
   world.sky = new Sky(scene, renderer, world.island, environment);
   world.sky.onThunder = (delay, volume) => audio.thunder(delay, volume);
-  world.lights = new PlacedLights(scene, renderer, world.island);
+  world.lights = new PlacedLights(scene, renderer, world.island, world.garden);
   world.particles = new Particles(scene);
   world.waterfalls = new Waterfalls(scene, world.island, world.particles.pointScale);
   world.snowdrifts = new Snowdrifts(scene, world.island, world.garden);

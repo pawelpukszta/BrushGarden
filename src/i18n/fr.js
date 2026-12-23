@@ -5,13 +5,13 @@
 export const FR = {
   tools: {
     grass: 'Herbe', flower: 'Fleurs', plant: 'Buissons et plantes', tree: 'Arbres', rock: 'Rochers', path: 'Chemin', water: 'Eau',
-    terrain: 'Terrain', eraser: 'Gomme', undo: 'Annuler (Ctrl+Z)', glow: 'Lueur', fireflies: 'Lucioles', wind: 'Vent',
+    terrain: 'Terrain', eraser: 'Gomme', undo: 'Annuler (Ctrl+Z)', glow: 'Lueur', wind: 'Vent',
     sky: 'Ciel et lumière', season: 'Saison et météo', menu: 'Paramètres',
   },
   toolGroups: { brushes: 'Pinceaux', editing: 'Édition', lights: 'Lumières', atmosphere: 'Ambiance' },
   controls: {
     brush: 'Pinceau', size: 'Taille', width: 'Largeur', length: 'Longueur', density: 'Densité', kind: 'Type', colour: 'Couleur',
-    flowerSize: 'Taille des fleurs', fireflySize: 'Taille des lucioles', leaves: 'Feuilles', fullness: 'Feuillage', strength: 'Force', brushStrength: 'Force', mode: 'Mode',
+    flowerSize: 'Taille des fleurs', leaves: 'Feuilles', fullness: 'Feuillage', strength: 'Force', brushStrength: 'Force', mode: 'Mode',
     brightness: 'Luminosité', direction: 'Direction', timeOfDay: 'Heure', sunDirection: 'Direction du soleil',
     dayCycle: 'Cycle du jour', season: 'Saison', weather: 'Météo', intensity: 'Intensité', music: 'Musique', sounds: 'Sons',
     language: 'Langue', takePhoto: 'Prendre une photo', newIsland: 'Nouvelle île',

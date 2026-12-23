@@ -1,4 +1,4 @@
-// Eraser: removes everything under the cursor, including paths, water and lights. The terrain stays.
+// Eraser: removes everything under the cursor, including paths, water and glow lights. The terrain stays.
 import { world } from '../world/world.js';
 import { removeNear } from './placement.js';
 
@@ -11,7 +11,6 @@ export const eraserBrush = {
     island.dirt.stamp(position.x, position.z, settings.size, false);
     island.water.stamp(position.x, position.z, settings.size, false);
     const outOfReach = (/** @type {import('../types').GroundPoint} */ light) => Math.hypot(light.x - position.x, light.z - position.z) > settings.size;
-    lights.fireflies = lights.fireflies.filter(outOfReach);
     lights.glows = lights.glows.filter(outOfReach);
     lights.sync();
   },

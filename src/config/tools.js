@@ -32,7 +32,7 @@ const swatches = (colours) => colours.map((colour) => option('#' + colour.toStri
 export const TOOLBAR_GROUPS = [
   { name: 'brushes', toolIds: ['grass', 'flower', 'plant', 'tree', 'rock', 'path', 'water', 'terrain'] },
   { name: 'editing', toolIds: ['eraser', 'undo'] },
-  { name: 'lights', toolIds: ['glow', 'fireflies'] },
+  { name: 'lights', toolIds: ['glow'] },
   { name: 'atmosphere', toolIds: ['wind', 'sky', 'season'] },
 ];
 
@@ -67,8 +67,6 @@ export const TOOLS = [
   { id: 'glow', buttonColour: '#f08a7a', radius: () => 0.4, controls: [
     slider('size', 'size', 0.5, 2, 1), slider('brightness', 'brightness', 0.3, 2, 1),
     dots('colour', 'colour', swatches(GLOW_COLOURS))] },
-  { id: 'fireflies', buttonColour: '#f2d06a', radius: (settings) => settings.size, controls: [
-    slider('size', 'brush', 0.4, 2.5, 1.2), slider('fireflySize', 'fireflySize', 0.4, 2, 1), slider('brightness', 'brightness', 0.3, 1.5, 1)] },
   { id: 'wind', buttonColour: '#6fb08f', editsEnvironment: true, controls: [
     slider('wind', 'strength', 0, 2, 0.5), slider('windDirection', 'direction', 0, 360, 30, 'degrees')] },
   { id: 'sky', buttonColour: '#f2c14a', editsEnvironment: true, controls: [

@@ -38,6 +38,35 @@ await frame();
 const n0 = await count();
 assert.equal(n0, 0, 'the first island starts empty');
 
+// fireflies are not painted: the island grows them among trees that stand close together and over water
+const fireflies = () => page.evaluate(() => { brushGarden.lights.settleFireflies(); return brushGarden.lights.fireflies.length; });
+const plantPines = (spots) => page.evaluate((spots) => { for (const [x, z] of spots) brushGarden.garden.add({ model: 'Pine_1', x, z, y: 0, rotation: 0, scale: 1, scaleY: 1 }, false); }, spots);
+assert.equal(await fireflies(), 0, 'an empty island has no fireflies');
+await plantPines([[0, 0]]);
+assert.equal(await fireflies(), 0, 'a lone tree draws none');
+await plantPines([[1, 0], [0, 1], [1, 1]]);
+assert.equal(await fireflies(), 12, 'four trees close together make a grove: three fireflies around each');
+assert.deepEqual(await page.evaluate(() => brushGarden.lights.fireflies[0]), await page.evaluate(() => { brushGarden.lights.settleFireflies(); return brushGarden.lights.fireflies[0]; }), 'and they stay where they are from one look to the next');
+await page.evaluate(() => brushGarden.garden.clear());
+assert.equal(await fireflies(), 0, 'they leave with the trees');
+assert.ok(await page.evaluate(() => {
+  const { island, lights } = brushGarden, dry = island.water.snapshot();
+  island.water.stamp(2, 2, 1.5);
+  lights.settleFireflies();
+  const overWater = lights.fireflies.length;
+  island.water.restore(dry);
+  lights.settleFireflies();
+  return overWater > 0 && lights.fireflies.length === 0;
+}), 'water draws fireflies too, and they leave with it');
+assert.deepEqual(await page.evaluate(() => {
+  const { sky, environment } = brushGarden, before = { ...environment };
+  Object.assign(environment, { season: 1, weather: 0, wind: 0, dayCycle: false });
+  const out = [12, 17.5, 18.5, 23, 3, 5, 6].map((hour) => { environment.time = hour; sky.update(0, true); return sky.season.fireflies; });
+  Object.assign(environment, before);
+  sky.update(0, true);
+  return out;
+}), [0, 0, 1, 1, 1, 1, 0], 'fireflies are out from 18:00 to 5:20 only');
+
 await tool('Trees');
 assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .tiles [aria-pressed=true]').length]), [0.9, 2],
   'the tool panel shows the settings of the brush: its size, and one chosen dot each for kind and leaves');
@@ -272,10 +301,10 @@ assert.deepEqual(await page.evaluate(() => Object.fromEntries(brushGarden.garden
   { Pine_1: null, Pine_2: 2, CommonTree_1: 3, Flower_4_Single: 4, Grass_Wispy_Short: null }, 'saved colours became swatch indices');
 assert.deepEqual(await page.evaluate(() => {
   const { garden, lights, environment, brushSettings } = brushGarden, [tree] = garden.all();
-  return { tree: [tree.model, tree.rotation, tree.scale, tree.scaleY, tree.fullness], firefly: lights.fireflies[0], glow: lights.glows[0],
+  return { tree: [tree.model, tree.rotation, tree.scale, tree.scaleY, tree.fullness], glow: lights.glows[0],
     sky: [environment.sunAzimuth, environment.dayCycle, environment.windDirection, environment.season], treeBrush: brushSettings.tree, glowBrush: brushSettings.glow };
 }), {
-  tree: ['Pine_1', 0.5, 1.2, 1.3, 0.8], firefly: { x: 0, y: 1, z: 0, size: 1.5, brightness: 0.7 }, glow: { x: 1, z: 1, size: 1.1, brightness: 0.9, colour: 0xffb45e },
+  tree: ['Pine_1', 0.5, 1.2, 1.3, 0.8], glow: { x: 1, z: 1, size: 1.1, brightness: 0.9, colour: 0xffb45e },
   sky: [123, false, 77, 2], treeBrush: { size: 1.25, kind: 0, leafColour: 2, fullness: 0.5 }, glowBrush: { size: 1.7, brightness: 0.4, colour: 3 },
 }, 'a save in the old format is converted when it loads');
 // languages: the whole interface follows the choice at once, numbers too, and the choice survives a reload

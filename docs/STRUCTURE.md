@@ -126,7 +126,8 @@ field or control kind is declared here first.
 | `garden/garden.js` | `Garden`: every item the player has placed; add, remove, query by position. Documents the shape of a garden item. |
 | `garden/foliageMaterial.js` | `applyFoliageShader()`: the one shader patch applied to every model (wind, pop-in, tint, seasons, snow, pointer trail) and `sharedUniforms`, the uniforms shared across the whole scene. |
 | `sky/sky.js` | `Sky`: time of day, seasons, weather (including living weather and thunderstorms) and wind. Turns the environment settings into light, sky colours, fog, falling particles and shader uniforms. |
-| `sky/lights.js` | `PlacedLights`: the fireflies and glow lights the player places, the glow preview, and the fixed pool of point lights behind the glows. |
+| `sky/lights.js` | `PlacedLights`: the glow lights the player places, the glow preview, the fixed pool of point lights behind the glows, and the sprites of the fireflies (`settleFireflies()`). |
+| `sky/wildFireflies.js` | `wildFireflies()`: where the island grows fireflies by itself (groves and water), from `FIREFLY` in `config/tuning.js`. The first rule of the living island (GDD D28). |
 | `sky/timeOfDay.js` | The day / night button: glides the time of day instead of jumping. |
 | `effects/particles.js` | `Particles`: point-sprite effects. Clouds below the island, planting bursts, wind streaks, butterflies and moths. |
 | `effects/leafFlurry.js` | The flurry of leaves when the season turns to autumn or winter. |
@@ -144,7 +145,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `index.js` | `BRUSHES`: tool id to brush. |
 | `placement.js` | Shared helpers: `place`, `scatter`, `canGrow`, `remove`, `removeNear`, `levelWater`. |
 | `preview.js` | The ghost of the next tree or plant and the live glow light under the cursor. |
-| `grass.js`, `flowers.js`, `plants.js`, `trees.js`, `rocks.js`, `path.js`, `water.js`, `terrain.js`, `eraser.js`, `glowLight.js`, `fireflies.js` | One brush each. `rocks.js` also turns a closed loop of rocks into a pond. |
+| `grass.js`, `flowers.js`, `plants.js`, `trees.js`, `rocks.js`, `path.js`, `water.js`, `terrain.js`, `eraser.js`, `glowLight.js` | One brush each. `rocks.js` also turns a closed loop of rocks into a pond. |
 
 ### `src/editing/`: from pointer to stroke
 
@@ -246,6 +247,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | Add a 3D model | A line in `src/config/models.js`; run `tools/build_assets.py` if the `.glb` does not exist yet |
 | Tune an effect | `src/config/tuning.js`, or live in the developer panel |
 | Change how fireflies or glow lights look or behave | `src/world/sky/lights.js` |
+| Change where fireflies appear | `src/world/sky/wildFireflies.js`; its numbers: `FIREFLY` in `src/config/tuning.js` (live in the developer panel, Effects tab) |
 | Change a season, the weather or the light | `src/world/sky/sky.js`; the autumn palette is in `src/world/garden/foliageMaterial.js` |
 | Change the colour of grass, bushes, leaf or flower swatches, the ground, the cliff or the boulders | `COLOURS` and `CLIFF` in `src/config/tuning.js`, or live in the developer panel (Island tab) |
 | Change the shape of the cliff | `CLIFF` in `src/config/tuning.js` (live in the developer panel); how it is built: `src/world/island/cliff.js` |

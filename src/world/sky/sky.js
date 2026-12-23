@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ISLAND_RADIUS, MASK_HALF } from '../../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../../config/tools.js';
-import { COLOURS, WEATHER, STORM } from '../../config/tuning.js';
+import { COLOURS, WEATHER, STORM, FIREFLY } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 
 const PRECIPITATION_BOX = 2 * MASK_HALF + 4; // rain and snow fall in a box this wide, a little wider than the island
@@ -216,12 +216,13 @@ export class Sky {
     season.snow = lerp(season.snow, Math.max(target.snow, snowing ? 0.75 * strength : 0), ease * 0.5); // snowfall whitens any season
     season.growth = lerp(season.growth, target.growth, ease);
     // living things: flowers bloom in spring and summer (a few kinds last through autumn), none in winter;
-    // butterflies and moths are out in spring and summer, fireflies in summer only; none fly in rain, snow or wind
+    // butterflies and moths are out in spring and summer, fireflies in summer only, from evening to early morning; none fly in rain, snow or wind
     const fairWeather = +(!raining && !snowing) * (1 - smoothstep(environment.wind, 0.8, 1.2));
     season.lateFlowers = lerp(season.lateFlowers, +(environment.season < SEASON.WINTER), ease);
     season.flowers = lerp(season.flowers, +(environment.season < SEASON.AUTUMN), ease);
     season.butterflies = lerp(season.butterflies, +(environment.season < SEASON.AUTUMN) * fairWeather, ease);
-    season.fireflies = lerp(season.fireflies, +(environment.season === SEASON.SUMMER) * fairWeather, ease);
+    const fireflyHours = +(environment.time >= FIREFLY.from || environment.time < FIREFLY.until); // evening to early morning (the author's rule)
+    season.fireflies = lerp(season.fireflies, +(environment.season === SEASON.SUMMER) * fairWeather * fireflyHours, ease);
     // water freezes in winter only: snowfall in other seasons whitens the ground but leaves ponds open
     season.ice = lerp(season.ice, +(environment.season === SEASON.WINTER), ease * 0.5);
     sharedUniforms.uGrassTint.value.copy(season.grassTint);
