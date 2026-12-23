@@ -1,9 +1,11 @@
 // The floating island: ground, water surface, cliff, rim boulders and grass fringe.
 import * as THREE from 'three';
 import { ISLAND_SCALE, MASK_HALF } from '../../config/island.js';
+import { COLOURS } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { Pool } from '../garden/instancePool.js';
 import { NOISE } from '../shaderChunks.js';
+import { cliffGeometry } from './cliff.js';
 import { edgeRadius, outlineFan, polarGrid } from './outline.js';
 import { Mask } from './paintMask.js';
 import { Terrain } from './terrain.js';
@@ -13,7 +15,7 @@ export class Island {
   constructor(scene) {
     this.dirt = new Mask();
     this.water = new Mask();
-    this.groundColour = new THREE.Color(0x4f8f34);
+    this.groundColour = new THREE.Color(COLOURS.groundSummerColour);
     const maskUniforms = { uDirt: { value: this.dirt.texture }, uWater: { value: this.water.texture } };
 
     // --- ground: grass / soil blend driven by the masks
@@ -88,42 +90,27 @@ export class Island {
     waterSurface.renderOrder = 1;
     scene.add(waterSurface);
 
-    // --- cliff: rings shrinking downwards, soil band on top, lavender rock below
-    const RINGS = 7, SEGMENTS = 56, CLIFF_DEPTH = 6.5 * ISLAND_SCALE, positions = [], colours = [], indices = [];
-    const soil = new THREE.Color(0x9a6a45), rock = new THREE.Color(0x8d83cf), deepRock = new THREE.Color(0x4b437f), colour = new THREE.Color();
-    for (let ring = 0; ring <= RINGS; ring++) {
-      const depth = ring / RINGS, shrink = 1 - Math.pow(depth, 2.4) * 0.93;
-      for (let i = 0; i < SEGMENTS; i++) {
-        const angle = (i / SEGMENTS) * Math.PI * 2;
-        const jitter = ring === 0 ? 1 : 0.9 + 0.2 * Math.abs(Math.sin(i * 12.3 + ring * 4.1));
-        const radius = edgeRadius(angle) * shrink * jitter;
-        positions.push(Math.cos(angle) * radius, -depth * CLIFF_DEPTH - (ring ? 0.2 * Math.sin(i * 7.7 + ring) : 0), Math.sin(angle) * radius);
-        colour.copy(ring === 0 ? soil : rock).lerp(deepRock, Math.max(0, depth - 0.25));
-        colours.push(colour.r, colour.g, colour.b);
-        if (ring < RINGS) {
-          const here = ring * SEGMENTS + i, next = ring * SEGMENTS + ((i + 1) % SEGMENTS);
-          indices.push(here, next, here + SEGMENTS, next, next + SEGMENTS, here + SEGMENTS);
-        }
-      }
-    }
-    const cliffGeometry = new THREE.BufferGeometry();
-    cliffGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    cliffGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-    cliffGeometry.setIndex(indices);
-    scene.add(new THREE.Mesh(cliffGeometry, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+    // --- cliff (world/island/cliff.js): flat shaded, coloured per face
+    this.cliff = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    this.rebuildCliff();
+    scene.add(this.cliff);
 
     // --- rim boulders (static instances of the pack's rocks)
     /** Rim decoration ({ item, pool, angle }) that the waterfalls take away where water leaves the island. */
     /** @type {{ item: import('../../types').PoolItem, pool: Pool, angle: number }[]} */
     this.rim = [];
     const boulderPools = [1, 2, 3].map((variant) => new Pool(`Rock_Medium_${variant}`, scene));
-    const boulderCount = 2 * Math.round(48 * ISLAND_SCALE); // as many as the rim is long, in two rows
+    // Sunk half-way into the wall at different heights, so they read as rock growing out of the island, not as stones laid on a shelf.
+    const boulderCount = Math.round(84 * ISLAND_SCALE);
     for (let i = 0; i < boulderCount; i++) {
-      const lowerRow = i % 2, angle = (i / boulderCount) * Math.PI * 2;
-      const scale = 1.5 + 1.1 * Math.abs(Math.sin(i * 5.3)), radius = edgeRadius(angle) * (lowerRow ? 0.94 : 1) - 0.12 * scale;
-      const item = { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, y: -0.36 * scale - 0.08 - lowerRow * 0.8, rotation: i * 2.4, scale, scaleY: scale };
+      const angle = ((i + 0.4 * Math.sin(i * 3.1)) / boulderCount) * Math.PI * 2;
+      const drop = Math.pow(Math.abs(Math.sin(i * 7.9)), 3); // most sit right under the rim, a few lower down the wall
+      const scale = (1.5 + 1.8 * Math.abs(Math.sin(i * 5.3))) * (1 - 0.3 * drop);
+      const radius = edgeRadius(angle) - (0.34 + 0.5 * drop) * scale * ISLAND_SCALE;
+      const item = { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, y: -0.42 * scale - 0.05 - drop * 1.5 * ISLAND_SCALE,
+        rotation: i * 2.4, scale, scaleY: scale * (0.8 + 0.6 * Math.abs(Math.sin(i * 1.3))) };
       boulderPools[i % 3].add(item, false);
-      if (!lowerRow) this.rim.push({ item, pool: boulderPools[i % 3], angle });
+      this.rim.push({ item, pool: boulderPools[i % 3], angle });
     }
 
     // --- grass fringe hanging over the rim, so the island edge is never a hard line
@@ -135,5 +122,11 @@ export class Island {
       fringePools[i % 2].add(item, false);
       this.rim.push({ item, pool: fringePools[i % 2], angle });
     }
+  }
+
+  /** Build the cliff again from the CLIFF values (the developer panel calls this after a slider moves). */
+  rebuildCliff() {
+    this.cliff.geometry.dispose();
+    this.cliff.geometry = cliffGeometry();
   }
 }

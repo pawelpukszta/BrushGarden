@@ -1,5 +1,6 @@
 // Values tuned by eye in the developer panel (src/dev/devPanel.js). Each entry: [default, min, max, what it does, step?].
 // Without a step a slider moves freely; a step of 1 makes it a switch or a choice.
+// An entry whose name ends in "Colour" is a colour (0xRRGGBB): the panel shows a colour picker for it, min and max are not used.
 // The game reads the plain objects (TRAIL, FALL, ...); the *_TUNING tables only describe the sliders.
 
 /**
@@ -135,3 +136,51 @@ export const SNOW_TUNING = {
   drifts: [1, 0, 2.5, 'Height of the snowdrifts: open mounds and the ones blown against trees, bushes and rocks. 0 = none.'],
 };
 export const SNOW = defaultsOf(SNOW_TUNING);
+
+// Cliff (world/island/cliff.js): the rock under the island. Every change rebuilds its mesh. Defaults tuned by the author on 23 December.
+export const CLIFF_TUNING = {
+  depth: [6.73, 3, 14, 'How far the deepest peak hangs below the island (world units on the medium island; other sizes scale).'],
+  peaks: [3, 1, 6, 'Number of peaks hanging under the island. 1 = a single cone.', 1],
+  body: [0.24, 0.1, 0.9, 'Thickness of the slab of rock under the whole island, as a share of the full depth. The peaks hang below it.'],
+  spread: [0.8, 0, 1, 'How far from the centre the smaller peaks sit, as a share of the island radius.'],
+  uneven: [0.43, 0, 0.9, 'How much shallower the smaller peaks are than the deepest one. 0 = all equally deep.'],
+  steep: [5.8, 1, 9, 'How quickly the rock drops below the rim. 1 = a straight slope to the peaks, higher = a steep wall, then a flatter underside.'],
+  strata: [1, 0, 1, 'How strongly the rock breaks into horizontal layers. 0 = smooth slopes.'],
+  facets: [96, 16, 160, 'Number of rock faces around the island. Low = few large faces.', 1],
+  rough: [1.46, 0, 2.5, 'How irregular the rock faces are. 0 = an even grid.'],
+  lip: [0.12, 0, 0.8, 'Thickness of the grass lip at the rim.'],
+  soil: [0.31, 0, 1.2, 'Thickness of the band of soil under the lip (its lower edge zigzags).'],
+  ledge: [0, 0, 1, 'How far the pale ledge under the soil steps out.'],
+  lipColour: [0x55801e, 0, 0xffffff, 'Colour of the grass lip. Defaults of the four colours: sampled from the Sky Realms pack, all four then tuned by the author.'],
+  soilColour: [0xa58772, 0, 0xffffff, 'Colour of the band of soil.'],
+  rockColour: [0xc4b79e, 0, 0xffffff, 'Colour of the rock at the top, right under the soil.'],
+  deepRockColour: [0x7a7a7c, 0, 0xffffff, 'Colour of the rock at the deepest peak. The rock turns from the top colour to this one, quickly at first.'],
+  light: [2.52, 0.5, 4, 'Brightness of the faces that look down or sideways. The sun never reaches them, so they need more than 1 to read as pale rock.'],
+  warm: [0.3, 0, 0.4, 'Shifts those faces from the lilac of the sky light towards warm grey.'],
+  shade: [0.16, 0, 0.3, 'How much the colour differs from one rock face to the next.'],
+  seed: [16, 1, 50, 'Another number, another island: where the peaks hang and how the faces fall.', 1],
+};
+export const CLIFF = defaultsOf(CLIFF_TUNING);
+
+// Colours of plants, ground and boulders. Trees and flowers store which swatch they have, not the colour itself, so a
+// change here repaints everything already planted (world/colours.js). Defaults chosen by the author on 23 December.
+export const COLOUR_TUNING = {
+  grassColour: [0x9cc42c, 0, 0xffffff, 'Meadow grass, at the tips of the blades (the base is darker). Also the grass fringe around the island.'],
+  wispyGrassColour: [0x5fb878, 0, 0xffffff, 'Wispy grass, at the tips.'],
+  bushColour: [0x3f7922, 0, 0xffffff, 'Leaves of both bushes.'],
+  leaf1Colour: [0x86af45, 0, 0xffffff, 'First leaf swatch of the tree brush. Pines show every swatch a little darker.'],
+  leaf2Colour: [0x69b237, 0, 0xffffff, 'Second leaf swatch.'],
+  leaf3Colour: [0x3d7f2b, 0, 0xffffff, 'Third leaf swatch.'],
+  leaf4Colour: [0xb3c84d, 0, 0xffffff, 'Fourth leaf swatch.'],
+  flower1Colour: [0xffffff, 0, 0xffffff, 'First petal swatch of the flower brush.'],
+  flower2Colour: [0x0891f2, 0, 0xffffff, 'Second petal swatch.'],
+  flower3Colour: [0x7d48ff, 0, 0xffffff, 'Third petal swatch.'],
+  flower4Colour: [0xffcc14, 0, 0xffffff, 'Fourth petal swatch.'],
+  flower5Colour: [0xf0563c, 0, 0xffffff, 'Fifth petal swatch.'],
+  groundSpringColour: [0x9cc23a, 0, 0xffffff, 'The ground in spring.'],
+  groundSummerColour: [0x8fb42a, 0, 0xffffff, 'The ground in summer.'],
+  groundAutumnColour: [0x8f6f38, 0, 0xffffff, 'The ground in autumn.'],
+  groundWinterColour: [0x7f9a8a, 0, 0xffffff, 'The ground in winter, under the snow.'],
+  boulderColour: [0xada79d, 0, 0xffffff, 'Tint of the boulders on the rim and of the rocks of the rock brush (their texture is dark grey; white = brightest).'],
+};
+export const COLOURS = defaultsOf(COLOUR_TUNING);

@@ -13,7 +13,7 @@ let saveTimer = 0;
 
 /**
  * Save format, version 2:
- * { v, items: { model: [[x, z, rotation, scale, scaleY, tint or -1, fullness], ...] },
+ * { v, items: { model: [[x, z, rotation, scale, scaleY, swatch index or -1, fullness], ...] },
  *   dirt, water: PNG data URLs of the paint masks, height?: terrain grid,
  *   fireflies: [{ x, y, z, size, brightness }], glows: [{ x, z, size, brightness, colour }],
  *   environment, brushSettings }.

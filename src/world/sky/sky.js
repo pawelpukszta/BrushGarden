@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ISLAND_RADIUS, MASK_HALF } from '../../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../../config/tools.js';
-import { WEATHER, STORM } from '../../config/tuning.js';
+import { COLOURS, WEATHER, STORM } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 
 const PRECIPITATION_BOX = 2 * MASK_HALF + 4; // rain and snow fall in a box this wide, a little wider than the island
@@ -28,11 +28,11 @@ const KEYFRAMES = [
 
 // What each season looks like, indexed by SEASON. growth: height of grass and small plants; leafDrop: share of
 // deciduous leaf clumps missing; drifting: the petals, leaves or flakes in the air under a clear sky.
-const SEASONS = [
-  { grassTint: colour(0xf0ffd0), groundColour: colour(0x5f9a3a), autumn: 0, leafDrop: 0.15, snow: 0, growth: 0.6, drifting: { count: 90, colour: colour(0xffc4dc) } },
-  { grassTint: colour(0xffffff), groundColour: colour(0x4f8f34), autumn: 0, leafDrop: 0, snow: 0, growth: 1, drifting: { count: 0, colour: colour(0xffffff) } },
-  { grassTint: colour(0xffd890), groundColour: colour(0x8f6f38), autumn: 1, leafDrop: 0.22, snow: 0, growth: 0.95, drifting: { count: 110, colour: colour(0xf09030) } },
-  { grassTint: colour(0xc8dce8), groundColour: colour(0x7f9a8a), autumn: 0.4, leafDrop: 1, snow: 0.8, growth: 0.8, drifting: { count: 60, colour: colour(0xffffff) } },
+export const SEASONS = [
+  { grassTint: colour(0xf0ffd0), groundColour: colour(COLOURS.groundSpringColour), autumn: 0, leafDrop: 0.15, snow: 0, growth: 0.6, drifting: { count: 90, colour: colour(0xffc4dc) } },
+  { grassTint: colour(0xffffff), groundColour: colour(COLOURS.groundSummerColour), autumn: 0, leafDrop: 0, snow: 0, growth: 1, drifting: { count: 0, colour: colour(0xffffff) } },
+  { grassTint: colour(0xffd890), groundColour: colour(COLOURS.groundAutumnColour), autumn: 1, leafDrop: 0.22, snow: 0, growth: 0.95, drifting: { count: 110, colour: colour(0xf09030) } },
+  { grassTint: colour(0xc8dce8), groundColour: colour(COLOURS.groundWinterColour), autumn: 0.4, leafDrop: 1, snow: 0.8, growth: 0.8, drifting: { count: 60, colour: colour(0xffffff) } },
 ];
 
 /** One soft pulse of a lightning flash: an 80 ms rise, then a quick decay. */

@@ -260,12 +260,16 @@ await page.click('#start');
 assert.equal(await count(), 0, 'and it starts empty');
 // a save written before the settings got their full names (save format 1) still loads, converted
 await page.evaluate(() => localStorage.setItem('brush-garden-v1', JSON.stringify({
-  v: 1, items: { Pine_1: [[1, 1, 0.5, 1.2, 1.3, -1, 0.8]] },
+  v: 1, items: { Pine_1: [[1, 1, 0.5, 1.2, 1.3, -1, 0.8]], Pine_2: [[2, 1, 0, 1, 1, 0x27673e, 1]], CommonTree_1: [[-2, 1, 0, 1, 1, 0xd9a441, 1]],
+    Flower_4_Single: [[0, 2, 0, 1, 1, 0xf0563c, 1]], Grass_Wispy_Short: [[0, -2, 0, 1, 1, 0x5fb878, 1]] },
   ff: [{ x: 0, y: 1, z: 0, s: 1.5, b: 0.7 }], glows: [{ x: 1, z: 1, s: 1.1, b: 0.9, c: 0xffb45e }],
   env: { sunAz: 123, auto: false, windDir: 77, season: 2 }, params: { tree: { tsize: 1.25, leaf: 2, full: 0.5 }, glow: { gsize: 1.7, bright: 0.4, col: 3 } },
 })));
 await page.reload();
 await ready();
+// formats 1 and 2 stored a colour per tree and flower, format 3 the index of its swatch (pines were stored darker than their swatch)
+assert.deepEqual(await page.evaluate(() => Object.fromEntries(brushGarden.garden.all().map((item) => [item.model, item.tint ?? null]))),
+  { Pine_1: null, Pine_2: 2, CommonTree_1: 3, Flower_4_Single: 4, Grass_Wispy_Short: null }, 'saved colours became swatch indices');
 assert.deepEqual(await page.evaluate(() => {
   const { garden, lights, environment, brushSettings } = brushGarden, [tree] = garden.all();
   return { tree: [tree.model, tree.rotation, tree.scale, tree.scaleY, tree.fullness], firefly: lights.fireflies[0], glow: lights.glows[0],

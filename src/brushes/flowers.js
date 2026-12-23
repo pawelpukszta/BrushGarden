@@ -1,5 +1,5 @@
 // Flower brush: scatters single flowers and small groups in the chosen colour.
-import { FLOWER_COLOURS, SEASON } from '../config/tools.js';
+import { SEASON } from '../config/tools.js';
 import { environment } from '../core/state.js';
 import { randomBetween, pickOne } from '../core/random.js';
 import { audio } from '../audio/gardenAudio.js';
@@ -16,7 +16,7 @@ export const flowerBrush = {
     const flowerModels = environment.season === SEASON.AUTUMN ? [3] : [3, 4]; // the pack's Flower_3 and Flower_4; autumn: late bloomers only
     scatter(position, settings.size, Math.ceil(settings.size * settings.size * 4), (x, z) =>
       place(`Flower_${pickOne(flowerModels)}_${Math.random() < 0.25 ? 'Group' : 'Single'}`, x, z,
-        settings.flowerSize * randomBetween(0.8, 1.15), { tint: FLOWER_COLOURS[settings.colour] }));
+        settings.flowerSize * randomBetween(0.8, 1.15), { tint: settings.colour }));
     audio.pluck(7, 0.4, 0.04);
   },
 };

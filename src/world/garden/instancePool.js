@@ -1,5 +1,6 @@
 // One pool per model: all copies of a model are drawn as one InstancedMesh per model part.
 import * as THREE from 'three';
+import { FLOWER_COLOURS, LEAF_COLOURS } from '../../config/tools.js';
 import { sharedUniforms } from './foliageMaterial.js';
 import { models } from './modelLoader.js';
 
@@ -13,6 +14,17 @@ function instanceAttribute(capacity, itemSize, old) {
   const attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity * itemSize), itemSize);
   if (old) attribute.array.set(old.array);
   return attribute;
+}
+
+/**
+ * The colour of an item's leaves, blades or petals: a tree's or flower's own swatch, otherwise the tint of its model.
+ * Returns a scratch colour: copy it to keep it.
+ * @param {import('../../types').PoolItem} item @param {import('../../types').ModelDefinition} definition
+ */
+export function itemColour(item, definition) {
+  const swatches = definition.category === 'tree' ? LEAF_COLOURS : definition.category === 'flower' ? FLOWER_COLOURS : null;
+  colour.set((swatches && swatches[item.tint ?? -1]) ?? definition.tint ?? 0xffffff);
+  return swatches && definition.evergreen ? colour.multiplyScalar(0.7) : colour; // needles: every swatch a little darker
 }
 
 export class Pool {
@@ -75,13 +87,19 @@ export class Pool {
     placement.updateMatrix();
     placement.matrix.toArray(this.matrices.array, index * 16);
     this.instanceData.array.set([birthTime, item.fullness ?? 1, Math.abs(item.x * 12.9898 + item.z * 78.233) % 1, 0], index * 4);
-    colour.set(item.tint ?? this.model.definition.tint ?? 0xffffff).toArray(this.tints.array, index * 3);
+    itemColour(item, this.model.definition).toArray(this.tints.array, index * 3);
   }
 
   /** The ground under an item moved (terrain brush): only its height changes. @param {import('../../types').PoolItem} item */
   lift(item) {
     this.matrices.array[/** @type {number} */ (item.index) * 16 + 13] = item.y ?? 0;
     this.matrices.needsUpdate = true;
+  }
+
+  /** Colour every item again, after a swatch or a model's tint changed (world/colours.js). */
+  retint() {
+    this.items.forEach((item, index) => itemColour(item, this.model.definition).toArray(this.tints.array, index * 3));
+    this.tints.needsUpdate = true;
   }
 
   /** Tell the GPU the buffers and the instance count have changed. */
