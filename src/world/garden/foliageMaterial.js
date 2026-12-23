@@ -44,6 +44,25 @@ export const sharedUniforms = {
   uGustPos: { value: new THREE.Vector2() },
 };
 
+/** The gust map read as the GPU reads it (repeating, linearly filtered). @param {number} u @param {number} v @param {number} channel 0 = red, 1 = green */
+function gustTexel(u, v, channel) {
+  const data = gustMap.image.data, x = u * 64 - 0.5, y = v * 64 - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const texel = (/** @type {number} */ column, /** @type {number} */ row) => data[((row & 63) * 64 + (column & 63)) * 4 + channel] / 255;
+  return (texel(x0, y0) * (1 - fx) + texel(x0 + 1, y0) * fx) * (1 - fy) + (texel(x0, y0 + 1) * (1 - fx) + texel(x0 + 1, y0 + 1) * fx) * fy;
+}
+
+/**
+ * How strong the travelling wind is at a spot right now, 0 (a calm patch) to 1 (a gust front): the same value the
+ * plants there lean by (bgGust in the vertex shader below; keep the two in step).
+ * @param {number} x @param {number} z
+ */
+export function gustAt(x, z) {
+  const direction = sharedUniforms.uWindDir.value, gust = sharedUniforms.uGust.value;
+  const fromX = x - sharedUniforms.uGustPos.value.x, fromZ = z - sharedUniforms.uGustPos.value.y, span = gust.y * 64;
+  const u = (fromX * direction.x + fromZ * direction.y) / span, v = (fromZ * direction.x - fromX * direction.y) / gust.z / span;
+  return THREE.MathUtils.smoothstep(gustTexel(u, v, 0) * 0.7 + gustTexel(u * 2.3 + 0.37, v * 2.3 + 0.37, 1) * 0.3, 0.3, 0.75);
+}
+
 const VERT_HEAD = /* glsl */ `
 #define FIELD_SPAN ${(2 * MASK_HALF).toFixed(1)}
 uniform float uTime, uWind, uLeafDrop, uWindH, uFlex;

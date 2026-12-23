@@ -321,6 +321,34 @@ assert.deepEqual(await page.evaluate(() => {
   tree: ['Pine_1', 0.5, 1.2, 1.3, 0.8], glow: { x: 1, z: 1, size: 1.1, brightness: 0.9, colour: 0xffb45e },
   sky: [123, false, 77, 2], treeBrush: { size: 1.25, kind: 0, leafColour: 2, fullness: 0.5 }, glowBrush: { size: 1.7, brightness: 0.4, colour: 3 },
 }, 'a save in the old format is converted when it loads');
+// petals come off the flowers when the wind picks up in spring, and at no other time
+assert.deepEqual(await page.evaluate(() => {
+  const { garden, sky, windPetals, environment } = brushGarden, before = { ...environment };
+  const flowers = Array.from({ length: 200 }, (_, n) => ({ model: 'Flower_4_Single', x: -3 + (n % 20) * 0.1, z: -3 + Math.floor(n / 20) * 0.1, y: 0, rotation: 0, scale: 1, scaleY: 1, tint: 1 }));
+  for (const flower of flowers) garden.add(flower, false);
+  brushGarden.frame(performance.now()); // the gust settings reach the shaders in the frame loop
+  const gustAt = windPetals.gustAt;
+  windPetals.gustAt = () => 1; // one long gust over the whole island: the counts below depend on the rule only
+  const petalsAt = (changes) => { Object.assign(environment, { season: 0, weather: 0, wind: 2, dayCycle: false }, changes); sky.update(0, true); const before = windPetals.emitted; windPetals.update(1, sky); return windPetals.emitted - before; };
+  const out = [petalsAt({}), petalsAt({ wind: 1.7 }), petalsAt({ wind: 1.2 }), petalsAt({ season: 1 }), petalsAt({ weather: 1, intensity: 1 })];
+  for (const flower of flowers) garden.remove(flower);
+  out.push(petalsAt({}));
+  Object.assign(environment, before);
+  sky.update(0, true);
+  // the cursor frees petals too, in any wind, but only over flowers in bloom
+  const stirAt = (x, changes) => { Object.assign(environment, { season: 1, weather: 0, wind: 0 }, changes); sky.update(0, true); const before = windPetals.emitted; windPetals.stir(1, x, -2.5, 2, 0); return windPetals.emitted - before; };
+  for (const flower of flowers) garden.add(flower, false);
+  out.push(stirAt(-2.5, {}), stirAt(4, {}), stirAt(-2.5, { season: 3 }));
+  for (const flower of flowers) garden.remove(flower);
+  windPetals.gustAt = () => 0;
+  garden.add(flowers[0], false);
+  out.push(petalsAt({}));
+  garden.remove(flowers[0]);
+  windPetals.gustAt = gustAt;
+  const gusts = Array.from({ length: 400 }, (_, n) => gustAt(n % 20 - 10, Math.floor(n / 20) - 10));
+  out.push(windPetals.meshes.length, Math.min(...gusts) >= 0 && Math.max(...gusts) <= 1 && Math.max(...gusts) - Math.min(...gusts) > 0.5);
+  return out;
+}), [4, 1, 0, 0, 0, 0, 5, 0, 0, 0, 3, true], 'petals: spring, a strong wind and flowers together (200 flowers give 4 a second at full wind, fewer in less wind), none in a calm patch; the three petal models are loaded; gusts differ from place to place; the cursor frees 5 over summer flowers, none beside them or in winter');
 // languages: the whole interface follows the choice at once, numbers too, and the choice survives a reload
 await page.click('#start');
 await page.click('#settingsButton');

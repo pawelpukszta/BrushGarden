@@ -143,6 +143,23 @@ export const MIST_TUNING = {
 };
 export const MIST = defaultsOf(MIST_TUNING);
 
+// Petals in the spring wind (world/effects/windPetals.js): flowers let go of petals when the wind picks up in spring.
+export const PETAL_TUNING = {
+  from: [1.6, 0, 2, 'Wind strength at which the first petals come off (the Wind slider goes from 0 to 2, so 1.6 is 80 percent); from there the number of petals grows with the wind, up to the full amount at 2.'],
+  perFlower: [0.02, 0, 0.2, 'Petals per second for each flower in the garden.'],
+  gusts: [0.7, 0, 1, 'How strong the gust at a flower must be before it lets go. 0 = petals all over the island, higher = only where a gust front passes (the waves in the grass).'],
+  most: [20, 0, 80, 'Most petals per second at full wind, however many flowers there are. 0 = off.'],
+  cursor: [2.5, 0, 10, 'Petals freed for each world unit the cursor travels over flowers in bloom. 0 = the cursor frees none.'],
+  push: [0.5, 0, 3, 'Fastest a petal freed by the cursor moves sideways (world units per second), however fast the cursor is.'],
+  reach: [0.7, 0.2, 3, 'How near the cursor a flower must be to lose a petal to it (world units).'],
+  size: [0.6, 0.1, 2, 'Size of a petal, as a multiple of the model: at 1 it is about 0.15 world units across.'],
+  gravity: [0.3, 0, 2, 'How fast a petal sinks again after rising.'],
+  life: [3, 0.5, 8, 'Seconds a petal stays in the air.'],
+  lift: [0.5, 0, 2, 'How fast a petal rises as it comes off.'],
+  speed: [1.6, 0.2, 5, 'How fast petals travel downwind, per unit of wind strength.'],
+};
+export const PETAL = defaultsOf(PETAL_TUNING);
+
 // Performance experiments (22 December): switches to find out what limits the frame rate on a real GPU, read in
 // core/quality.js. shortcut: developer-panel switches only; remove them or turn the winners into settings after the performance pass.
 export const PERF_TUNING = {
