@@ -7,7 +7,7 @@ import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { applyColours } from '../world/colours.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -198,6 +198,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
   addTuningSection(windPage, 'Pointer trail', 'brush-garden-tuning-3', TRAIL_TUNING, TRAIL);
   addTuningSection(weatherPage, 'Living weather', 'brush-garden-weather-1', WEATHER_TUNING, WEATHER, true);
   addTuningSection(weatherPage, 'Thunderstorm', 'brush-garden-storm-1', STORM_TUNING, STORM);
+  addTuningSection(weatherPage, 'Mist over water', 'brush-garden-mist-1', MIST_TUNING, MIST);
   addTuningSection(weatherPage, 'Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
   addTuningSection(grassPage, 'Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS, true);
   addTuningSection(islandPage, 'Cliff', 'brush-garden-cliff-1', CLIFF_TUNING, CLIFF, true, () => island.rebuildCliff());

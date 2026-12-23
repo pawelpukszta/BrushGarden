@@ -3,6 +3,7 @@
 // the CPU only writes instance buffers when something is painted or erased.
 import * as THREE from 'three';
 import { MASK_HALF } from '../../config/island.js';
+import { NOISE, mistChunk, MIST_WORLD_POSITION } from '../shaderChunks.js';
 
 // Gust map: 64 x 64 random bytes, repeated and linearly filtered = cheap tileable value noise.
 const gustMap = new THREE.DataTexture(Uint8Array.from({ length: 64 * 64 * 4 }, () => Math.random() * 256), 64, 64);
@@ -11,8 +12,14 @@ gustMap.magFilter = gustMap.minFilter = THREE.LinearFilter;
 gustMap.needsUpdate = true;
 
 /** Uniforms shared by every material in the scene: one object per value, so setting it once reaches all shaders. */
+const time = { value: 0 };
 export const sharedUniforms = {
-  uTime: { value: 0 },
+  uTime: time,
+  // mist near water (effects/pondMist.js, shaderChunks.js): uMist = (density, top, patch scale, reach); uMistTime is uTime under a name free in every shader
+  uMist: { value: new THREE.Vector4(0, 1, 1, 0) },
+  uMistCol: { value: new THREE.Color(1, 1, 1) },
+  uMistMask: { value: /** @type {THREE.Texture | null} */ (null) },
+  uMistTime: time,
   uWind: { value: 0.5 },
   uWindDir: { value: new THREE.Vector2(1, 0) },
   uSnow: { value: 0 },
@@ -55,6 +62,7 @@ attribute float aCluster;
 #endif
 varying vec3 vTint;
 varying float vGrad, vSeed, vTrack;
+varying vec3 vMistPos;
 vec2 bgWind = vec2(0.0);
 float bgHeight = 1.0;
 `;
@@ -134,6 +142,7 @@ gl_Position = projectionMatrix * mvPosition;
 `;
 
 const FRAG_HEAD = /* glsl */ `
+varying vec3 vMistPos;${NOISE}${mistChunk(2 * MASK_HALF)}
 uniform float uSnow, uAutumn, uIce;
 uniform vec3 uGrassTint;
 uniform vec2 uSnowLook;
@@ -232,12 +241,14 @@ export function applyFoliageShader(material, options) {
     Object.assign(shader.uniforms, sharedUniforms, { uWindH: { value: options.windHeight }, uFlex: { value: options.flex } });
     shader.vertexShader = defineLines + VERT_HEAD + shader.vertexShader
       .replace('#include <begin_vertex>', VERT_BEGIN)
-      .replace('#include <project_vertex>', VERT_PROJECT);
+      .replace('#include <project_vertex>', VERT_PROJECT)
+      .replace('#include <fog_vertex>', `#include <fog_vertex>\n${MIST_WORLD_POSITION}`);
     if (softNormals) {
       shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>',
         '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(0.0, 1.2, 0.0));');
     }
-    shader.fragmentShader = defineLines + FRAG_HEAD + shader.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR);
+    shader.fragmentShader = defineLines + FRAG_HEAD + shader.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR)
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = bgMist(gl_FragColor.rgb, vMistPos);\n#include <fog_fragment>');
     if (softNormals) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', FRAG_SOFT_NORMAL);
   };
   // Materials with identical defines share one compiled program.

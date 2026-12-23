@@ -115,9 +115,9 @@ field or control kind is declared here first.
 | --- | --- |
 | `world.js` | `world`: the one object holding the island, garden, sky, placed lights and effects. `createWorld()` builds them; `settleOnTerrain()` re-seats everything after the ground has moved. |
 | `colours.js` | `applyColours()`: puts the colours of `COLOURS` (`config/tuning.js`) into the running game after the developer panel changed one: swatches, model tints, ground per season, boulders, and everything already planted. |
-| `shaderChunks.js` | GLSL shared by several materials: value noise, and the tail every custom fragment shader must end with. |
+| `shaderChunks.js` | GLSL shared by several materials: value noise, the mist veil near water (`mistChunk`, driven by `effects/pondMist.js`), and the tail every custom fragment shader must end with. |
 | `island/outline.js` | The island outline (`edgeRadius`, `inside`) and the meshes built from it (`polarGrid`, `outlineFan`). |
-| `island/paintMask.js` | `Mask`: a canvas the brushes draw soft dots into (dirt, water), with snapshot / restore for undo. |
+| `island/paintMask.js` | `Mask`: a canvas the brushes draw soft dots into (dirt, water), with snapshot / restore for undo. `paintedSquares()`: where the mask is painted, for effects that live over water (fireflies, mist). |
 | `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim and level water, ground height lookup. Also the height limits (`MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`) and `TERRAIN_MODE`. |
 | `island/cliff.js` | `cliffGeometry()`: the rock under the island (grass lip, soil band, pale ledge, rock hanging down in several peaks), built from `CLIFF` in `config/tuning.js` and coloured per face. Its colours are `CLIFF` values too (`lipColour`, `soilColour`, `rockColour`, `deepRockColour`). |
 | `island/island.js` | `Island`: ground, water surface, cliff, rim boulders and grass fringe, and their shaders. `rebuildCliff()` builds the cliff again after its sliders move. Owns the two masks and the terrain. |
@@ -133,6 +133,7 @@ field or control kind is declared here first.
 | `effects/leafFlurry.js` | The flurry of leaves when the season turns to autumn or winter. |
 | `effects/waterfalls.js` | `Waterfalls`: water spilling over the rim; ice shelves and icicles in winter. |
 | `effects/snowdrifts.js` | `Snowdrifts`: the winter snow sheet with its drifts. |
+| `effects/pondMist.js` | `PondMist`: mist over water on calm spring and autumn mornings, from `MIST` in `config/tuning.js`: when it shows, the puffs in the air, and the strength of the veil that the surface shaders draw. The second rule of the living island (GDD D28). |
 | `effects/pointerTrail.js` | `PointerTrail`: the field the cursor presses into plants, and the tracks it leaves in snow. |
 
 ### `src/brushes/`: what the tools do

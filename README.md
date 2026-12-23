@@ -13,6 +13,7 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
 - **Let it spill:** paint water up to the island rim and it pours over the edge as a waterfall.
   In winter ponds freeze over and the falls turn into icicles.
+- **Watch it answer:** fireflies gather in groves and over ponds on summer evenings, and mist hangs over the water on calm spring and autumn mornings.
 - **Feel the wind:** gusts roll across the grass in waves, and faint white streaks drift along with it.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
 - **Lay paths:** trodden dirt or stepping stones.

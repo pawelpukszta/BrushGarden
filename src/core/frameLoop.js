@@ -55,6 +55,7 @@ export function frame(now) {
   particles.update(sky, lights);
   waterfalls.update();
   snowdrifts.update();
+  world.pondMist.update(dt, sky);
   updateLeafFlurry(dt);
   updatePreview();
   audio.update(environment, sky.night, waterfalls.width * (1 - sharedUniforms.uIce.value), sky.weather === WEATHER_TYPE.RAIN ? sky.weatherStrength : 0); // a frozen fall is silent

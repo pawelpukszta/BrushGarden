@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.41 (23 December 2026). Living document: update it together with the code.
+Version 0.44 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.41 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -161,6 +161,10 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
     strength. Out-of-season flowers stay in the garden, shrunk to nothing, and return in spring.
 - **Weather:** rain, snow or mist with an intensity slider. Changes light, fog, particles and ambience.
   The fifth choice, Changing, lets rain (snow in winter) and mist come and go by themselves; Intensity then caps how rough it gets.
+- **Mist over water** (D28): on a calm, dry morning in spring or autumn (about 4:30 to 8:30, wind
+  up to about 0.57) a pale veil lies on ponds and streams and spreads over their banks, with soft
+  puffs hanging in the air above it, in the colour of the sky's horizon.
+  It forms and lifts over a few seconds. Not in summer (warm) or winter (the water is frozen).
 - **Wind:** one strength and direction shared by plants, particles and sound.
 - **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
 
@@ -242,6 +246,7 @@ each picture should show: `docs/model-reference.png`, rendered from the game's m
 | Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`world/effects/pointerTrail.js`), written from scratch. |
 | Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL on r170, so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
 | The cliff (grass lip, soil band, pale rock in layers, several hanging peaks) and the colours of grass, soil and rock | *Sky Realms* by Harmashyn, a free pack of floating island models: https://harmashyn.itch.io/sky-realms | The look only (D27): shapes rebuilt procedurally, colours sampled from its atlas and then tuned by the author. No model or texture of the pack is in the game; its licence forbids redistributing them as assets. |
+| Mist as a veil in the surface shaders (height fog with drifting noise, no fog geometry) | "Three.js Fog Hacks" by snayss: https://snayss.medium.com/three-js-fog-hacks-fc0b42f63386 and the pen "High-Performance Ground Fog for Games": https://codepen.io/the-red-reddington/full/wBGQQwO | The idea only: patch the fog step of existing materials, fade by height, break it up with scrolling noise. Ours is limited to the surroundings of water through the water mask and uses the game's own value noise; no code was copied. |
 
 Add a row here whenever a feature is modelled on someone else's work.
 
@@ -266,6 +271,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Directional lights | 2: sun or moon (with shadows) and lightning (no shadows, dark between strikes) | `world/sky/sky.js` |
 | Effect particles | 72 clouds, 1024 burst particles, 16 butterflies and moths | constants in `world/effects/particles.js` |
 | Fireflies | 1186 grown by the island (`FIREFLY.limit`, the author's value); the sprite buffer holds 1500 | `MAX_FIREFLIES` |
+| Mist over water | 1 draw call, at most 400 soft sprites, drawn only while mist shows | `MAX_PUFFS` in `world/effects/pondMist.js` |
 | Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `world/effects/particles.js` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `world/effects/waterfalls.js` |
 | Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `world/island/island.js` |
@@ -988,6 +994,32 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   from a hash of the spot, so fireflies do not jump when the garden changes elsewhere. Season,
   weather and the hour decide whether they show (5.4): summer, no rain, snow or strong wind, and
   only from about 18:00 to about 5:20 (the author's rule; `from` and `until` in `FIREFLY_TUNING`).
+- **Built second:** mist over water (`world/effects/pondMist.js`, `MIST_TUNING`, developer panel
+  section "Mist over water" in the Weather tab). One point cloud of soft puffs, one per 0.7 square
+  of painted water (at most 400), shown on spring and autumn mornings from 4:30 to 8:30 in dry
+  weather with the wind at 0.35 or less (gone at 0.65). The Wind slider starts at 0.5, so a new
+  player has to calm the air to see it: that is the experiment. Both rules read the water through
+  `Mask.paintedSquares()`. A puff is a low, wide patch (the author, after the first version: seen
+  along the ground the round puffs hung over the banks like lamps and the charm was gone): round
+  from above, a thin band lying on the water from the side (`flat`), a little wider than the water
+  it sits on, in a colour close to the fog's.
+  Third version, a trial the author asked for (he still saw no mist on the water with the camera
+  level, and pointed to two height-fog write-ups, see Inspirations): **a veil drawn by the surfaces
+  themselves**. The water, the ground and every model mix their own colour towards the mist colour
+  where they are low (`top`) and near water (the water mask read at a coarse mip level, `reach`),
+  in drifting patches (`patch`); strength `surface`. `mistChunk` in `world/shaderChunks.js`, used by
+  `foliageMaterial.js` and `island.js`. Pros: the water is covered from every angle, banks, rocks and
+  flower stems fade into it, no overdraw and nothing to sort. Cons: it is paint on surfaces, not a
+  volume, so nothing hangs in the air in front of things (the puffs still do that; `opacity` 0 turns
+  them off); one mask read and one noise value per pixel of every model while mist shows (not
+  measured on his GPU); the cliff, waterfalls and particles are not veiled. Long term: the same
+  chunk can carry ground fog in other weather, or a rainbow's wet haze. The puff defaults are his
+  slider values from the second version.
+  **Decided by the author (23 December): veil and puffs together**, over the veil alone or the puffs
+  alone, with his values as the defaults: calm 0.57, surface 0.8, top 2.87, reach 7 (the veil spreads
+  wide over the banks), patch 0.86, puff height 1.8, flat 0.62, drift 2. Sliders whose values sat at
+  or near their ends were widened (top, reach, height, drift). The numbers given earlier in this
+  entry (wind 0.35, puff sizes) are the first guesses.
 - **Removed:** the Fireflies tool (14 toolbar buttons), its brush settings and texts, fireflies in
   the save, the undo record and the eraser. Saves keep format 3: painted fireflies in older saves
   (and in `assets/starter-garden.json`) are ignored. The icon `assets/icons/fireflies.png` stays for
