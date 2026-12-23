@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.33 (22 December 2026). Living document: update it together with the code.
+Version 0.37 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.33 (22 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Next: accessibility; cheaper grass stays on the list. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Next: accessibility; cheaper grass stays on the list. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -26,7 +26,7 @@ defaults (`FALL_TUNING`) do not pull it below 60 fps there; with tilt-shift and 
 The first switch to winter in a session dipped to about 50 fps for a second (worst frame 33 ms); the
 first-use work behind it now runs at boot, and the author confirmed the dip is gone.
 
-Not checked yet: frame rate on weak or integrated GPUs, touch devices, Firefox and Safari.
+Measured on 22 December on an integrated Intel GPU (Core Ultra class): see D24. Not checked yet: older or weaker integrated GPUs, touch devices, Firefox and Safari.
 
 Decided on 19 December: the code is MIT (`LICENSE`), and the game gets its own character instead of
 following the video that inspired it (decision D15).
@@ -442,7 +442,8 @@ Kept in `docs/poc/index.html`.
   developer panel rebuild, built) now shows it. Done next: a triangle budget per island size,
   measured with that timer (D24). Still possible later: cheaper grass geometry (simplified meshes
   from meshoptimizer, level of detail or per-instance culling) and a lower fixed cost of the
-  full-screen passes, either of which would allow raising the budgets.
+  full-screen passes, either of which would allow raising the budgets. Per-instance culling with
+  InstancedMesh2 was tried and removed (D25).
 - Developer panel rebuild: **built on 22 December** (`src/dev/devPanel.js`, `src/dev/gpuTimer.js`,
   `vendor/tweakpane/`). Tweakpane 4.0.5 with Essentials 0.2.1, vendored and mapped in the import map.
   On top, always visible: the Essentials FPS graph, then one-minute graphs (one sample every half
@@ -815,7 +816,9 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   every grass pixel in a half-float target.
 - **Built:** the scene target has no multisampling; `fxaa` (three.js's FXAAShader, vendored from the
   same r170) runs after the output pass. When adaptive quality turns bloom off, the composer is
-  skipped and the canvas's own antialiasing takes over.
+  skipped and the picture has no antialiasing. (Until 23 December the canvas itself was multisampled for
+  that case: Chrome's 4x MSAA, the very cost this decision removed, so adaptive quality's last steps made
+  frames slower, not faster. The author's report showed it: everything switched off, 31 fps, GPU 27.5 ms.)
 - **Pros:** the frame rate of no antialiasing at the price of one cheap pass; a quarter of the memory
   and bandwidth of the scene target.
 - **Cons:** FXAA guesses edges from the finished picture: thin blades can shimmer a little in motion
@@ -844,6 +847,44 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   growing but stays). Cheaper grass or a lower fixed cost (fewer full-screen passes) are the ways to
   win headroom back. A save holds about 47 bytes per object, so 10 M triangles (about 30,000 objects)
   stay near 1.5 MB, well inside the browser's 5 MB for the save.
+
+### D25: Per-instance culling with InstancedMesh2: tried and removed
+
+- **Why:** the author measured the worst case of D24 (22 December): the large island at 10 M
+  painted triangles, camera at the closest zoom and level with the ground: GPU 17.3 ms, 49 fps.
+  Every pool was drawn whole (`frustumCulled = false`), so up close the GPU still processed the
+  triangles of the whole island.
+- **Chosen by the author** from four options (leave it to adaptive quality; split the island into
+  about 16 tiles; per-instance culling with a library; a lower budget): the library,
+  `@three.ez/instanced-mesh` (InstancedMesh2, MIT), over `cortiz2894/stylized-components`, which is
+  React Three Fiber in Next.js (against D19) and draws procedural blades without culling. Grass first,
+  then (22 December, after he saw nothing vanish or flicker) every placed model.
+- **How it worked:** a BVH of all copies; each frame only the copies in the camera's view were drawn.
+  InstancedMesh2 keeps each copy's matrix and per-instance values in textures, so every vertex read
+  them with 6 texture fetches instead of plain instance attributes.
+- **Measured by the author** (23 December), the same flower-heavy large island at 10.07 M, pixel ratio
+  1.00, effects on, adaptive off, the same session, with and without culling (`?nocull`, a temporary
+  switch):
+
+  | View | Culling | Drawn | GPU | FPS |
+  | --- | --- | --- | --- | --- |
+  | From above, far | on | 10.2 M | 37.0 ms | 24.9 |
+  | From above, far | off | 10.2 M | 15.7 ms | 54.3 |
+  | Level, closest zoom | on | 5.2 M | 20.7 ms | 43.1 |
+  | Level, closest zoom | off | 10.2 M | 15.4 ms | 54.0 |
+
+  On his integrated Intel GPU the texture reads cost far more than culling saved: more than twice the
+  GPU time from above, and still a third more up close while drawing half the triangles. (The sandbox,
+  which renders on the CPU, had shown only about 20 percent more per vertex.)
+- **Removed** (23 December): `culledInstancePool.js`, the vendored InstancedMesh2, bvh.js and
+  `SortUtils.js`, the `#ifndef` in `foliageMaterial.js` and the switch. `Pool` is again the only pool.
+- **Lesson:** measure a new rendering path on the target GPU against the old one, same garden, same
+  view, same session, before extending it. A close-up alone looked like a gain because it was taken at
+  a lower pixel ratio.
+- **Long term:** culling remains possible without textures: about 16 tiles of the island, each a plain
+  `InstancedMesh` with its own bounding box, so three.js skips tiles out of view. Gains only views that
+  leave part of the island off screen, at the price of more draw calls. Cheaper geometry (simplified
+  meshes, level of detail) would help every view.
 
 ### Open decisions for the developer
 

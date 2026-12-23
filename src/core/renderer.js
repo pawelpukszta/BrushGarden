@@ -6,7 +6,9 @@ import { ISLAND_SCALE } from '../config/island.js';
 /** Render resolution as a multiple of CSS pixels; adaptive quality lowers it (core/quality.js). */
 export const view = { pixelRatio: Math.min(devicePixelRatio, 2) };
 
-export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// No multisampled canvas: FXAA in the composer antialiases. With bloom off adaptive quality skips the composer,
+// and a multisampled canvas would then cost more than everything it had just switched off (GDD D23).
+export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(view.pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
