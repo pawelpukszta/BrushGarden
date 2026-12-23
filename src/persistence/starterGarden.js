@@ -27,7 +27,7 @@ export async function loadStarterGarden() {
   const items = Object.fromEntries(Object.entries(saved.items).map(([model, rows]) => [model,
     rows.map(([x, z, ...rest]) => [x * scale, z * scale, ...rest]).filter(([x, z]) => inside(x, z))]));
   [masks.dirt, masks.water] = await Promise.all([saved.dirt, saved.water].map((url) => (url ? decode(url) : null)));
-  starter = { ...saved, items, fireflies: fit(saved.fireflies), glows: fit(saved.glows), dirt: undefined, water: undefined };
+  starter = { ...saved, items, glows: fit(saved.glows), dirt: undefined, water: undefined };
 }
 
 /** @param {string} url a PNG data URL of a paint mask */

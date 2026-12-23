@@ -5,7 +5,7 @@ export const EN = {
   /** Toolbar buttons and panel titles, by tool id (config/tools.js). */
   tools: {
     grass: 'Grass', flower: 'Flowers', plant: 'Bushes & plants', tree: 'Trees', rock: 'Rocks', path: 'Path', water: 'Water',
-    terrain: 'Terrain', eraser: 'Eraser', undo: 'Undo (Ctrl+Z)', glow: 'Glow light', fireflies: 'Fireflies', wind: 'Wind',
+    terrain: 'Terrain', eraser: 'Eraser', undo: 'Undo (Ctrl+Z)', glow: 'Glow light', wind: 'Wind',
     sky: 'Sky & light', season: 'Season & weather', menu: 'Settings',
   },
   /** The groups of the toolbar, read out by screen readers. */
@@ -13,7 +13,7 @@ export const EN = {
   /** The labels of sliders, tiles, toggles and buttons in a tool's panel. */
   controls: {
     brush: 'Brush', size: 'Size', width: 'Width', length: 'Length', density: 'Density', kind: 'Kind', colour: 'Colour',
-    flowerSize: 'Flower size', fireflySize: 'Firefly size', leaves: 'Leaves', fullness: 'Fullness', strength: 'Strength', brushStrength: 'Strength', mode: 'Mode',
+    flowerSize: 'Flower size', leaves: 'Leaves', fullness: 'Fullness', strength: 'Strength', brushStrength: 'Strength', mode: 'Mode',
     brightness: 'Brightness', direction: 'Direction', timeOfDay: 'Time of day', sunDirection: 'Sun direction',
     dayCycle: 'Day cycle', season: 'Season', weather: 'Weather', intensity: 'Intensity', music: 'Music', sounds: 'Sounds',
     language: 'Language', takePhoto: 'Take a photo', newIsland: 'New island',

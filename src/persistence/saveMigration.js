@@ -27,7 +27,6 @@ function fromVersion1(save) {
   return {
     ...rest,
     v: 2,
-    fireflies: (ff || []).map((/** @type {Record<string, any>} */ firefly) => renameKeys(firefly, V1_LIGHT)),
     glows: (save.glows || []).map((/** @type {Record<string, any>} */ glow) => renameKeys(glow, V1_LIGHT)),
     environment: renameKeys(env, V1_ENVIRONMENT),
     brushSettings: Object.fromEntries(Object.entries(/** @type {Record<string, Record<string, any>>} */ (params || {})).map(([toolId, settings]) => [toolId, renameKeys(settings, V1_BRUSH_SETTINGS[toolId] || {})])),

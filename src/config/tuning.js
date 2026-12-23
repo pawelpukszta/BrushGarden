@@ -110,6 +110,21 @@ export const GLOW_TUNING = {
 };
 export const GLOW = defaultsOf(GLOW_TUNING);
 
+// Wild fireflies (world/sky/wildFireflies.js): the island grows them by itself in groves and over water.
+export const FIREFLY_TUNING = {
+  grove: [3.3, 1, 8, 'Trees closer together than this are neighbours (world units).'],
+  trees: [3, 1, 10, 'How many neighbours a tree needs before fireflies gather around it.', 1],
+  perTree: [3, 0, 6, 'Fireflies around each tree of a grove.', 1],
+  pondSpacing: [1.2, 0.4, 3, 'One firefly per square of water this wide (world units). Smaller = more fireflies over a pond.'],
+  size: [1, 0.4, 2, 'Size of a firefly.'],
+  brightness: [1.5, 0.3, 2.5, 'Brightness of a firefly.'],
+  limit: [1186, 0, 1500, 'Most fireflies on the island at once. Above it they thin out evenly. 0 = none.', 1],
+  every: [10, 0.2, 30, 'Seconds between two looks at the garden: how soon fireflies answer a change.'],
+  from: [18, 12, 24, 'Hour of the evening at which fireflies come out.'],
+  until: [5.33, 0, 12, 'Hour of the morning at which they go in (5.33 = 5:20).'],
+};
+export const FIREFLY = defaultsOf(FIREFLY_TUNING);
+
 // Performance experiments (22 December): switches to find out what limits the frame rate on a real GPU, read in
 // core/quality.js. shortcut: developer-panel switches only; remove them or turn the winners into settings after the performance pass.
 export const PERF_TUNING = {

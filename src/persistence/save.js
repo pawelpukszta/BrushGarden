@@ -15,7 +15,7 @@ let saveTimer = 0;
  * Save format, version 2:
  * { v, items: { model: [[x, z, rotation, scale, scaleY, swatch index or -1, fullness], ...] },
  *   dirt, water: PNG data URLs of the paint masks, height?: terrain grid,
- *   fireflies: [{ x, y, z, size, brightness }], glows: [{ x, z, size, brightness, colour }],
+ *   glows: [{ x, z, size, brightness, colour }],
  *   environment, brushSettings }.
  * When the format changes: raise SAVE_VERSION and teach upgradeSave() in saveMigration.js to convert the old one.
  */
@@ -29,7 +29,7 @@ export function scheduleSave() {
       (items[item.model] ??= []).push([round3(item.x), round3(item.z), round3(item.rotation), round3(item.scale), round3(item.scaleY), item.tint ?? -1, round3(item.fullness ?? 1)]);
     }
     const height = island.terrain.hilly ? Array.from(island.terrain.heights, (h) => Math.round(h * HEIGHT_STEPS_PER_UNIT)) : undefined;
-    const data = { v: SAVE_VERSION, items, dirt: island.dirt.toURL(), water: island.water.toURL(), height, fireflies: lights.fireflies, glows: lights.glows, environment, brushSettings };
+    const data = { v: SAVE_VERSION, items, dirt: island.dirt.toURL(), water: island.water.toURL(), height, glows: lights.glows, environment, brushSettings };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { console.warn('Autosave failed', e); }
   }, SAVE_DELAY_MS);
 }
@@ -46,8 +46,8 @@ export function restoreGarden(saved) {
   }
   if (saved.dirt) island.dirt.fromURL(saved.dirt); // a new island of another size starts from a save without masks
   if (saved.water) island.water.fromURL(saved.water);
-  lights.fireflies = saved.fireflies || [];
   lights.glows = saved.glows || [];
+  lights.sinceFireflies = Infinity; // the fireflies follow on the next frame (the masks may still be decoding)
   lights.sync();
 }
 

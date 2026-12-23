@@ -9,7 +9,7 @@ const MAX_UNDO_STEPS = 25;
  * current: the record of the stroke in progress, or null between strokes (the starter garden and a restored save are
  * planted without a record). stack: finished strokes, newest last.
  * A record: { added: items placed, removed: items taken out, dirt?, water?: mask snapshots, height?: terrain heights,
- * lights?: [fireflies, glows] } - the optional parts hold the state before the stroke.
+ * glows? } - the optional parts hold the state before the stroke.
  */
 /** @type {{ current: import('../types').UndoRecord | null, stack: import('../types').UndoRecord[] }} */
 export const history = { current: null, stack: [] };
@@ -22,7 +22,7 @@ export function beginRecord(layers) {
   if (layers.includes('dirt')) record.dirt = island.dirt.snapshot();
   if (layers.includes('water')) record.water = island.water.snapshot();
   if (layers.includes('height')) record.height = island.terrain.heights.slice();
-  if (layers.includes('lights')) record.lights = [lights.fireflies.slice(), lights.glows.slice()];
+  if (layers.includes('lights')) record.glows = lights.glows.slice();
   history.current = record;
 }
 
@@ -44,7 +44,7 @@ export function undo() {
   if (record.dirt) island.dirt.restore(record.dirt);
   if (record.water) island.water.restore(record.water);
   if (record.height) { island.terrain.setHeights(record.height); settleOnTerrain(); }
-  if (record.lights) { [lights.fireflies, lights.glows] = record.lights; lights.sync(); }
+  if (record.glows) { lights.glows = record.glows; lights.sync(); }
   audio.whoosh();
   scheduleSave();
 }

@@ -13,7 +13,6 @@ import { waterBrush } from './water.js';
 import { terrainBrush } from './terrain.js';
 import { eraserBrush } from './eraser.js';
 import { glowLightBrush } from './glowLight.js';
-import { firefliesBrush } from './fireflies.js';
 
 /** @type {Record<string, import('../types').Brush<any>>} */
 export const BRUSHES = {
@@ -27,5 +26,4 @@ export const BRUSHES = {
   terrain: terrainBrush,
   eraser: eraserBrush,
   glow: glowLightBrush,
-  fireflies: firefliesBrush,
 };

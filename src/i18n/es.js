@@ -4,13 +4,13 @@
 export const ES = {
   tools: {
     grass: 'Hierba', flower: 'Flores', plant: 'Arbustos y plantas', tree: 'Árboles', rock: 'Rocas', path: 'Camino', water: 'Agua',
-    terrain: 'Terreno', eraser: 'Goma', undo: 'Deshacer (Ctrl+Z)', glow: 'Lucecita', fireflies: 'Luciérnagas', wind: 'Viento',
+    terrain: 'Terreno', eraser: 'Goma', undo: 'Deshacer (Ctrl+Z)', glow: 'Lucecita', wind: 'Viento',
     sky: 'Cielo y luz', season: 'Estación y tiempo', menu: 'Ajustes',
   },
   toolGroups: { brushes: 'Pinceles', editing: 'Edición', lights: 'Luces', atmosphere: 'Ambiente' },
   controls: {
     brush: 'Pincel', size: 'Tamaño', width: 'Ancho', length: 'Altura', density: 'Densidad', kind: 'Tipo', colour: 'Color',
-    flowerSize: 'Tamaño de las flores', fireflySize: 'Tamaño de las luciérnagas', leaves: 'Hojas', fullness: 'Frondosidad', strength: 'Fuerza', brushStrength: 'Fuerza', mode: 'Modo',
+    flowerSize: 'Tamaño de las flores', leaves: 'Hojas', fullness: 'Frondosidad', strength: 'Fuerza', brushStrength: 'Fuerza', mode: 'Modo',
     brightness: 'Brillo', direction: 'Dirección', timeOfDay: 'Hora del día', sunDirection: 'Dirección del sol',
     dayCycle: 'Ciclo del día', season: 'Estación', weather: 'Tiempo', intensity: 'Intensidad', music: 'Música', sounds: 'Sonidos',
     language: 'Idioma', takePhoto: 'Hacer una foto', newIsland: 'Isla nueva',
