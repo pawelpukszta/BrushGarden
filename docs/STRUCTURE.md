@@ -124,7 +124,7 @@ field or control kind is declared here first.
 | `garden/modelLoader.js` | `loadModels()` and `models`: loads the GLB files and prepares geometry and materials for instancing. |
 | `garden/instancePool.js` | `Pool`: all copies of one model as one `InstancedMesh` per model part. `itemColour()`: the colour of an item, from its swatch (trees, flowers) or its model's tint. |
 | `garden/garden.js` | `Garden`: every item the player has placed; add, remove, query by position. Documents the shape of a garden item. |
-| `garden/foliageMaterial.js` | `applyFoliageShader()`: the one shader patch applied to every model (wind, pop-in, tint, seasons, snow, pointer trail) and `sharedUniforms`, the uniforms shared across the whole scene. |
+| `garden/foliageMaterial.js` | `applyFoliageShader()`: the one shader patch applied to every model (wind, pop-in, tint, seasons, snow, pointer trail) and `sharedUniforms`, the uniforms shared across the whole scene. `gustAt()`: the travelling wind's strength at a spot, for effects that follow the gusts (petals). |
 | `sky/sky.js` | `Sky`: time of day, seasons, weather (including living weather and thunderstorms) and wind. Turns the environment settings into light, sky colours, fog, falling particles and shader uniforms. |
 | `sky/lights.js` | `PlacedLights`: the glow lights the player places, the glow preview, the fixed pool of point lights behind the glows, and the sprites of the fireflies (`settleFireflies()`). |
 | `sky/wildFireflies.js` | `wildFireflies()`: where the island grows fireflies by itself (groves and water), from `FIREFLY` in `config/tuning.js`. The first rule of the living island (GDD D28). |
@@ -134,6 +134,7 @@ field or control kind is declared here first.
 | `effects/waterfalls.js` | `Waterfalls`: water spilling over the rim; ice shelves and icicles in winter. |
 | `effects/snowdrifts.js` | `Snowdrifts`: the winter snow sheet with its drifts. |
 | `effects/pondMist.js` | `PondMist`: mist over water on calm spring and autumn mornings, from `MIST` in `config/tuning.js`: when it shows, the puffs in the air, and the strength of the veil that the surface shaders draw. The second rule of the living island (GDD D28). |
+| `effects/windPetals.js` | `WindPetals`: petals (the pack's petal models, instanced, flown in the vertex shader) that come off the flowers when the wind blows hard in spring, and under the sweeping cursor (`stir()`), from `PETAL` in `config/tuning.js`. The third rule of the living island (GDD D28). |
 | `effects/pointerTrail.js` | `PointerTrail`: the field the cursor presses into plants, and the tracks it leaves in snow. |
 
 ### `src/brushes/`: what the tools do

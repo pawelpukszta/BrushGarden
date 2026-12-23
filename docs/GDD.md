@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.44 (23 December 2026). Living document: update it together with the code.
+Version 0.50 (23 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.44 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -165,6 +165,14 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
   up to about 0.57) a pale veil lies on ponds and streams and spreads over their banks, with soft
   puffs hanging in the air above it, in the colour of the sky's horizon.
   It forms and lifts over a few seconds. Not in summer (warm) or winter (the water is frozen).
+- **Petals in the spring wind** (D28): in spring, in dry weather, flowers let go of petals in their
+  own colour once the wind is strong (from 1.6, 80 percent of the Wind slider: the author's number);
+  they rise, tumble and sail off downwind. The number grows with the wind (the author's rule), from
+  a few at 1.6 to the full amount at 2, and with the number of flowers, up to 20 a second. They
+  come off in waves, here and there: only where a gust front is passing, the same gusts that roll
+  through the grass. The cursor frees petals too (the author's idea): sweeping it over flowers in
+  bloom sends a few flying the way it moves, in any season with flowers and any wind.
+  The petals are the pack's own petal models.
 - **Wind:** one strength and direction shared by plants, particles and sound.
 - **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
 
@@ -1020,6 +1028,31 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   wide over the banks), patch 0.86, puff height 1.8, flat 0.62, drift 2. Sliders whose values sat at
   or near their ends were widened (top, reach, height, drift). The numbers given earlier in this
   entry (wind 0.35, puff sizes) are the first guesses.
+- **Built third:** petals in the spring wind (`world/effects/windPetals.js`, `PETAL_TUNING`, developer
+  panel section "Petals in the spring wind" in the Wind tab). In spring and dry weather, from wind
+  1.6 up (15 percent of the full amount there, growing evenly to all of it at wind 2), any flower of the garden may let go of a petal in its own swatch colour:
+  0.02 petals per second per flower, at most 20 a second. The first version used the tumbling
+  squares of the leaf flurry; the author: flying dots and squares do not look like petals, use the
+  models, and only in a fairly strong wind (about 80 percent). So the petals are now three of the
+  pack's petal models (`Petal_1`, `Petal_3`, `Petal_5`, 13 to 15 triangles each, unused since the
+  fallen-petal trial), one instanced mesh of 96 per shape, placed, tumbled and faded in the vertex
+  shader; the flowers' texture gives the shading, the flower left gives the colour. Three small draw
+  calls, and only while petals are in the air. Kept light on purpose: he once rejected fallen petals
+  on the ground as too much. Petals come off in waves and in places, not all over the island (the
+  author: local gusts help immersion): a flower lets go only while the travelling wind at its spot is
+  strong (`gustAt()` in `foliageMaterial.js`, the plant shader's gust value computed on the CPU;
+  `PETAL.gusts` 0.7, about a third of the island at any moment). Petals that find no flower in a gust stay owed, up to 14, so a front reaching
+  a flower bed frees a small flurry. Pros: the petals and the waves in the grass are one wind.
+  Cons: the gust formula now exists twice (GLSL and JavaScript) and must be kept in step; with
+  `gust` 0 in the wind tuning every spot reads the same and the waves are gone.
+  Petals under the cursor (the author's request, only over a flower meadow): `WindPetals.stir()`, fed
+  from the pointer trail's cursor position and speed in `core/frameLoop.js`. Flowers in bloom within
+  `reach` 0.7 of the cursor lose `cursor` 2.5 petals per world unit it travels; they get a
+  nudge the way it moves, at most `push` 0.5 units per second, plus a little of the wind (the first
+  version gave them half the cursor's speed: shot off like from a sling, the author; they must move
+  like leaves). Any season in which the flower is in bloom, any wind; not while painting; nothing where
+  no flowers stand, and nothing saved up for the next flower bed. A still cursor frees none. The
+  other numbers are guesses until he has tuned them.
 - **Removed:** the Fireflies tool (14 toolbar buttons), its brush settings and texts, fireflies in
   the save, the undo record and the eraser. Saves keep format 3: painted fireflies in older saves
   (and in `assets/starter-garden.json`) are ignored. The icon `assets/icons/fireflies.png` stays for

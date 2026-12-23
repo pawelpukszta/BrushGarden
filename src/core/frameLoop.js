@@ -34,6 +34,7 @@ function feedPointerTrail(dt) {
   Object.assign(pointer, { x, z, over });
   // the eraser sweeps large areas, so while it is selected tracks in snow fill in 5 times faster (about 4 s)
   world.pointerTrail.update(dt, over, x, z, pointer.velocityX, pointer.velocityZ, editing.tool.id === 'eraser' ? 0.2 : 1);
+  if (over && !editing.painting) world.windPetals.stir(dt, x, z, pointer.velocityX, pointer.velocityZ); // not while painting: the stroke itself is the show
   sharedUniforms.uBreeze.value.set(TRAIL.jitter, TRAIL.strength, TRAIL.bend, TRAIL.flutter);
 }
 
@@ -56,6 +57,7 @@ export function frame(now) {
   waterfalls.update();
   snowdrifts.update();
   world.pondMist.update(dt, sky);
+  world.windPetals.update(dt, sky);
   updateLeafFlurry(dt);
   updatePreview();
   audio.update(environment, sky.night, waterfalls.width * (1 - sharedUniforms.uIce.value), sky.weather === WEATHER_TYPE.RAIN ? sky.weatherStrength : 0); // a frozen fall is silent
