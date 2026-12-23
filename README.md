@@ -115,7 +115,7 @@ Details and budgets are in [docs/GDD.md](docs/GDD.md).
 2. Run:
 
    ```bash
-   pip install pillow
+   pip install pillow numpy meshoptimizer
    python tools/build_assets.py
    ```
 
