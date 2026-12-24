@@ -54,6 +54,7 @@
   --colour-control-hover: rgba(28, 22, 78, 0.72);
   --colour-accent: #b6f36a;                    /* the selected tool, tile and focus */
   --colour-accent-glow: rgba(182, 243, 106, 0.55);
+  --colour-scroll-thumb: rgba(255, 255, 255, 0.5); /* the scrollbar of a panel that holds more than fits: pale on the purple glass, quieter than the teal of the sliders */
   --colour-slider: #3fd6b4;                    /* the filled part of a slider */
   --colour-knob: #ffffff;
   --colour-on: #7fd45a;                        /* a toggle that is switched on */
@@ -76,16 +77,19 @@
   --panel-icon-size: 96px;                     /* the tool's picture on top of its panel */
   --tool-gap: clamp(4px, 0.6vw, 10px);
   --panel-width: 300px;
+  --panel-padding: 18px;                       /* the air left and right of a panel's controls */
   --slider-track-size: 10px;
   --slider-thumb-size: 22px;
-  --tile-size: 54px;
+  --tile-size: 48px;
   --close-size: 34px;                          /* the close button, which sits over the panel's top right corner */
   --bar-button-size: 52px;                     /* the buttons in the top bar */
   --start-width: 424px;                        /* the column of the start screen (logo, name, menu), its margin for shadows included */
+  --start-menu-gap: 20px;                      /* the air between the buttons of the start screen's menu */
   --start-gap: clamp(24px, 9vh, 110px);       /* the air between the game's name and the menu under it */
   --start-blur-own: 2px;                       /* the player's own garden behind the start screen */
   --start-blur-reference: 10px;                /* the starter garden standing in for a player who has none yet */
 
   /* --- motion */
   --motion-quick: 0.15s;
+  --motion-panel: 0.28s;                       /* the tool panel appearing and closing, and its rows and tiles folding in and out when a choice changes what it holds */
 }

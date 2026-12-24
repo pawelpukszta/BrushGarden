@@ -7,13 +7,13 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
 
 ## What you can do
 
-- **Paint grass and flowers** with brush size, blade length and five flower colours.
+- **Paint grass and flowers** with brush size, blade length, five kinds of grass (meadow, wispy, lawn, ears, reeds) and eight flower colours.
 - **Plant trees** with one click and choose their size, kind, leaf colour and crown fullness.
-- **Add bushes, ferns, clover and mushrooms.**
+- **Add bushes, ferns and clover.**
 - **Make ponds with a gesture:** draw a closed loop of rocks and it fills with water. Widen it with the water brush.
 - **Let it spill:** paint water up to the island rim and it pours over the edge as a waterfall.
   In winter ponds freeze over and the falls turn into icicles.
-- **Watch it answer:** fireflies gather in groves and over ponds on summer evenings, mist hangs over the water on calm spring and autumn mornings, the spring wind carries petals off the flowers, and when the sun comes out after rain a rainbow stands in the spray of a waterfall (look with the sun behind you).
+- **Watch it answer:** fireflies gather in groves and over ponds on summer evenings, mist hangs over the water on calm spring and autumn mornings, the spring wind carries petals off the flowers, mushrooms come up under the trees in autumn, and when the sun comes out after rain a rainbow stands in the spray of a waterfall (look with the sun behind you).
 - **Stir it:** sweep the cursor over flowers in bloom and petals fly up behind it.
 - **Feel the wind:** gusts roll across the grass in waves, and faint white streaks drift along with it.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
@@ -87,6 +87,7 @@ vendor/three/         three.js r170 (only the files the game imports)
 vendor/tweakpane/     Tweakpane 4 and its Essentials plugin, for the developer panel
 tools/
   build_assets.py     converts the raw model pack into assets/models
+  build_own_models.py  generates the game's own models (reeds, grass with ears, fly agarics, boletes)
   smoke_test.mjs      browser smoke test (Playwright)
 docs/
   STRUCTURE.md        every file and what it is responsible for; where to change what
@@ -180,4 +181,4 @@ through its own branch and a pull request.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), `vendor/three` is three.js (MIT), and `vendor/tweakpane` is Tweakpane with its Essentials plugin (MIT).
+The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), except `Grass_Reed.glb`, `Grass_Ears.glb`, `Mushroom_FlyAgaric.glb` and `Mushroom_Bolete.glb`, which `tools/build_own_models.py` generates and which are MIT like the code; `vendor/three` is three.js (MIT), and `vendor/tweakpane` is Tweakpane with its Essentials plugin (MIT).

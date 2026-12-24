@@ -28,7 +28,7 @@ Promise.all([loadModels(showLoadProgress), loadStarterGarden()]).then(() => {
   initInterface();
   initStrokes();
   Object.assign(frameTimer, createDevPanel({
-    renderer, island: world.island, garden: world.garden, sky: world.sky, lights: world.lights, waterfalls: world.waterfalls,
+    renderer, island: world.island, garden: world.garden, sky: world.sky, lights: world.lights, waterfalls: world.waterfalls, wildMushrooms: world.wildMushrooms,
     quality: () => ({ pixelRatio: view.pixelRatio, bloom: effects.bloom, tiltShift: tiltShift.enabled && effects.bloom, lightShafts: lightShafts.enabled && effects.bloom }),
     environment, controls,
   }));

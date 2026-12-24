@@ -97,8 +97,32 @@ assert.deepEqual(await page.evaluate(() => {
 }), [[0, false], [0, false], [1, true], [0, true], [0, true], [0, false]], 'rainbow: after rain, in daylight, dry, with a waterfall that flows');
 
 await tool('Trees');
+// a panel that holds more than fits scrolls its controls; the picture and the close button stay outside the scroller
+assert.deepEqual(await page.evaluate(() => {
+  const panel = /** @type {HTMLElement} */ (document.getElementById('panel')), rows = /** @type {HTMLElement} */ (panel.querySelector('.rows'));
+  panel.style.maxHeight = '260px';
+  const out = [rows.scrollHeight > rows.clientHeight, getComputedStyle(rows).overflowY, panel.offsetHeight <= 260, !!panel.querySelector(':scope > .close'), !!panel.querySelector(':scope > .icon')];
+  panel.style.maxHeight = '';
+  return out;
+}), [true, 'auto', true, true, true], 'a panel too tall for the screen scrolls inside');
 assert.deepEqual(await page.evaluate(() => [+document.querySelector('#panel input').value, document.querySelectorAll('#panel .tiles [aria-pressed=true]').length]), [0.9, 2],
   'the tool panel shows the settings of the brush: its size, and one chosen dot each for kind and leaves');
+// a pine does not blossom: with the pine chosen the pink leaf swatch is not offered, and a brush that held it falls back to a green
+const leafTiles = () => page.evaluate(() => [document.querySelectorAll('#panel .tiles')[1].querySelectorAll('[data-part]').length, brushGarden.brushSettings.tree.leafColour]);
+// rows and tiles that leave the panel stay for the length of their animation, without `data-part`: count only what is offered
+const pressed = (/** @type {number} */ row, /** @type {number} */ tile) => page.waitForFunction(([row, tile]) => document.querySelectorAll('#panel .tiles')[row]?.children[tile]?.getAttribute('aria-pressed') === 'true', [row, tile], { timeout: 5000 });
+await page.evaluate(() => document.querySelectorAll('#panel .tiles')[1].children[7].click());
+await pressed(1, 7);
+assert.deepEqual(await leafTiles(), [8, 7], 'a leafy tree can have the eighth, pink swatch');
+await page.evaluate(() => document.querySelectorAll('#panel .tiles')[0].children[1].click());
+await pressed(0, 1);
+assert.deepEqual(await leafTiles(), [7, 0], 'a pine is offered the seven greens and falls back to the first');
+await page.evaluate(() => document.querySelectorAll('#panel .tiles')[0].children[3].click());
+assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#panel .row[data-part] .tiles').length, document.querySelectorAll('#panel .row[data-part] input[type=range]').length, document.querySelectorAll('#panel .row:not([data-part])').length]), [1, 1, 2],
+  'a bare tree is offered no leaf colours and no Fullness slider; the two rows are folding away');
+await page.waitForFunction(() => document.querySelectorAll('#panel .row').length === 2, null, { timeout: 5000 }); // and then they are gone
+await page.evaluate(() => document.querySelectorAll('#panel .tiles')[0].children[0].click());
+await pressed(0, 0);
 await page.mouse.click(cx + 120, cy + 40);
 assert.equal(await count(), n0 + 1, 'tree brush plants exactly one tree');
 await page.keyboard.press('Control+z');
@@ -189,6 +213,30 @@ const storm = (intensity) => page.evaluate((intensity) => {
 assert.deepEqual([await storm(0.3), await storm(1)], [false, true], 'lightning and thunder only in heavy rain');
 await page.evaluate(() => Object.assign(brushGarden.environment, { weather: 0, season: 1, intensity: 0.6 }));
 
+// every kind of grass plants its own model
+assert.deepEqual(await page.evaluate(() => {
+  const { garden, brushes } = brushGarden;
+  const planted = [0, 1, 2, 3, 4].map((kind) => {
+    const before = new Set(garden.all());
+    brushes.grass.step({ x: -4, y: 0, z: 2 }, { size: 1, length: 0.4, density: 1, kind });
+    const added = garden.all().filter((item) => !before.has(item));
+    for (const item of added) garden.remove(item);
+    return added.length > 0 && added[0].model;
+  });
+  return planted;
+}), ['Grass_Common_Short', 'Grass_Wispy_Short', 'Grass_Common_Short', 'Grass_Ears', 'Grass_Reed'], 'five kinds of grass');
+// mushrooms are not painted: in autumn they come up around tree trunks, and they go with the season or the tree
+assert.deepEqual(await page.evaluate(() => {
+  const { garden, brushes, environment, sky, wildMushrooms } = brushGarden, season = environment.season, out = [];
+  const mushroomsIn = (/** @type {number} */ now) => { environment.season = now; sky.update(0, true); sky.update(0, true); wildMushrooms.settle(); return wildMushrooms.grown.size; };
+  const before = new Set(garden.all());
+  for (let i = 0; i < 6; i++) brushes.tree.step({ x: -3 + i, y: 0, z: 3 }, { size: 0.9, kind: 0, leafColour: 0, fullness: 1 });
+  out.push(mushroomsIn(1) === 0, mushroomsIn(2) > 0);
+  for (const item of garden.all()) if (!before.has(item)) garden.remove(item);
+  out.push(mushroomsIn(2) === 0);
+  mushroomsIn(season);
+  return out;
+}), [true, true, true], 'wild mushrooms: none in summer, some under trees in autumn, gone with the trees');
 // tall grass painted over short grass replaces it instead of piling on top
 const grassAt = () => page.evaluate(() => brushGarden.garden.query(-4, -4, 0.7, (category) => category === 'grass').map((item) => item.model.endsWith('Short')));
 await page.evaluate(() => { const g = brushGarden; for (const it of g.garden.query(-4, -4, 2)) g.garden.remove(it); g.brushes.grass.step({ x: -4, z: -4 }, { size: 1, length: 0, density: 1, kind: 0 }); });
@@ -406,7 +454,7 @@ await page.keyboard.press('Escape');
 await page.waitForFunction(() => !brushGarden.controls.autoRotate, null, { timeout: 5000 }); // the close event comes as a separate task
 assert.deepEqual(await page.evaluate(() => [/** @type {HTMLDialogElement} */ (document.getElementById('startScreen')).open, brushGarden.controls.autoRotate]),
   [false, false], 'Escape leaves the start screen for the garden and the camera stops');
-assert.equal(await page.evaluate(() => brushGarden.renderer.getPixelRatio()), economyRatio * 2, 'behind the start screen the game drew at half resolution');
+assert.equal(await page.evaluate(() => brushGarden.renderer.getPixelRatio()), economyRatio, 'behind the start screen the game draws at its full resolution (half made the flowers flicker)');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

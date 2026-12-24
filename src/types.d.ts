@@ -26,6 +26,8 @@ export interface ModelDefinition {
   tint?: number;
   /** A flower that still blooms in autumn. */
   late?: boolean;
+  /** Grass with cattails or ears: their colour. */
+  head?: number;
 }
 
 /** How a model part is shaded: tree crowns and bushes, flowers, grass and stems (shaded from base to tip), or trunks and rocks. */
@@ -43,6 +45,8 @@ export interface FoliageShaderOptions {
   /** A flower whose petals take the item's tint. */
   tinted: boolean;
   evergreen?: boolean;
+  /** Colour of the triangles the model marks as heads (cattails, ears), if it has any. */
+  head?: number;
   /** Leaf clumps without branches: thins out in winter but never goes bare. */
   bush: boolean;
   /** 0: not a flower, 1: late bloomer, 2: ordinary flower. */
@@ -177,8 +181,10 @@ export type ToolGroupName = keyof Text['toolGroups'];
  * setting of the game (i18n/language.js keeps it).
  */
 export type Control =
-  | { type: 'slider'; key: string; label: ControlLabel; min: number; max: number; value: number; /** How the value is shown next to the label; default: percent of the slider's range. */ display?: 'clock' | 'degrees' }
-  | { type: 'dots'; key: string; label: ControlLabel; options: { colour: string; name?: ChoiceName }[]; value: number }
+  | { type: 'slider'; key: string; label: ControlLabel; min: number; max: number; value: number; /** Leaves the slider out when it makes no sense with the tool's other settings (the crown of a bare tree). Default: shown. */ shown?: (settings: Record<string, number>) => boolean; /** How the value is shown next to the label; default: percent of the slider's range. */ display?: 'clock' | 'degrees' }
+  | { type: 'dots'; key: string; label: ControlLabel; options: { colour: string; name?: ChoiceName }[]; value: number;
+      /** Leaves out the tiles that make no sense with the tool's other settings (a pine in blossom pink). Default: all. */
+      allowed?: (settings: Record<string, number>, index: number) => boolean }
   | { type: 'toggle'; key: string; label: ControlLabel; value: boolean }
   | { type: 'button'; key: string; label: ControlLabel }
   | { type: 'language'; label: ControlLabel };

@@ -80,7 +80,7 @@ attribute vec4 color; // pack stores a base->tip gradient in vertex colour
 attribute float aCluster;
 #endif
 varying vec3 vTint;
-varying float vGrad, vSeed, vTrack;
+varying float vGrad, vSeed, vTrack, vHead;
 varying vec3 vMistPos;
 vec2 bgWind = vec2(0.0);
 float bgHeight = 1.0;
@@ -98,9 +98,12 @@ transformed *= bgPop;
 #ifdef BG_BLOOM
   transformed *= BG_BLOOM; // flowers out of season shrink away to nothing
 #endif
-vTint = aTint; vSeed = aInst.z; vGrad = 1.0; vTrack = 0.0;
+vTint = aTint; vSeed = aInst.z; vGrad = 1.0; vTrack = 0.0; vHead = 0.0;
 #ifdef BG_GRAD
   vGrad = color.r;
+#endif
+#ifdef BG_HEAD
+  vHead = 1.0 - color.a; // our own grass models mark cattails and ears with alpha 0
 #endif
 #ifdef BG_LEAF
   vGrad = aCluster;
@@ -180,7 +183,8 @@ vec3 bgAutumn(float t) {
   return c;
 }
 varying vec3 vTint;
-varying float vGrad, vSeed, vTrack;
+varying float vGrad, vSeed, vTrack, vHead;
+uniform vec3 uHead;
 `;
 
 const FRAG_COLOR = /* glsl */ `
@@ -212,6 +216,9 @@ const FRAG_COLOR = /* glsl */ `
   diffuseColor.rgb = vTint * mix(0.22, 1.15, vGrad) * (0.85 + 0.3 * vSeed) * uGrassTint;
   // autumn: every clump dries to its own straw yellow, orange or brown
   diffuseColor.rgb = mix(diffuseColor.rgb, bgAutumn(fract(vSeed * 5.1) * 0.82) * mix(0.3, 1.05, vGrad), uAutumn * 0.8);
+  #ifdef BG_HEAD
+    diffuseColor.rgb = mix(diffuseColor.rgb, uHead * (0.85 + 0.3 * vSeed), step(0.5, vHead)); // cattails and ears keep their colour all year
+  #endif
 #endif
 // snow settles on whatever faces the sky: caps on rocks and branches, clumps on leaves, more towards the tips of grass
 float bgUp = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
@@ -249,6 +256,8 @@ export function applyFoliageShader(material, options) {
   if (options.kind === 'grad') defines.push('BG_GRAD');
   if (options.grass) defines.push('BG_GRASS');
   if (options.stone) defines.push('BG_STONE');
+  if (options.head !== undefined) defines.push('BG_HEAD');
+  material.userData.head = { value: new THREE.Color(options.head) }; // world/colours.js repaints it
   if (options.bloom) defines.push(`BG_BLOOM uBloom.${options.bloom === 1 ? 'x' : 'y'}`);
   const softNormals = options.kind !== 'solid';
   // conifers carry less snow than other leaves, so their green stays strong in winter (the author's request)
@@ -257,7 +266,7 @@ export function applyFoliageShader(material, options) {
   const defineLines = defines.map((define) => `#define ${define}\n`).join('');
 
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, sharedUniforms, { uWindH: { value: options.windHeight }, uFlex: { value: options.flex } });
+    Object.assign(shader.uniforms, sharedUniforms, { uWindH: { value: options.windHeight }, uFlex: { value: options.flex }, uHead: material.userData.head });
     shader.vertexShader = defineLines + VERT_HEAD + shader.vertexShader
       .replace('#include <begin_vertex>', VERT_BEGIN)
       .replace('#include <project_vertex>', VERT_PROJECT)

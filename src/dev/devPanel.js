@@ -7,7 +7,7 @@ import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { applyColours } from '../world/colours.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -55,11 +55,12 @@ const niceCeiling = (value) => {
  * @param {import('../world/island/island.js').Island} game.island for rebuilding the cliff after its sliders move
  * @param {import('../world/sky/lights.js').PlacedLights} game.lights
  * @param {import('../world/effects/waterfalls.js').Waterfalls} game.waterfalls
+ * @param {import('../world/effects/wildMushrooms.js').WildMushrooms} game.wildMushrooms settled again after their sliders move
  * @param {() => { pixelRatio: number, bloom: boolean, tiltShift: boolean, lightShafts: boolean }} game.quality what adaptive quality has left switched on
  * @param {import('../types').Environment} game.environment the atmosphere the player has set
  * @param {import('three/addons/controls/OrbitControls.js').OrbitControls} game.controls the camera, for its distance in the report
  */
-export function createDevPanel({ renderer, island, garden, sky, lights, waterfalls, quality, environment, controls }) {
+export function createDevPanel({ renderer, island, garden, sky, lights, waterfalls, wildMushrooms, quality, environment, controls }) {
   const info = renderer.info;
   info.autoReset = false; // one frame = shadow pass + scene + bloom passes; count them together
   const gpuTimer = createGpuTimer(/** @type {WebGL2RenderingContext} */ (renderer.getContext()));
@@ -191,6 +192,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
   addTuningSection(effectsPage, 'Light shafts', 'brush-garden-shaft-1', SHAFT_TUNING, SHAFT);
   addTuningSection(effectsPage, 'Glow light', 'brush-garden-glow-1', GLOW_TUNING, GLOW);
   addTuningSection(effectsPage, 'Wild fireflies', 'brush-garden-firefly-1', FIREFLY_TUNING, FIREFLY, false, () => lights.settleFireflies());
+  addTuningSection(effectsPage, 'Wild mushrooms', 'brush-garden-mushroom-1', MUSHROOM_TUNING, MUSHROOM, false, () => wildMushrooms.settle());
   addTuningSection(effectsPage, 'Waterfall', 'brush-garden-fall-1', FALL_TUNING, FALL);
   addTuningSection(effectsPage, 'Frozen waterfall', 'brush-garden-ice-1', ICE_TUNING, ICE);
   addTuningSection(windPage, 'Travelling wind', 'brush-garden-wind-1', WIND_TUNING, WIND, true);

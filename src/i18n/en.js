@@ -20,8 +20,8 @@ export const EN = {
   },
   /** The names of the tiles: kinds, modes, seasons, weathers. */
   choices: {
-    meadow: 'Meadow', wispy: 'Wispy', bush: 'Bush', floweringBush: 'Flowering bush', fern: 'Fern', clover: 'Clover',
-    leafyPlant: 'Leafy plant', mushrooms: 'Mushrooms', leafyTree: 'Leafy tree', pine: 'Pine', twistedTree: 'Twisted tree',
+    meadow: 'Meadow', wispy: 'Wispy', lawn: 'Lawn', ears: 'Ears', reeds: 'Reeds', bush: 'Bush', floweringBush: 'Flowering bush', fern: 'Fern', clover: 'Clover',
+    leafyPlant: 'Leafy plant', leafyTree: 'Leafy tree', pine: 'Pine', twistedTree: 'Twisted tree',
     bareTree: 'Bare tree', dirt: 'Dirt', roundStones: 'Round stones', squareStones: 'Square stones', raise: 'Raise',
     lower: 'Lower', smooth: 'Smooth', spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter',
     clear: 'Clear', rain: 'Rain', snow: 'Snow', mist: 'Mist', changing: 'Changing',

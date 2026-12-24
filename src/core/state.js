@@ -33,6 +33,13 @@ try { saved = upgradeSave(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null'));
 if (saved) {
   Object.assign(environment, saved.environment);
   for (const [toolId, settings] of Object.entries(saved.brushSettings)) if (defaults.brushSettings[toolId]) Object.assign(defaults.brushSettings[toolId], settings);
+  // a tile that has since left its brush (mushrooms, ferns among the grass): back to the brush's first choice
+  for (const tool of TOOLS) {
+    for (const control of tool.controls || []) {
+      const settings = tool.editsEnvironment ? defaults.environment : defaults.brushSettings[tool.id];
+      if (control.type === 'dots' && !(settings[control.key] < control.options.length)) settings[control.key] = control.value;
+    }
+  }
 }
 /** The garden stored by the last session, or null on a first visit. persistence/save.js turns it back into a garden. */
 export const savedGarden = saved;
