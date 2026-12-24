@@ -37,6 +37,8 @@ await page.waitForFunction(() => !(/** @type {HTMLDialogElement} */ (document.ge
 await frame();
 const n0 = await count();
 assert.equal(n0, 0, 'the first island starts empty');
+assert.deepEqual(await page.evaluate(() => Object.values(brushGarden.garden.pools).flatMap((pool) => pool.meshes)
+  .filter((mesh) => mesh.material.map && !mesh.material.map.image).map((mesh) => mesh.material.map.name)), [], 'every model texture has its image (three r185 lost shared ones at random)');
 
 // fireflies are not painted: the island grows them among trees that stand close together and over water
 const fireflies = () => page.evaluate(() => { brushGarden.lights.settleFireflies(); return brushGarden.lights.fireflies.length; });

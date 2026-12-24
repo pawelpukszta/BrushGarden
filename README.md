@@ -83,7 +83,7 @@ assets/models/        optimized .glb models and shared .webp textures
 assets/icons/         toolbar icons, one PNG per tool id
 assets/fonts/         Nunito, the interface font
 assets/logo.png, wordmark.png, favicon.png   logo (source of the favicon), wordmark (start screen), favicon
-vendor/three/         three.js r170 (only the files the game imports)
+vendor/three/         three.js r188 (only the files the game imports)
 vendor/tweakpane/     Tweakpane 4 and its Essentials plugin, for the developer panel
 tools/
   build_assets.py     converts the raw model pack into assets/models
@@ -143,7 +143,7 @@ The code is JavaScript with types written as JSDoc, checked in TypeScript's stri
 `src/types.d.ts`. Editors that read `jsconfig.json` (VS Code does) show type errors as you type. To check the whole project from the command line:
 
 ```bash
-npm i --no-save typescript @types/three@0.170.0
+npm i --no-save typescript @types/three@0.188
 npx tsc -p jsconfig.json
 ```
 

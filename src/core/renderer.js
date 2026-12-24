@@ -12,7 +12,7 @@ export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPrefere
 renderer.setPixelRatio(view.pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false; // refreshed every other frame in the loop
 renderer.toneMapping = THREE.NeutralToneMapping; // keeps the pastel sky and UI-matching hues that ACES washes out
 renderer.toneMappingExposure = 1.0;

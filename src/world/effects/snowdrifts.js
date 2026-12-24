@@ -113,7 +113,7 @@ export class Snowdrifts {
         this.addDrift(item.x, item.z, size[0] * item.scale, size[1] * item.scale, true, Math.abs(item.x * 12.9898 + item.z * 78.233) % 1, windX, windZ);
       }
     }
-    const texels = this.heightMap.image.data;
+    const texels = /** @type {Uint16Array} */ (this.heightMap.image.data);
     for (let i = 0; i < texels.length; i++) texels[i] = THREE.DataUtils.toHalfFloat(MAX_HEIGHT * (1 - Math.exp(-this.heightSum[i] / MAX_HEIGHT)));
     this.heightMap.needsUpdate = true;
   }

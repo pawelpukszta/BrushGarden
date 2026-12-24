@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.64 (24 December 2026). Living document: update it together with the code.
+Version 0.65 (24 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -266,7 +266,7 @@ each picture should show: `docs/model-reference.png`, rendered from the game's m
 | --- | --- | --- |
 | The starting point: floating island, brush toolbar, 2 to 4 sliders per tool, day / night look (no longer the target, see D15) | Video by developer PEEP on X: https://x.com/0xpeepai/status/2126072230765326637 | The concept and the visual target. Screenshots from the video were the reference for M1; code, shaders and assets are our own (models: Quaternius, CC0). |
 | Pointer trail | *Interactive Trail System* in the procedural grass lab: https://penev.tech/labs/grass, write-up: https://contra.com/community/oPUrbEWu-revisiting-interaction-systems-procedural-grass-with | The idea only: the cursor paints a displacement map, grass goes down fast and rises slowly, each blade turns the fall direction by a random angle. Our version is a CPU lean field (`world/effects/pointerTrail.js`), written from scratch. |
-| Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL on r170, so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
+| Atmosphere ideas queued in M3: tilt-shift, travelling wind, wind streaks, freezing ponds, tracks in snow, living weather, thunderstorms | Bruno Simon, folio-2025 (MIT): https://github.com/brunosimon/folio-2025/tree/main/sources/Game | Ideas only. His code targets three.js r187 with WebGPU and TSL, ours is WebGL and GLSL (r188), so nothing can be copied as is. If code is ever adapted, keep his MIT notice. |
 | The cliff (grass lip, soil band, pale rock in layers, several hanging peaks) and the colours of grass, soil and rock | *Sky Realms* by Harmashyn, a free pack of floating island models: https://harmashyn.itch.io/sky-realms | The look only (D27): shapes rebuilt procedurally, colours sampled from its atlas and then tuned by the author. No model or texture of the pack is in the game; its licence forbids redistributing them as assets. |
 | Mist as a veil in the surface shaders (height fog with drifting noise, no fog geometry) | "Three.js Fog Hacks" by snayss: https://snayss.medium.com/three-js-fog-hacks-fc0b42f63386 and the pen "High-Performance Ground Fog for Games": https://codepen.io/the-red-reddington/full/wBGQQwO | The idea only: patch the fog step of existing materials, fade by height, break it up with scrolling noise. Ours is limited to the surroundings of water through the water mask and uses the game's own value noise; no code was copied. |
 
@@ -276,7 +276,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 
 | Area | Choice |
 | --- | --- |
-| Rendering | three.js r170, WebGL 2, `MeshLambertMaterial` + shader patches, bloom via `EffectComposer` |
+| Rendering | three.js r188 (D30), WebGL 2, `MeshLambertMaterial` + shader patches, bloom via `EffectComposer` |
 | Modules | Plain ES modules, import map to `vendor/three` (and `vendor/tweakpane` for the developer panel), no bundler. The layout and what each file is responsible for: `docs/STRUCTURE.md` (keep it in step with every structural change) |
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
@@ -853,7 +853,7 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   gave 60 and half the resolution about 50: the cost was in pixels, and 4x MSAA multiplied the cost of
   every grass pixel in a half-float target.
 - **Built:** the scene target has no multisampling; `fxaa` (three.js's FXAAShader, vendored from the
-  same r170) runs after the output pass. When adaptive quality turns bloom off, the composer is
+  same release) runs after the output pass. When adaptive quality turns bloom off, the composer is
   skipped and the picture has no antialiasing. (Until 23 December the canvas itself was multisampled for
   that case: Chrome's 4x MSAA, the very cost this decision removed, so adaptive quality's last steps made
   frames slower, not faster. The author's report showed it: everything switched off, 31 fps, GPU 27.5 ms.)
@@ -1189,6 +1189,35 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   tiles on a phone. The tiles are colour dots until there are pictures.
 - **Long term:** another grass is one more function in the script, one line in `models.js` and one
   in `KINDS`. A rule for the living island is waiting here: reeds by water could bring something.
+
+### D30: three.js r188, still on the WebGL renderer
+
+- **Asked by the author** (24 December): he wants to borrow ideas later (sky and atmosphere, volumetric
+  clouds, water optics, rain, snow and wet surfaces) from a set of three.js skills written for r185, so the
+  library first moves on from r170, in a change of its own. Built for r185 first; then he chose the newest
+  release, r188 (0.188.0), over staying on r185.
+- **Built:** only the vendored files changed. From r171 the build is split in two, and r188 no longer
+  ships minified builds, so `vendor/three/build/` now holds `three.module.js` (the WebGL renderer) and
+  `three.core.js` (everything shared) as published, and the import map of `index.html` points at the
+  first. The `GLTFLoader` now needs `utils/SkeletonUtils.js`. The renderer is still `WebGLRenderer` and
+  every shader is still GLSL: nothing was ported to WebGPU or TSL.
+- **What changed for us.** `PCFSoftShadowMap` is deprecated and falls back to `PCFShadowMap`, which is
+  now the soft one: the game asks for `PCFShadowMap` directly. `@types/three` 0.188 types the data of a
+  `DataTexture` as possibly missing: three JSDoc casts. Found on the way, on r185: its
+  `ImageBitmapLoader` handed `undefined` to every loader waiting for an image still being fetched
+  (three.js issue 34150, fixed in r186), so with the cache on, models that share a texture lost it at
+  random, seen as flowers without blossoms. r188 does not have the bug; the smoke test now checks that
+  every model texture has its image.
+- **Checked:** type check against `@types/three` 0.188, smoke test, and seven stills (four seasons, night,
+  rain, close-up) against r170: the same picture apart from particles and slightly different shadow edges.
+  Frame time was not measured (no GPU in the test machine): the author measures it.
+- **Pros of r188 over r185:** no workaround of our own for the texture bug; three releases less to catch
+  up on later. **Cons:** the skill set is written for r185 and TSL changes between releases, so its
+  examples may need small corrections; the vendored build is unminified, 2.2 MB instead of 0.7 MB
+  (about 0.45 MB instead of 0.17 MB over the wire with compression; the models are 12 MB).
+- **Long term:** every later release is the same kind of change (copy the same files from the npm
+  package, run the checks). Minifying the build ourselves would need a build step (D2). WebGPU and TSL
+  are a separate decision, to be tried on one effect first.
 
 ### Open decisions for the developer
 

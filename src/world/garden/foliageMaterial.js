@@ -46,7 +46,7 @@ export const sharedUniforms = {
 
 /** The gust map read as the GPU reads it (repeating, linearly filtered). @param {number} u @param {number} v @param {number} channel 0 = red, 1 = green */
 function gustTexel(u, v, channel) {
-  const data = gustMap.image.data, x = u * 64 - 0.5, y = v * 64 - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const data = /** @type {Uint8Array} */ (gustMap.image.data), x = u * 64 - 0.5, y = v * 64 - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
   const texel = (/** @type {number} */ column, /** @type {number} */ row) => data[((row & 63) * 64 + (column & 63)) * 4 + channel] / 255;
   return (texel(x0, y0) * (1 - fx) + texel(x0 + 1, y0) * fx) * (1 - fy) + (texel(x0, y0 + 1) * (1 - fx) + texel(x0 + 1, y0 + 1) * fx) * fy;
 }
