@@ -30,7 +30,7 @@ src/
   ui/                   the interface: toolbar, panels, dialogs
   dev/                  developer panel
 assets/                 models, textures, toolbar icons, font, logo
-vendor/three/           three.js r170 (only the files the game imports)
+vendor/three/           three.js r188 (only the files the game imports)
 vendor/tweakpane/       Tweakpane 4 and its Essentials plugin (the developer panel)
 tools/                  asset build script and the browser smoke test
 docs/                   this file, the game design document, the prototype
@@ -220,7 +220,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `assets/logo.png`, `assets/wordmark.png`, `assets/favicon.png` | The author's logo (not shown in the game; the favicon is cut from it), the wordmark on the start screen, and the favicon. |
 | `assets/starter-garden.json` | The starter garden shown on a first visit: `{ size, garden }`, a save exported from the game and the island size it was painted on. |
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
-| `vendor/three/` | three.js r170, vendored. |
+| `vendor/three/` | three.js r188 (0.188.0), vendored as published (the package has no minified build any more): `build/three.module.js` (the WebGL renderer) imports `build/three.core.js`; under `examples/jsm/` only the addons the game imports and what they import. To update: copy the same files from the npm package, then run the type check and the smoke test. |
 | `vendor/tweakpane/` | Tweakpane 4.0.5 and @tweakpane/plugin-essentials 0.2.1 (both MIT, by cocopon; the Essentials bundle carries its own copy of Tweakpane's core), minified, with the licence. Mapped to `tweakpane` and `@tweakpane/plugin-essentials` in the import map of `index.html`. |
 | `tools/build_own_models.py` | Generates the game's own models into `assets/models`: the grasses `Grass_Reed.glb` and `Grass_Ears.glb` (GDD D29: the shapes, and the vertex colours the grass shader reads, gradient in red, heads marked by alpha) and the mushrooms `Mushroom_FlyAgaric.glb` and `Mushroom_Bolete.glb` (GDD D28: coloured by vertex colours). |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. Grass and flower models keep half their triangles (meshoptimizer, GDD D26). |

@@ -143,7 +143,7 @@ export class Terrain {
 
   /** Push the height values to the ground mesh and to the texture the snow sheet reads. */
   refresh() {
-    const texels = this.heightMap.image.data, positions = this.ground.attributes.position;
+    const texels = /** @type {Uint16Array} */ (this.heightMap.image.data), positions = this.ground.attributes.position;
     for (let cell = 0; cell < texels.length; cell++) texels[cell] = THREE.DataUtils.toHalfFloat(this.heights[cell]);
     this.heightMap.needsUpdate = true;
     for (let vertex = 0; vertex < positions.count; vertex++) positions.setY(vertex, this.height(positions.getX(vertex), positions.getZ(vertex)));
