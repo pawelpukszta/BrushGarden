@@ -15,6 +15,18 @@ export const models = {};
 
 /** The pack's rock texture is dark grey: boulders are drawn this many times brighter, in COLOURS.boulderColour. */
 export const BOULDER_LIGHT = 12;
+/**
+ * The same for the bark of the bare and the twisted tree, near black beside the other trunks (the author): drawn
+ * brighter, in a colour of COLOURS. By the start of the model's name: [colour, how many times brighter].
+ * @type {Record<string, ['bareTreeColour' | 'twistedTreeColour', number]>}
+ */
+const DARK_BARK = { DeadTree: ['bareTreeColour', 6], TwistedTree: ['twistedTreeColour', 4] };
+
+/** Give a dark trunk its lighter colour (at load, and again when the developer panel changes it). Leaves and other models are left alone. @param {string} name @param {{ kind: import('../../types').ShadingKind, material: THREE.Material }} part */
+export function lightenBark(name, part) {
+  const bark = DARK_BARK[name.split('_')[0]];
+  if (bark && part.kind === 'solid') /** @type {THREE.MeshLambertMaterial} */ (part.material).color.set(COLOURS[bark[0]]).multiplyScalar(bark[1]);
+}
 
 THREE.Cache.enabled = true; // every model references the same few textures: fetch and decode each once
 
@@ -77,7 +89,7 @@ export async function loadModels(onProgress) {
       /** @type {import('../../types').FoliageShaderOptions} */
       const shaderOptions = { kind, wind: definition.wind, windHeight: height, flex: definition.flex,
         grass: definition.category === 'grass', stone: definition.category === 'stone', tinted: definition.category === 'flower',
-        evergreen: definition.evergreen, bush: definition.category === 'plant',
+        evergreen: definition.evergreen, head: definition.head, bush: definition.category === 'plant',
         // whole flower plants follow the bloom calendar; on other plants (flowering bush) only the blossoms do
         bloom: definition.category === 'flower' ? (definition.late ? 1 : 2) : kind === 'flower' ? 2 : 0 };
       const textureOptions = texture ? { map: texture, alphaTest } : {};
@@ -85,6 +97,7 @@ export async function loadModels(onProgress) {
         ...textureOptions, side: THREE.DoubleSide, vertexColors: kind === 'solid' && !!geometry.attributes.color,
       }), shaderOptions);
       if (definition.category === 'rock') material.color.set(COLOURS.boulderColour).multiplyScalar(BOULDER_LIGHT);
+      lightenBark(name, { kind, material });
       const depthMaterial = applyFoliageShader(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...textureOptions }), shaderOptions);
       return { geometry, kind, texture, material, depthMaterial };
     });

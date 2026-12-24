@@ -23,7 +23,19 @@ button, select { font: inherit; color: inherit; }
 @media (pointer: coarse) { :root { --tool-size: clamp(44px, 9vw, 64px); } }
 
 /* --- tool panel: the settings of the tool in hand, on the left */
-#panel { position: fixed; left: var(--space); top: 50%; translate: 0 -50%; width: var(--panel-width); max-height: calc(100dvh - 2 * (var(--space) + var(--tool-size) + 60px)); padding: 14px 18px 18px; }
+#panel { position: fixed; left: var(--space); top: 50%; translate: 0 -50%; width: var(--panel-width); max-height: calc(100dvh - 2 * (var(--space) + var(--tool-size) + 60px)); padding: 14px var(--panel-padding) 6px; display: flex; flex-direction: column; }
+#panel[hidden] { display: none; }
+/* the controls scroll when a panel holds more than fits (ui/toolPanel.js puts them in .rows); the picture, the name and
+   the close button, which stick out of the panel, stay outside the scroller. It reaches to the panel's edges and keeps
+   air below, so the glow of a chosen tile is not cut off. The scrollbar is thin and pale, on no track. */
+#panel .rows { min-block-size: 0; overflow-y: auto; margin-inline: calc(var(--panel-padding) * -1); padding: 0 var(--panel-padding) 12px; scrollbar-width: thin; scrollbar-color: var(--colour-scroll-thumb) transparent; }
+/* the panel fades and grows in when a tool is taken up, and out when it is put down (hidden is set by ui/toolPanel.js);
+   inside it, rows and tiles that come or go are animated by showToolPanel() */
+@media (prefers-reduced-motion: no-preference) {
+  #panel { transition: opacity var(--motion-panel) ease-out, scale var(--motion-panel) ease-out, display var(--motion-panel); transition-behavior: allow-discrete; }
+  @starting-style { #panel { opacity: 0; scale: 0.94; } }
+  #panel[hidden] { display: none; opacity: 0; scale: 0.94; }
+}
 #panel .icon { display: block; width: var(--panel-icon-size); height: var(--panel-icon-size); margin: calc(var(--panel-icon-size) * -0.62) auto 2px; filter: drop-shadow(var(--shadow-raised)); } /* the tool's picture stands on top of the panel, mostly outside it */
 #panel h2 { margin: 0 0 4px; font-size: var(--text-size-title); font-weight: var(--text-weight); text-align: center; text-wrap: balance; }
 /* the close button sits over the panel's top right corner, partly outside it, so it gets a solid red ground of its own */
@@ -99,7 +111,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 #startScreen[data-background=reference]::backdrop { backdrop-filter: blur(var(--start-blur-reference)); } /* someone else's garden: a hint, not a picture */
 #startScreen h1 { margin: 0; }
 #startScreen h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(var(--shadow-raised)); }
-#startScreen .menu { display: grid; gap: 10px; inline-size: 100%; margin-top: var(--start-gap); padding: 18px; }
+#startScreen .menu { display: grid; gap: var(--start-menu-gap); inline-size: 100%; margin-top: var(--start-gap); padding: 18px; }
 #startScreen .row { margin-top: 4px; }
 
 /* --- loading screen */
@@ -114,9 +126,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* --- small screens: the interface shrinks, the island keeps its room */
 @media (max-width: 900px) {
   #controls { display: none; }
-  #panel { top: auto; bottom: calc(var(--space) + var(--tool-size) + 36px); translate: none; width: min(var(--panel-width), calc(100vw - 2 * var(--space))); max-height: 38dvh; overflow-y: auto; }
+  #panel { top: auto; bottom: calc(var(--space) + var(--tool-size) + 36px); translate: none; width: min(var(--panel-width), calc(100vw - 2 * var(--space))); max-height: 38dvh; }
   #panel .icon { display: none; } /* no room for it to stand above a panel that sits right over the toolbar */
-  #panel .close { top: 8px; right: 8px; } /* this panel scrolls, which would clip a button that sticks out */
+  #panel .close { top: 8px; right: 8px; } /* no room for it to stick out here */
   #startScreen { margin: auto; }
   #startScreen::backdrop { background: var(--colour-start-shade); } /* centred over the island, the whole screen is shaded */
 }

@@ -40,16 +40,58 @@ function showSliderValue(slider, control, value) {
   if (readout) readout.textContent = displayValue(control, value);
 }
 
-/** Show the controls of `tool`. @param {Tool} tool */
+/** One row of the panel growing out of nothing; played backwards, it folds away. The panel's own height follows. @param {HTMLElement} row */
+const unfold = (row) => {
+  const closed = { blockSize: '0px', marginTop: '0px', opacity: 0, overflow: 'clip' };
+  return [closed, { blockSize: `${row.offsetHeight}px`, marginTop: getComputedStyle(row).marginTop, opacity: 1, overflow: 'clip' }];
+};
+/** A tile popping up; played backwards, it shrinks away. */
+const POP = [{ opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1 }];
+
+/**
+ * Show the controls of `tool`. When the panel is already open, what the new controls no longer hold folds away and
+ * what is new unfolds, so the panel glides to its new height (the author: nothing should just vanish or jump).
+ * The panel is redrawn whole as before; the parts that leave are put back for the length of their animation.
+ * @param {Tool} tool
+ */
 export function showToolPanel(tool) {
+  const parts = () => [.../** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('[data-part]'))];
+  const before = panel.hidden ? [] : parts();
+  drawPanel(tool);
+  if (!before.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  /** @type {Map<string | undefined, HTMLElement>} */
+  const now = new Map(parts().map((part) => [part.dataset.part, part]));
+  const stayed = new Set(before.map((part) => part.dataset.part));
+  const timing = { duration: parseFloat(getComputedStyle(panel).getPropertyValue('--motion-panel')) * 1000, easing: 'ease-out' };
+  for (const [name, part] of now) if (!stayed.has(name) && (!part.closest('.row') || part.matches('.row') || stayed.has(/** @type {HTMLElement} */ (part.closest('.row')).dataset.part))) part.animate(part.matches('.tile') ? POP : unfold(part), timing);
+  before.forEach((part, index) => {
+    const oldRow = /** @type {HTMLElement | null} */ (part.matches('.tile') ? part.closest('.row') : null);
+    if (now.has(part.dataset.part) || (oldRow && !now.has(oldRow.dataset.part))) return; // it stays, or it leaves inside its row
+    // back into the new panel, where it stood: before whatever followed it and is still there
+    const home = oldRow ? /** @type {HTMLElement} */ (now.get(oldRow.dataset.part)).querySelector('.tiles') : panel.querySelector('.rows');
+    const next = before.slice(index + 1).map((later) => now.get(later.dataset.part)).find((later) => later?.parentElement === home);
+    home?.insertBefore(part, next ?? (oldRow ? null : panel.querySelector('.tip')));
+    part.removeAttribute('data-part'); // no longer a part of the panel: only a picture of one, on its way out
+    part.inert = true;
+    // played backwards, so ease-in is mirrored: it starts fast and settles slowly, like the parts that arrive
+    part.animate(oldRow ? POP : unfold(part), { ...timing, easing: 'ease-in', direction: 'reverse', fill: 'forwards' }).finished.then(() => part.remove(), () => {});
+  });
+}
+
+/** Draw the panel for `tool`, at once. @param {Tool} tool */
+function drawPanel(tool) {
   shownTool = tool;
   const { tools, controls, choices, hints, page } = text();
   panel.innerHTML = `<img class="icon" src="${toolIconUrl(tool.id)}" alt=""><button type="button" class="close" aria-label="${page.close}">×</button><h2>${tools[tool.id]}</h2>`;
   /** @type {HTMLButtonElement} */ (panel.querySelector('.close')).onclick = () => handlers.onClose();
+  const rows = document.createElement('div'); // the part of the panel that scrolls when there is more than fits; the picture, the name and the close button stay put
+  rows.className = 'rows';
   for (const control of tool.controls ?? []) {
     const row = document.createElement('div');
     row.className = 'row';
+    row.dataset.part = `row-${'key' in control ? control.key : control.type}`; // what showToolPanel() matches between the old panel and the new
     if (control.type === 'slider') {
+      if (control.shown && !control.shown(settingsEditedBy(tool))) continue;
       const sliderId = `setting-${control.key}`;
       row.innerHTML = `<label for="${sliderId}"><span>${controls[control.label]}</span><output for="${sliderId}"></output></label>`;
       const slider = document.createElement('input');
@@ -62,7 +104,13 @@ export function showToolPanel(tool) {
       row.innerHTML = `<div class="label">${controls[control.label]}</div>`;
       const tiles = document.createElement('div');
       tiles.className = 'tiles';
+      const allowed = (/** @type {number} */ index) => !control.allowed || control.allowed(settingsEditedBy(tool), index);
+      const firstAllowed = control.options.findIndex((_, index) => allowed(index));
+      if (firstAllowed < 0) continue; // nothing to choose from (leaf colours for a bare tree): no row at all
+      // the choice in hand is no longer offered (the kind changed under it): fall back to the first that is
+      if (!allowed(valueOf(tool, control))) handlers.onSettingChanged(tool, control.key, firstAllowed);
       control.options.forEach((option, index) => {
+        if (!allowed(index)) return;
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'tile';
@@ -72,6 +120,7 @@ export function showToolPanel(tool) {
         tile.title = name || '';
         tile.setAttribute('aria-label', name || `${controls[control.label]} ${index + 1}`);
         tile.setAttribute('aria-pressed', String(valueOf(tool, control) === index));
+        tile.dataset.part = `tile-${control.key}-${index}`;
         tile.onclick = () => { handlers.onSettingChanged(tool, control.key, index); showToolPanel(tool); };
         tiles.append(tile);
       });
@@ -84,7 +133,7 @@ export function showToolPanel(tool) {
       toggle.className = 'toggle';
       toggle.setAttribute('aria-label', controls[control.label]);
       toggle.setAttribute('aria-pressed', String(!!valueOf(tool, control)));
-      toggle.onclick = () => { handlers.onSettingChanged(tool, control.key, !valueOf(tool, control)); showToolPanel(tool); };
+      toggle.onclick = () => { handlers.onSettingChanged(tool, control.key, !valueOf(tool, control)); drawPanel(tool); };
       row.append(toggle);
     } else if (control.type === 'language') {
       row.innerHTML = `<div class="label">${controls[control.label]}</div>`;
@@ -97,9 +146,10 @@ export function showToolPanel(tool) {
       button.onclick = () => handlers.onButton(control.key);
       row.append(button);
     }
-    panel.append(row);
+    rows.append(row);
   }
-  if (tool.hint) panel.insertAdjacentHTML('beforeend', `<p class="tip">${ICONS.tip}<span>${hints[tool.hint]}</span></p>`);
+  if (tool.hint) rows.insertAdjacentHTML('beforeend', `<p class="tip">${ICONS.tip}<span>${hints[tool.hint]}</span></p>`);
+  panel.append(rows);
   panel.hidden = false;
 }
 
@@ -107,7 +157,7 @@ export function showToolPanel(tool) {
 onLanguageChange(() => {
   if (!shownTool) return;
   const hadFocus = panel.contains(document.activeElement);
-  showToolPanel(shownTool);
+  drawPanel(shownTool);
   if (hadFocus) /** @type {HTMLElement | null} */ (panel.querySelector('.word[aria-pressed=true]'))?.focus();
 });
 

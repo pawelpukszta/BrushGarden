@@ -1,7 +1,7 @@
 // The start screen: the game's name, Continue or New island, and the choice of language, over the live island.
 // A modal <dialog>: the browser makes the game behind it inert, keeps focus inside and closes it on Escape, which
 // counts as Continue. It opens at once, while the game still loads (Continue fills up as the loading bar), and again
-// from the main menu button. Behind it the game runs in economy mode (half resolution, 30 fps, blurred) and the camera
+// from the main menu button. Behind it the game runs in economy mode (30 fps, blurred) and the camera
 // circles the island slowly; under reduced motion it stands still.
 // A player who has never played sees the starter garden behind a strong blur and can only start a new island: the
 // starter garden is a picture of what the game can do, never their garden. Everyone else sees their own island.

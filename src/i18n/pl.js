@@ -16,8 +16,8 @@ export const PL = {
     language: 'Język', takePhoto: 'Zrób zdjęcie', newIsland: 'Nowa wyspa',
   },
   choices: {
-    meadow: 'Łąka', wispy: 'Wiotka', bush: 'Krzew', floweringBush: 'Krzew kwitnący', fern: 'Paproć', clover: 'Koniczyna',
-    leafyPlant: 'Roślina liściasta', mushrooms: 'Grzyby', leafyTree: 'Drzewo liściaste', pine: 'Sosna', twistedTree: 'Powykręcane drzewo',
+    meadow: 'Łąka', wispy: 'Wiotka', lawn: 'Trawnik', ears: 'Kłosy', reeds: 'Trzciny', bush: 'Krzew', floweringBush: 'Krzew kwitnący', fern: 'Paproć', clover: 'Koniczyna',
+    leafyPlant: 'Roślina liściasta', leafyTree: 'Drzewo liściaste', pine: 'Sosna', twistedTree: 'Powykręcane drzewo',
     bareTree: 'Bezlistne drzewo', dirt: 'Ziemia', roundStones: 'Okrągłe kamienie', squareStones: 'Kwadratowe kamienie', raise: 'Podnieś',
     lower: 'Obniż', smooth: 'Wygładź', spring: 'Wiosna', summer: 'Lato', autumn: 'Jesień', winter: 'Zima',
     clear: 'Pogodnie', rain: 'Deszcz', snow: 'Śnieg', mist: 'Mgła', changing: 'Zmienna',

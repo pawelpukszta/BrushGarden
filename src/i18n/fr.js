@@ -17,8 +17,8 @@ export const FR = {
     language: 'Langue', takePhoto: 'Prendre une photo', newIsland: 'Nouvelle île',
   },
   choices: {
-    meadow: 'Prairie', wispy: 'Fine', bush: 'Buisson', floweringBush: 'Buisson fleuri', fern: 'Fougère', clover: 'Trèfle',
-    leafyPlant: 'Plante feuillue', mushrooms: 'Champignons', leafyTree: 'Arbre feuillu', pine: 'Pin', twistedTree: 'Arbre tordu',
+    meadow: 'Prairie', wispy: 'Fine', lawn: 'Pelouse', ears: 'Épis', reeds: 'Roseaux', bush: 'Buisson', floweringBush: 'Buisson fleuri', fern: 'Fougère', clover: 'Trèfle',
+    leafyPlant: 'Plante feuillue', leafyTree: 'Arbre feuillu', pine: 'Pin', twistedTree: 'Arbre tordu',
     bareTree: 'Arbre nu', dirt: 'Terre', roundStones: 'Pierres rondes', squareStones: 'Pierres carrées', raise: 'Élever',
     lower: 'Creuser', smooth: 'Lisser', spring: 'Printemps', summer: 'Été', autumn: 'Automne', winter: 'Hiver',
     clear: 'Dégagé', rain: 'Pluie', snow: 'Neige', mist: 'Brume', changing: 'Changeant',

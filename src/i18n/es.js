@@ -16,8 +16,8 @@ export const ES = {
     language: 'Idioma', takePhoto: 'Hacer una foto', newIsland: 'Isla nueva',
   },
   choices: {
-    meadow: 'Pradera', wispy: 'Fina', bush: 'Arbusto', floweringBush: 'Arbusto en flor', fern: 'Helecho', clover: 'Trébol',
-    leafyPlant: 'Planta frondosa', mushrooms: 'Setas', leafyTree: 'Árbol frondoso', pine: 'Pino', twistedTree: 'Árbol retorcido',
+    meadow: 'Pradera', wispy: 'Fina', lawn: 'Césped', ears: 'Espigas', reeds: 'Juncos', bush: 'Arbusto', floweringBush: 'Arbusto en flor', fern: 'Helecho', clover: 'Trébol',
+    leafyPlant: 'Planta frondosa', leafyTree: 'Árbol frondoso', pine: 'Pino', twistedTree: 'Árbol retorcido',
     bareTree: 'Árbol desnudo', dirt: 'Tierra', roundStones: 'Piedras redondas', squareStones: 'Piedras cuadradas', raise: 'Elevar',
     lower: 'Hundir', smooth: 'Suavizar', spring: 'Primavera', summer: 'Verano', autumn: 'Otoño', winter: 'Invierno',
     clear: 'Despejado', rain: 'Lluvia', snow: 'Nieve', mist: 'Niebla', changing: 'Variable',

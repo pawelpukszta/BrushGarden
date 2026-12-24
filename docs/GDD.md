@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.54 (23 December 2026). Living document: update it together with the code.
+Version 0.64 (24 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.54 (23 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). More to paint with (D29, 24 December, waiting for the author's verdict): five kinds of grass (lawn, grass with ears and reeds are new), mushrooms that come up by themselves in autumn and eight colours each for trees and flowers. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -81,10 +81,10 @@ over water, on calm summer evenings (5.4).
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
-| Grass | Brush, Length, Density, Kind | Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Low meadow grass (Length up to 50 percent) stands closer and gets 2.5 times the clumps per dab (`GRASS_TUNING.shortFill`, 23 December): its clump has few, narrow blades and half the triangles of the tall one, so at the same number it stood in tufts with bare ground between (the author); a stroke of it now costs about as many triangles as a stroke of tall grass. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
-| Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of five colours. |
-| Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant, mushrooms. |
-| Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, four leaf colours, crown density from sparse to full. |
+| Grass | Brush, Length, Density, Kind | Five kinds (D29): meadow, wispy, lawn (the short meadow clump kept low and close), grass with ears, reeds with cattails. Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Low meadow grass (Length up to 50 percent) stands closer and gets 2.5 times the clumps per dab (`GRASS_TUNING.shortFill`, 23 December): its clump has few, narrow blades and half the triangles of the tall one, so at the same number it stood in tufts with bare ground between (the author); a stroke of it now costs about as many triangles as a stroke of tall grass. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
+| Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of eight colours. |
+| Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant. Mushrooms are not painted (D28): they come up around tree trunks in autumn (5.4). |
+| Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, eight leaf colours, crown density from sparse to full. |
 | Rocks | Size | Drops boulders along the stroke. **A closed loop fills with water and becomes a pond.** |
 | Path | Width, Kind | Dirt path painted into the ground, or round / square stepping stones. Clears grass. |
 | Water | Width | Paints water directly; use it to widen or reshape a pond. |
@@ -183,6 +183,10 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
   ring of colours around the point opposite the sun, as the camera sees it (48 degrees wide, the author's value; in nature 42). So it shows
   when the sun is behind the viewer, and it moves over the fall as the camera turns. No rainbow at
   night, while it rains or snows, in mist, or on a frozen fall.
+- **Mushrooms in autumn** (D28): when autumn has set in, mushrooms come up at the foot of most trees,
+  one to three around a trunk: brown boletes, red fly agarics with white dots, small pale ones, and
+  now and then a big orange bracket. They are
+  gone when autumn is, and with their tree. They are not painted, saved or erased by themselves.
 - **Wind:** one strength and direction shared by plants, particles and sound.
 - **Lights:** one shadow-casting sun/moon, one hemisphere light, six pooled point lights for glows.
 
@@ -241,7 +245,7 @@ colours of the garden.
   with air under it, then Continue, New island and the five languages. While the game loads, Continue
   is the loading bar. The island turns slowly behind it (one turn in two minutes; it stands still under
   reduced motion) and the game's own interface steps aside. Behind the start screen the game draws at
-  half resolution and 30 fps (the blur hides it). New island opens the size dialog, which says what
+  30 fps (at full resolution since 24 December: at half, flowers flickered through the light blur). New island opens the size dialog, which says what
   each size means. Escape works as Continue once the game has loaded.
 - **First visit** (the author, 22 December): behind the start screen stands the starter garden, a garden
   the author painted (`assets/starter-garden.json`), behind a strong blur: a picture of what the game
@@ -292,6 +296,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Mist over water | 1 draw call, at most 400 soft sprites, drawn only while mist shows | `MAX_PUFFS` in `world/effects/pondMist.js` |
 | Wind streaks | 1 draw call, 12 ribbons, 576 triangles, hidden when there is no wind | constants in `world/effects/particles.js` |
 | Waterfalls | 2 draw calls and 700 points for all falls together | constants in `world/effects/waterfalls.js` |
+| Wild mushrooms | 4 draw calls, at most 300 mushrooms (160 to 880 triangles each, the bracket 3,216), outside the painted-triangle budget, only in autumn | `MUSHROOM.limit`, `world/effects/wildMushrooms.js` |
 | Rainbow | 1 draw call on the waterfall curtain's geometry, drawn only while a rainbow shows; pixels outside the band are discarded | `world/effects/rainbow.js` |
 | Ground | 1 draw call, 17,920 triangles; vertices and normals recomputed on the CPU per dab of the terrain brush, never per frame | `world/island/island.js` |
 | Snowdrifts | 1 draw call, 18,000 triangles, one 128 x 128 height map rebuilt on garden or wind change, hidden outside winter | constants in `world/effects/snowdrifts.js` |
@@ -820,14 +825,15 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   `autoRotate` turns the camera.
 - **Chosen by the author** (21 December) for the background, from three options each: a live 3D island
   rather than a pre-rendered picture, for new and returning players alike; economy rendering behind it
-  (half resolution, 30 fps; `setEconomy()` in `core/quality.js`, the frame skip in `core/frameLoop.js`,
+  (30 fps; at first also half resolution, dropped on 24 December because small bright things such as
+  flowers flickered as the island turned; `setEconomy()` in `core/quality.js`, the frame skip in `core/frameLoop.js`,
   adaptive quality paused meanwhile); the start screen at once instead of a loading screen first. On
   22 December: the starter garden is only the background of a first visit, whose way in is New island
   (so it never counts against the player's triangle budget and its island size does not matter); after
   that the player's own island, even an empty one.
 - **Pros:** The browser makes the game inert, keeps focus inside, gives Escape and returns focus, so
   there is no hand-written focus trap (Modern Web Guidance, "dialog"). The island behind it is real, with
-  wind and the slow orbit. Economy mode draws a quarter of the pixels half as often: roughly an eighth of
+  wind and the slow orbit. Economy mode draws half as often (and at first a quarter of the pixels, see above): roughly half of
   the GPU work of playing. The language can be chosen while the game loads. The starter garden is never
   saved and never in the undo history.
 - **Cons:** Still a running 3D scene: a pre-rendered picture (about 50 KB, GPU idle) would be lighter,
@@ -1064,6 +1070,26 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   like leaves). Any season in which the flower is in bloom, any wind; not while painting; nothing where
   no flowers stand, and nothing saved up for the next flower bed. A still cursor frees none. The
   other numbers are guesses until he has tuned them.
+- **Built fifth** (24 December, the author's idea: mushrooms should be something to discover too):
+  mushrooms in autumn (`world/effects/wildMushrooms.js`, `MUSHROOM_TUNING`, developer panel section
+  "Wild mushrooms" in the Effects tab). While the eased autumn value is above a half, 70 percent of
+  the trees (`share`, chosen by a hash of the tree's spot) get 1 to 3 mushrooms (`perTree`) 0.3 to
+  0.8 units from the trunk; none on water or past the rim; at
+  most 300. The island looks at the garden every 5 seconds and adds or removes only what changed,
+  so a new mushroom pops up like anything planted and the others stay. They live in instance
+  pools of their own (one per kind), not in the garden. The Mushrooms tile left the Bushes & plants brush, like
+  the Fireflies brush before it (D28, point 2); mushrooms already painted stay in the garden as
+  ordinary plants and can be erased. A brush setting that pointed at a tile that no longer exists
+  falls back to the brush's first choice when the save loads (`core/state.js`). Pros: one more
+  rule to find, and the autumn gets something of its own. Cons: mushrooms cannot be placed by
+  hand any more; they vanish at once when the season turns, without shrinking away; a common
+  mushroom has 880 triangles, which the budget does not count. All numbers are first guesses.
+  Kinds (the author asked for fly agarics and ordinary brown mushrooms the same day): boletes 35
+  percent, fly agarics 30, the pack's pale mushroom 22, its orange bracket 13 (`KINDS` in the
+  file). The first two are our own models, `Mushroom_Bolete.glb` (160 triangles) and
+  `Mushroom_FlyAgaric.glb` (316), built by `tools/build_own_models.py` (the grass script, renamed):
+  stems, domed caps with a pale underside and white warts, coloured by vertex colours, no texture.
+  Cons: their colours are baked into the files, so they have no picker; change them in the script.
 - **Built fourth:** a rainbow over a waterfall in sun after rain (`world/effects/rainbow.js`,
   `RAINBOW_TUNING`, developer panel section "Rainbow over a waterfall" in the Weather tab). The game
   had no memory of past weather: `Rainbow.wet` is that memory, kept by the effect itself (it fills
@@ -1094,6 +1120,75 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
   need texts in five languages (D20) and keyboard access (step 5).
 - **Not judged yet:** fireflies that the garden gains or loses appear and vanish at once, without a
   fade (the hours and the weather do fade them); the lights group of the toolbar now holds a single button.
+
+### D29: Three more kinds of grass, two of them on models of our own; eight swatches for trees and flowers
+
+- **Asked by the author** (24 December), to widen the play: four more leaf colours, three more flower
+  colours, and new kinds of grass: reeds, ears, ferns, lawn. He asked for starting swatches and will
+  tune them with the pickers.
+- **Swatches:** `leaf5Colour` to `leaf8Colour` and `flower6Colour` to `flower8Colour` in
+  `COLOUR_TUNING`; the brushes' lists are now read from every `leafNColour` / `flowerNColour` entry
+  (`swatchColours()` in `config/tools.js`), so one more swatch is one more line. Items store the
+  index of their swatch (D27), so adding at the end needs no new save format. Pros: no cost at run
+  time. Cons: eight tiles make the panel taller; pines show every swatch 30 percent darker, which
+  suits greens only. Long term: swatches can be added at any time but not removed or reordered
+  without converting saves.
+- **A pine does not blossom** (the author, 24 December): with the pine chosen, the tree brush offers
+  only the leaf swatches that are a green (green is the strongest part of the colour; judged by the
+  colour itself, so it follows the swatches as they are tuned), and a brush that held another
+  falls back to the first. A `dots` control can carry `allowed(settings, index)` for this
+  (`config/tools.js`, drawn by `ui/toolPanel.js`). Pines already planted keep their colour.
+  A bare tree has no leaves, so it is offered no leaf colours at all (the row is not drawn). Its
+  bark, a very dark grey in the pack, read as black beside the other trunks (the author): it is now
+  drawn six times brighter in `bareTreeColour` (`COLOUR_TUNING`, Island tab), like the boulders.
+  The twisted tree's trunk got the same treatment at his word, four times brighter in
+  `twistedTreeColour` (`lightenBark()` in `modelLoader.js` holds both). The bare tree has no
+  Fullness slider either (a slider can carry `shown(settings)`).
+- **The panel moves instead of jumping** (the author, 24 December: options vanished at once and the
+  panel took its new height in one step). When a choice or another tool changes what the panel
+  holds, rows that leave fold away, new rows unfold and tiles pop in or out, so the panel glides to
+  its new height; the panel itself fades and grows in when a tool is taken up and out when it is put
+  down (0.28 s, `--motion-panel`). `showToolPanel()` in `ui/toolPanel.js` still redraws the panel
+  whole, then compares the parts (`data-part`) of the old and the new panel: what is new is animated
+  with the Web Animations API, what left is put back, inert, for the length of its animation. The
+  show and hide are CSS only (`@starting-style` and a transition of `display`, after Modern Web
+  Guidance). A first version used a view transition scoped to the panel: its rows faded, but the
+  panel's own height still jumped, and it ran in Chrome and Edge only; removed. Pros: every browser
+  animates the height; no library. Cons: about 30 lines of our own animation code; for 0.28 s the
+  panel holds rows that are on their way out (they cannot be clicked or focused); Firefox shows the
+  panel closing without the fade (it does not transition `display` yet). Off under reduced motion.
+  The start screen's buttons stand further apart (`--start-menu-gap`, 20 px).
+- **Panels scroll** (the author, 24 December: panels will grow): the controls of a panel sit in a
+  scroller (`.rows`), so a panel taller than the screen allows scrolls inside while its picture,
+  name and close button stay put. The scrollbar is the browser's own, thin, pale on no track
+  (`scrollbar-width`, `scrollbar-color`, `--colour-scroll-thumb`; after Modern Web Guidance), not a
+  hand-made one: keyboard, wheel and touch work as everywhere. Tiles are a little smaller (48 px,
+  were 54). Cons: in Safari before 26.2 the scrollbar keeps the system's colours.
+- **Grass kinds** (`KINDS` in `brushes/grass.js`: models, height range, and which `GRASS` value sets
+  how many clumps it gets). The first version gave the new kinds more room per clump; the author:
+  too sparse even at full Density. Each kind now has its own slider in the Grass tab, as a multiple
+  of tall meadow grass: `lawnFill` 4, `earsFill` 2, `reedsFill` 1.2 (before: 2.5, 0.7, 0.3). Cost: a dense
+  stroke of ears holds about three times the triangles of tall meadow grass, reeds about one and
+  a half times.
+  - Lawn: the short meadow clump at 0.2 to 0.45 of its height (`GRASS.lawn`), with the closer
+    spacing of low meadow grass. No new model, no new colour.
+  - Ferns were a kind of this brush for a few hours and left it at the author's word the same day:
+    a fern is in Bushes & plants (one per click), and one brush is enough for it.
+  - Grass with ears and reeds: the pack has neither, so `tools/build_own_models.py` generates
+    `Grass_Ears.glb` (230 triangles) and `Grass_Reed.glb` (194 triangles) in the pack's manner:
+    flat tapered blades, thin stalks, a base-to-tip gradient in the vertex colour. No texture. The
+    alpha of the vertex colour marks cattails and ears; the grass shader paints those in the
+    model's `head` colour (`BG_HEAD` in `foliageMaterial.js`), all year round. Four colours in
+    `COLOUR_TUNING` (stalks and heads of each). Chosen over building them in Blender on the
+    author's machine: a script in the repository can be rerun and changed by anybody, and the
+    result is checked by the smoke test's renders in the sandbox. Pros: ours, MIT like the code,
+    about 10 KB each, wind, seasons, snow and the spring growth work as for the pack's grass.
+    Cons: simpler than a hand-made model; reeds grow wherever they are painted, not only by water.
+- **Not judged yet:** every number (heights, room, colours, the shapes themselves) is a first
+  guess; the look in motion; autumn and winter on the new models; the panel with five and eight
+  tiles on a phone. The tiles are colour dots until there are pictures.
+- **Long term:** another grass is one more function in the script, one line in `models.js` and one
+  in `KINDS`. A rule for the living island is waiting here: reeds by water could bring something.
 
 ### Open decisions for the developer
 

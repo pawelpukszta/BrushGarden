@@ -16,7 +16,7 @@ let next = null;
 /** @param {'tree' | 'plant'} toolId @param {{ kind: number }} settings @returns {NextPlacement | null} null for kinds that are scattered, not placed singly */
 function roll(toolId, settings) {
   const model = toolId === 'tree' ? randomVariant(['CommonTree', 'Pine', 'TwistedTree', 'DeadTree'][settings.kind], 5)
-    : ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', null, pickOne(['Plant_1', 'Plant_1_Big', 'Plant_7', 'Plant_7_Big']), null][settings.kind];
+    : ['Bush_Common', 'Bush_Common_Flowers', 'Fern_1', null, pickOne(['Plant_1', 'Plant_1_Big', 'Plant_7', 'Plant_7_Big'])][settings.kind];
   return model ? { key: toolId + settings.kind, model, rotation: randomBetween(0, 6.283), sizeFactor: randomBetween(0.9, 1.1) } : null;
 }
 

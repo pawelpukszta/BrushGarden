@@ -9,10 +9,10 @@ import { COLOURS } from './tuning.js';
 
 /** @typedef {import('../types').Control} Control */
 /** @typedef {import('../types').ControlLabel} ControlLabel */
-/** @param {string} key @param {ControlLabel} label @param {number} min @param {number} max @param {number} value @param {'clock' | 'degrees'} [display] how the value is shown; default: percent @returns {Control} */
-const slider = (key, label, min, max, value, display) => ({ type: 'slider', key, label, min, max, value, display });
-/** @param {string} key @param {ControlLabel} label @param {{ colour: string, name?: import('../types').ChoiceName }[]} options @param {number} [value] @returns {Control} */
-const dots = (key, label, options, value = 0) => ({ type: 'dots', key, label, options, value });
+/** @param {string} key @param {ControlLabel} label @param {number} min @param {number} max @param {number} value @param {'clock' | 'degrees'} [display] how the value is shown; default: percent @param {(settings: Record<string, number>) => boolean} [shown] whether the slider is offered, given the tool's settings; default: always @returns {Control} */
+const slider = (key, label, min, max, value, display, shown) => ({ type: 'slider', key, label, min, max, value, display, shown });
+/** @param {string} key @param {ControlLabel} label @param {{ colour: string, name?: import('../types').ChoiceName }[]} options @param {number} [value] @param {(settings: Record<string, number>, index: number) => boolean} [allowed] which tiles to offer, given the tool's settings; default: all @returns {Control} */
+const dots = (key, label, options, value = 0, allowed) => ({ type: 'dots', key, label, options, value, allowed });
 /** One tile of a dots control: its CSS colour and the key of its name. @param {string} colour @param {import('../types').ChoiceName} [name] */
 const option = (colour, name) => ({ colour, name });
 
@@ -21,8 +21,13 @@ export const SEASON = { SPRING: 0, SUMMER: 1, AUTUMN: 2, WINTER: 3 };
 export const WEATHER_TYPE = { CLEAR: 0, RAIN: 1, SNOW: 2, MIST: 3, CHANGING: 4 }; // changing: the weather comes and goes by itself
 
 // The swatches of the tree and flower brushes; a tree or flower stores the index of its swatch. Tuned in the developer panel (COLOURS).
-export const LEAF_COLOURS = [COLOURS.leaf1Colour, COLOURS.leaf2Colour, COLOURS.leaf3Colour, COLOURS.leaf4Colour];
-export const FLOWER_COLOURS = [COLOURS.flower1Colour, COLOURS.flower2Colour, COLOURS.flower3Colour, COLOURS.flower4Colour, COLOURS.flower5Colour];
+// New swatches go at the end: saved gardens keep the index.
+/** The swatches COLOURS holds for one brush: leaf1Colour, leaf2Colour... @param {'leaf' | 'flower'} name */
+export const swatchColours = (name) => Object.entries(COLOURS).filter(([key]) => new RegExp(`^${name}\\d+Colour$`).test(key)).map(([, colour]) => colour);
+export const LEAF_COLOURS = swatchColours('leaf');
+export const FLOWER_COLOURS = swatchColours('flower');
+/** Green is the strongest part of the colour. Judged by the colour, not by its place in the list, so it follows the swatches as they are tuned. @param {number} colour 0xRRGGBB */
+const isGreen = (colour) => ((colour >> 8) & 255) >= Math.max(colour >> 16, colour & 255);
 export const GLOW_COLOURS = [0xffb45e, 0xff8fc0, 0x7fe0ff, 0xa8ff8a];
 /** @param {number[]} colours */
 const swatches = (colours) => colours.map((colour) => option('#' + colour.toString(16).padStart(6, '0')));
@@ -40,19 +45,21 @@ export const TOOLBAR_GROUPS = [
 export const TOOLS = [
   { id: 'grass', buttonColour: '#8bbf3f', radius: (settings) => settings.size, controls: [
     slider('size', 'brush', 0.3, 2.2, 0.9), slider('length', 'length', 0, 1, 0.4), slider('density', 'density', 0.25, 1.75, 1),
-    dots('kind', 'kind', [option('#8bbf3f', 'meadow'), option('#4f9a6a', 'wispy')])] },
+    dots('kind', 'kind', [option('#8bbf3f', 'meadow'), option('#4f9a6a', 'wispy'), option('#a4cf3c', 'lawn'), option('#e6c45c', 'ears'),
+      option('#6b4226', 'reeds')])] },
   { id: 'flower', buttonColour: '#d9c7f2', radius: (settings) => settings.size, controls: [
     slider('size', 'brush', 0.2, 1.6, 0.6), slider('flowerSize', 'flowerSize', 0.5, 1.6, 1),
     dots('colour', 'colour', swatches(FLOWER_COLOURS))] },
   { id: 'plant', buttonColour: '#5f9f4a', radius: (settings) => 0.5 * settings.size, controls: [
     slider('size', 'size', 0.5, 1.8, 1),
     dots('kind', 'kind', [option('#4f8f3a', 'bush'), option('#f2a6c8', 'floweringBush'), option('#2f7a4a', 'fern'),
-      option('#9dc03a', 'clover'), option('#6fae5a', 'leafyPlant'), option('#e8a33d', 'mushrooms')])] },
+      option('#9dc03a', 'clover'), option('#6fae5a', 'leafyPlant')])] },
   { id: 'tree', buttonColour: '#e6a14a', radius: (settings) => 0.9 * settings.size, controls: [
     slider('size', 'size', 0.5, 1.6, 0.9),
     dots('kind', 'kind', [option('#6fae3a', 'leafyTree'), option('#2f7a4a', 'pine'), option('#8a6a4a', 'twistedTree'), option('#7a7480', 'bareTree')]),
-    dots('leafColour', 'leaves', swatches(LEAF_COLOURS)),
-    slider('fullness', 'fullness', 0.15, 1, 0.85)] },
+    // a pine does not blossom (the author): its needles take only the swatches that are a green; a bare tree has no leaves to colour
+    dots('leafColour', 'leaves', swatches(LEAF_COLOURS), 0, (settings, index) => settings.kind === 0 || settings.kind === 2 || (settings.kind === 1 && isGreen(LEAF_COLOURS[index]))),
+    slider('fullness', 'fullness', 0.15, 1, 0.85, undefined, (settings) => settings.kind !== 3)] }, // a bare tree has no crown to fill
   { id: 'rock', hint: 'pond', buttonColour: '#b9a9e6', radius: (settings) => 0.35 * settings.size, controls: [
     slider('size', 'size', 0.4, 1.8, 0.8)] },
   { id: 'path', buttonColour: '#7fae3f', radius: (settings) => settings.size, controls: [

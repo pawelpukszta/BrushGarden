@@ -104,7 +104,7 @@ field or control kind is declared here first.
 | `dom.js` | `elementById()`: an element of `index.html`, or an error at start-up when the page has none. |
 | `renderer.js` | The WebGL renderer, canvas, scene, camera, orbit controls and the current pixel ratio (`view`). |
 | `postprocessing.js` | The effect composer: bloom, light shafts, tilt-shift, FXAA. `renderFrame()` draws a frame; `effects` holds what adaptive quality has switched off. |
-| `quality.js` | `resize()` and `adaptQuality()`: render resolution follows the window and steps down when frames stay slow. `setEconomy()`: half resolution behind the start screen. `applyPerformanceExperiments()`: the temporary switches of the performance pass (`PERF_TUNING`). |
+| `quality.js` | `resize()` and `adaptQuality()`: render resolution follows the window and steps down when frames stay slow. `setEconomy()`: economy mode behind the start screen (30 fps, see `frameLoop.js`). `applyPerformanceExperiments()`: the temporary switches of the performance pass (`PERF_TUNING`). |
 | `frameLoop.js` | `frame(now)`: everything that happens once per frame, in order (at 30 fps in economy mode). Read this to see how the parts fit together. |
 | `state.js` | What the player has set: `environment` (time, season, weather, wind, volumes), `brushSettings` (per tool), `editing` (tool in hand, painting or not) and `savedGarden` (the save read at start-up). `brushSettingsOf(toolId)` and `settingsEditedBy(tool)` give the settings of whichever tool is in hand. |
 | `random.js` | `randomBetween`, `pickOne`, `randomVariant`. |
@@ -136,6 +136,7 @@ field or control kind is declared here first.
 | `effects/pondMist.js` | `PondMist`: mist over water on calm spring and autumn mornings, from `MIST` in `config/tuning.js`: when it shows, the puffs in the air, and the strength of the veil that the surface shaders draw. The second rule of the living island (GDD D28). |
 | `effects/windPetals.js` | `WindPetals`: petals (the pack's petal models, instanced, flown in the vertex shader) that come off the flowers when the wind blows hard in spring, and under the sweeping cursor (`stir()`), from `PETAL` in `config/tuning.js`. The third rule of the living island (GDD D28). |
 | `effects/rainbow.js` | `Rainbow`: a rainbow in the spray of a waterfall in sun after rain, from `RAINBOW` in `config/tuning.js`: the memory of rain (`wet`), when it shows, and the sheet in front of the falls (the curtain geometry of `waterfalls.js`) on which the shader draws the bow by the angle to the sun. The fourth rule of the living island (GDD D28). |
+| `effects/wildMushrooms.js` | `WildMushrooms`: the mushrooms that come up around tree trunks in autumn, from `MUSHROOM` in `config/tuning.js`: where they stand (`wanted()`), and instance pools of their own (one per kind of mushroom) that follow the garden and the season (`settle()`). Not garden items. The fifth rule of the living island (GDD D28). |
 | `effects/pointerTrail.js` | `PointerTrail`: the field the cursor presses into plants, and the tracks it leaves in snow. |
 
 ### `src/brushes/`: what the tools do
@@ -221,6 +222,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r170, vendored. |
 | `vendor/tweakpane/` | Tweakpane 4.0.5 and @tweakpane/plugin-essentials 0.2.1 (both MIT, by cocopon; the Essentials bundle carries its own copy of Tweakpane's core), minified, with the licence. Mapped to `tweakpane` and `@tweakpane/plugin-essentials` in the import map of `index.html`. |
+| `tools/build_own_models.py` | Generates the game's own models into `assets/models`: the grasses `Grass_Reed.glb` and `Grass_Ears.glb` (GDD D29: the shapes, and the vertex colours the grass shader reads, gradient in red, heads marked by alpha) and the mushrooms `Mushroom_FlyAgaric.glb` and `Mushroom_Bolete.glb` (GDD D28: coloured by vertex colours). |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. Grass and flower models keep half their triangles (meshoptimizer, GDD D26). |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
 | `jsconfig.json` | Turns on strict type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |

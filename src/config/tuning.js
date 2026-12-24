@@ -127,6 +127,18 @@ export const FIREFLY_TUNING = {
 };
 export const FIREFLY = defaultsOf(FIREFLY_TUNING);
 
+// Wild mushrooms (world/effects/wildMushrooms.js): around tree trunks in autumn. Every number is a first guess.
+export const MUSHROOM_TUNING = {
+  share: [0.7, 0, 1, 'Share of the trees that have mushrooms at their foot in autumn.'],
+  perTree: [3, 1, 8, 'Most mushrooms around one tree (each such tree has from 1 up to this many).', 1],
+  near: [0.3, 0.1, 1, 'Nearest a mushroom stands to the middle of the trunk (world units, for a tree of size 100 percent).'],
+  far: [0.8, 0.2, 2.5, 'Farthest a mushroom stands from the trunk.'],
+  size: [1.4, 0.3, 2.5, 'Size of the mushrooms.'],
+  limit: [300, 0, 1000, 'Most mushrooms on the island. Our own boletes and fly agarics have 160 and 316 triangles, the pale mushroom of the pack 880 and its orange bracket (about one in eight) 3,216; they are not counted in the triangle budget.', 1],
+  every: [5, 1, 30, 'Seconds between two looks at the garden: how soon mushrooms follow a planted or erased tree, or the season.'],
+};
+export const MUSHROOM = defaultsOf(MUSHROOM_TUNING);
+
 // Mist over water (world/effects/pondMist.js): hangs over ponds on calm spring and autumn mornings.
 export const MIST_TUNING = {
   from: [4.5, 0, 12, 'Hour of the morning at which the mist forms.'],
@@ -188,6 +200,10 @@ export const PERF = defaultsOf(PERF_TUNING);
 // Grass brush (brushes/grass.js): clumps keep a distance, so painting over grass again does not stack more on it.
 export const GRASS_TUNING = {
   spacing: [0.15, 0.08, 0.5, 'Least distance between two grass clumps at Density 100 percent (it grows as Density falls). Painting over grass adds clumps only where there is room, so grass costs the same triangles however often it is painted. Lower = thicker grass, more triangles.'],
+  lawn: [0.2, 0.1, 0.45, 'Height of the lowest lawn, as a share of the model (Length 0 percent). Meadow grass starts at 0.45.'],
+  lawnFill: [4, 0.5, 8, 'Lawn: how many times more clumps than tall meadow grass (which is 1). The least distance shrinks with it.'],
+  earsFill: [2, 0.2, 6, 'Grass with ears: how many times more clumps than tall meadow grass. A clump has 230 triangles (tall meadow grass: 163).'],
+  reedsFill: [1.2, 0.2, 6, 'Reeds: how many times more clumps than tall meadow grass. A clump has 194 triangles.'],
   shortFill: [2.5, 1, 5, 'How many times more clumps low meadow grass (Length up to 50 percent) gets than tall grass, so that it covers the ground instead of standing in tufts. Its clump has half the triangles of the tall one, so 2 costs about the same as tall grass. The least distance above shrinks with it.'],
 };
 export const GRASS = defaultsOf(GRASS_TUNING);
@@ -232,20 +248,33 @@ export const CLIFF = defaultsOf(CLIFF_TUNING);
 export const COLOUR_TUNING = {
   grassColour: [0x9cc42c, 0, 0xffffff, 'Meadow grass, at the tips of the blades (the base is darker). Also the grass fringe around the island.'],
   wispyGrassColour: [0x5fb878, 0, 0xffffff, 'Wispy grass, at the tips.'],
+  reedColour: [0x7fa83a, 0, 0xffffff, 'Reeds: stalks and blades, at the tips.'],
+  reedHeadColour: [0x4a3a2c, 0, 0xffffff, 'Reeds: the cattails.'],
+  earsColour: [0xb4c044, 0, 0xffffff, 'Grass with ears: stalks and blades, at the tips.'],
+  earsHeadColour: [0xcfc07a, 0, 0xffffff, 'Grass with ears: the ears.'],
   bushColour: [0x3f7922, 0, 0xffffff, 'Leaves of both bushes.'],
   leaf1Colour: [0x86af45, 0, 0xffffff, 'First leaf swatch of the tree brush. Pines show every swatch a little darker.'],
   leaf2Colour: [0x69b237, 0, 0xffffff, 'Second leaf swatch.'],
   leaf3Colour: [0x3d7f2b, 0, 0xffffff, 'Third leaf swatch.'],
   leaf4Colour: [0xb3c84d, 0, 0xffffff, 'Fourth leaf swatch.'],
+  leaf5Colour: [0x2e5e34, 0, 0xffffff, 'Fifth leaf swatch (leaf5 to leaf8 and flower6 to flower8 are starting values of 24 December, waiting for the author).'],
+  leaf6Colour: [0x4f9a7a, 0, 0xffffff, 'Sixth leaf swatch.'],
+  leaf7Colour: [0x8f9a3a, 0, 0xffffff, 'Seventh leaf swatch.'],
+  leaf8Colour: [0xe89ab8, 0, 0xffffff, 'Eighth leaf swatch.'],
   flower1Colour: [0xffffff, 0, 0xffffff, 'First petal swatch of the flower brush.'],
   flower2Colour: [0x0891f2, 0, 0xffffff, 'Second petal swatch.'],
   flower3Colour: [0x7d48ff, 0, 0xffffff, 'Third petal swatch.'],
   flower4Colour: [0xffcc14, 0, 0xffffff, 'Fourth petal swatch.'],
   flower5Colour: [0xf0563c, 0, 0xffffff, 'Fifth petal swatch.'],
+  flower6Colour: [0xff7eb6, 0, 0xffffff, 'Sixth petal swatch.'],
+  flower7Colour: [0xff8a1f, 0, 0xffffff, 'Seventh petal swatch.'],
+  flower8Colour: [0xc2185b, 0, 0xffffff, 'Eighth petal swatch.'],
   groundSpringColour: [0x9cc23a, 0, 0xffffff, 'The ground in spring.'],
   groundSummerColour: [0x8fb42a, 0, 0xffffff, 'The ground in summer.'],
   groundAutumnColour: [0x8f6f38, 0, 0xffffff, 'The ground in autumn.'],
   groundWinterColour: [0x7f9a8a, 0, 0xffffff, 'The ground in winter, under the snow.'],
+  bareTreeColour: [0xb8a48c, 0, 0xffffff, 'Tint of the bare tree (its bark texture is a very dark grey; white = brightest).'],
+  twistedTreeColour: [0xb09a84, 0, 0xffffff, 'Tint of the twisted tree\'s trunk (its bark texture is dark; white = brightest).'],
   boulderColour: [0xada79d, 0, 0xffffff, 'Tint of the boulders on the rim and of the rocks of the rock brush (their texture is dark grey; white = brightest).'],
 };
 export const COLOURS = defaultsOf(COLOUR_TUNING);

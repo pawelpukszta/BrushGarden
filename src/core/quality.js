@@ -5,19 +5,20 @@ import { world } from '../world/world.js';
 import { MODELS } from '../config/models.js';
 import { PERF } from '../config/tuning.js';
 
-const ECONOMY_PIXEL_SCALE = 0.5;
-/** Economy mode, behind the start screen: half the resolution (core/frameLoop.js also halves the frame rate). Its blur hides both. */
+/**
+ * Economy mode, behind the start screen: core/frameLoop.js halves the frame rate. The resolution stays whole: at half,
+ * flowers and other small bright things flickered through the light blur as the island turned (the author).
+ */
 export const economy = { on: false };
 
 /** @param {boolean} on */
 export function setEconomy(on) {
   economy.on = on;
-  resize();
 }
 
 /** Apply the window size and the current pixel ratio to everything that depends on them. */
 export function resize() {
-  const pixelRatio = view.pixelRatio * (economy.on ? ECONOMY_PIXEL_SCALE : 1) * PERF.resolution;
+  const pixelRatio = view.pixelRatio * PERF.resolution;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(pixelRatio);
