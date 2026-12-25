@@ -113,12 +113,12 @@ field or control kind is declared here first.
 
 | File | Responsible for |
 | --- | --- |
-| `world.js` | `world`: the one object holding the island, garden, sky, placed lights and effects. `createWorld()` builds them; `settleOnTerrain()` re-seats everything after the ground has moved. |
+| `world.js` | `world`: the one object holding the island, garden, sky, placed lights and effects. `createWorld()` builds them; `settleOnTerrain()` re-seats everything after the ground has moved; `levelWater()` gives changed water its bed first; `seatHeight()` says where a model stands (floating leaves on the water). |
 | `colours.js` | `applyColours()`: puts the colours of `COLOURS` (`config/tuning.js`) into the running game after the developer panel changed one: swatches, model tints, ground per season, boulders, and everything already planted. |
 | `shaderChunks.js` | GLSL shared by several materials: value noise, the mist veil near water (`mistChunk`, driven by `effects/pondMist.js`), and the tail every custom fragment shader must end with. |
 | `island/outline.js` | The island outline (`edgeRadius`, `inside`) and the meshes built from it (`polarGrid`, `outlineFan`). |
 | `island/paintMask.js` | `Mask`: a canvas the brushes draw soft dots into (dirt, water), with snapshot / restore for undo. `paintedSquares()`: where the mask is painted, for effects that live over water (fireflies, mist). |
-| `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim and level water, ground height lookup. Also the height limits (`MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`) and `TERRAIN_MODE`. |
+| `island/terrain.js` | `Terrain`: the height grid. Sculpting, the slope limit, the flat rim, level water and its bed, ground height lookup (`height()`; `surface()` for what floats or hovers). Also the height limits (`MAX_HILL_HEIGHT`, `MAX_HOLLOW_DEPTH`) and `TERRAIN_MODE`. |
 | `island/cliff.js` | `cliffGeometry()`: the rock under the island (grass lip, soil band, pale ledge, rock hanging down in several peaks), built from `CLIFF` in `config/tuning.js` and coloured per face. Its colours are `CLIFF` values too (`lipColour`, `soilColour`, `rockColour`, `deepRockColour`). |
 | `island/island.js` | `Island`: ground, water surface, cliff, rim boulders and grass fringe, and their shaders. `rebuildCliff()` builds the cliff again after its sliders move. Owns the two masks and the terrain. |
 | `garden/modelLoader.js` | `loadModels()` and `models`: loads the GLB files and prepares geometry and materials for instancing. |
@@ -147,9 +147,9 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | File | Responsible for |
 | --- | --- |
 | `index.js` | `BRUSHES`: tool id to brush. |
-| `placement.js` | Shared helpers: `place`, `scatter`, `canGrow`, `remove`, `removeNear`, `levelWater`. |
+| `placement.js` | Shared helpers: `place`, `scatter`, `canGrow`, `canWade`, `remove`, `removeNear`. |
 | `preview.js` | The ghost of the next tree or plant and the live glow light under the cursor. |
-| `grass.js`, `flowers.js`, `plants.js`, `trees.js`, `rocks.js`, `path.js`, `water.js`, `terrain.js`, `eraser.js`, `glowLight.js` | One brush each. `rocks.js` also turns a closed loop of rocks into a pond. |
+| `grass.js`, `flowers.js`, `plants.js`, `trees.js`, `rocks.js`, `path.js`, `water.js`, `terrain.js`, `eraser.js`, `glowLight.js` | One brush each. `rocks.js` also turns a closed loop of rocks into a pond; `water.js` also paints the water plants (reeds through `grass.js`, floating lilies and duckweed). |
 
 ### `src/editing/`: from pointer to stroke
 
@@ -157,7 +157,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | --- | --- |
 | `picking.js` | `pickGround()`: where the pointer ray meets the island. |
 | `brushCursor.js` | The ring on the ground that shows the brush position and radius. |
-| `strokes.js` | Pointer listeners; turns pointer travel into brush steps; lends the left button to the camera for drags that start on the sky. |
+| `strokes.js` | Pointer listeners; turns pointer travel into brush steps, and gives a brush with `hold` a turn ten times a second while the button is down; lends the left button to the camera for drags that start on the sky. |
 | `undo.js` | `history`: what each stroke added, removed and overwrote. `undo()` puts it back. |
 
 ### `src/persistence/`
@@ -222,7 +222,7 @@ One file per brush, each exporting one object. `index.js` documents the brush in
 | `docs/model-reference.png` | What every grass, plant, tree and path kind looks like in the game: the reference for the tile pictures. |
 | `vendor/three/` | three.js r188 (0.188.0), vendored as published (the package has no minified build any more): `build/three.module.js` (the WebGL renderer) imports `build/three.core.js`; under `examples/jsm/` only the addons the game imports and what they import. To update: copy the same files from the npm package, then run the type check and the smoke test. |
 | `vendor/tweakpane/` | Tweakpane 4.0.5 and @tweakpane/plugin-essentials 0.2.1 (both MIT, by cocopon; the Essentials bundle carries its own copy of Tweakpane's core), minified, with the licence. Mapped to `tweakpane` and `@tweakpane/plugin-essentials` in the import map of `index.html`. |
-| `tools/build_own_models.py` | Generates the game's own models into `assets/models`: the grasses `Grass_Reed.glb` and `Grass_Ears.glb` (GDD D29: the shapes, and the vertex colours the grass shader reads, gradient in red, heads marked by alpha) and the mushrooms `Mushroom_FlyAgaric.glb` and `Mushroom_Bolete.glb` (GDD D28: coloured by vertex colours). |
+| `tools/build_own_models.py` | Generates the game's own models into `assets/models`: the grasses `Grass_Reed.glb` and `Grass_Ears.glb` (GDD D29: the shapes, and the vertex colours the grass shader reads, gradient in red, heads marked by alpha) and the mushrooms `Mushroom_FlyAgaric.glb` and `Mushroom_Bolete.glb` (GDD D28: coloured by vertex colours), and the water plants `Water_LilyPad.glb`, `Water_Lily_White.glb`, `Water_Lily_Yellow.glb`, `Water_Duckweed.glb` (GDD D35: flat, coloured the same way). |
 | `tools/build_assets.py` | Converts the raw model pack (`models/`, not in git) into `assets/models`. Grass and flower models keep half their triangles (meshoptimizer, GDD D26). |
 | `tools/smoke_test.mjs` | Browser smoke test (Playwright). Run it after every change. |
 | `jsconfig.json` | Turns on strict type checking of the JavaScript in `src/`. Run `npx tsc -p jsconfig.json` after every change (README, "Type check"); it must print nothing. |

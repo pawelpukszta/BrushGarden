@@ -2,7 +2,7 @@
 import { SAVE_KEY, SIZE_KEY } from '../config/island.js';
 import { MODELS } from '../config/models.js';
 import { environment, brushSettings } from '../core/state.js';
-import { world } from '../world/world.js';
+import { world, levelWater, seatHeight } from '../world/world.js';
 import { SAVE_VERSION } from './saveMigration.js';
 
 const SAVE_DELAY_MS = 1200;
@@ -41,11 +41,11 @@ export function restoreGarden(saved) {
   for (const model in saved.items) {
     if (!MODELS[model]) continue; // model removed from the game since this save
     for (const [x, z, rotation, scale, scaleY, tint, fullness] of saved.items[model]) {
-      garden.add({ model, x, z, y: island.terrain.height(x, z), rotation, scale, scaleY, tint: tint < 0 ? undefined : tint, fullness }, false);
+      garden.add({ model, x, z, y: seatHeight(model, x, z), rotation, scale, scaleY, tint: tint < 0 ? undefined : tint, fullness }, false);
     }
   }
   if (saved.dirt) island.dirt.fromURL(saved.dirt); // a new island of another size starts from a save without masks
-  if (saved.water) island.water.fromURL(saved.water);
+  if (saved.water) island.water.fromURL(saved.water, levelWater); // ponds of saves made before water had depth get their bed here
   lights.glows = saved.glows || [];
   lights.sinceFireflies = Infinity; // the fireflies follow on the next frame (the masks may still be decoding)
   lights.sync();

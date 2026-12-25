@@ -71,7 +71,7 @@ uniform vec2 uWindDir, uGustPos;
 uniform sampler2D uField, uGustMap, uTrack;
 uniform vec4 uBreeze, uGust;
 uniform float uTrackDepth, uGrow;
-uniform vec2 uBloom;
+uniform vec2 uBloom; uniform float uIce;
 attribute vec4 aInst; // x: birth time, y: fullness, z: random seed, w: 1 = hangs under the island
 attribute vec3 aTint;
 #if defined(BG_GRADW) || defined(BG_GRAD)
@@ -95,6 +95,9 @@ float bgPop = 1.0 + 2.70158 * bgQ * bgQ * bgQ + 1.70158 * bgQ * bgQ;
 transformed *= bgPop;
 #ifdef BG_GRADW
   transformed.y *= uGrow; // grass and small plants are still short in spring
+#endif
+#ifdef BG_THIN
+  transformed *= 1.0 - uIce * step(BG_THIN, aInst.z); // in winter only this share of the items is left (duckweed)
 #endif
 #ifdef BG_BLOOM
   transformed *= BG_BLOOM; // flowers out of season shrink away to nothing
@@ -207,6 +210,10 @@ const FRAG_COLOR = /* glsl */ `
   // as soft shade instead of black outlines on the ground
   diffuseColor.rgb = mix(vec3(0.12, 0.125, 0.15), diffuseColor.rgb, 0.4 + 0.6 * smoothstep(0.0, 0.16, dot(diffuseColor.rgb, vec3(0.333))));
 #endif
+#ifdef BG_FLOATING
+  // leaves frozen into the ice lose their colour (the author): washed out towards the model's winter colour
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), BG_FLOATING, 0.8), 0.85 * uIce);
+#endif
 #ifdef BG_FLOWER
   diffuseColor.rgb = mix(diffuseColor.rgb, vTint * (0.45 + dot(diffuseColor.rgb, vec3(0.45))), 0.85);
 #endif
@@ -260,12 +267,15 @@ export function applyFoliageShader(material, options) {
   if (options.kind === 'grad') defines.push('BG_GRAD');
   if (options.grass) defines.push('BG_GRASS');
   if (options.stone) defines.push('BG_STONE');
+  if (options.frozen !== undefined) defines.push(`BG_FLOATING vec3(${new THREE.Color(options.frozen).toArray().map((channel) => channel.toFixed(3))})`);
+  if (options.thins) defines.push(`BG_THIN ${options.thins.toFixed(2)}`);
   if (options.head !== undefined) defines.push('BG_HEAD');
   material.userData.head = { value: new THREE.Color(options.head) }; // world/colours.js repaints it
   if (options.bloom) defines.push(`BG_BLOOM uBloom.${options.bloom === 1 ? 'x' : 'y'}`);
   const softNormals = options.kind !== 'solid';
   // conifers carry less snow than other leaves, so their green stays strong in winter (the author's request)
-  defines.push(`BG_SNOW ${options.evergreen ? 0.22 : { leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[options.kind]}`);
+  // leaves frozen into the ice carry almost no snow: it would hide their washed-out colour
+  defines.push(`BG_SNOW ${options.frozen !== undefined ? 0.06 : options.evergreen ? 0.22 : { leaf: 0.55, flower: 0.25, grad: 0.6, solid: 0.3 }[options.kind]}`);
   defines.push(`BG_CAP ${{ leaf: '0.4', flower: '0.4', grad: '0.5', solid: '2.2' }[options.kind]}`); // how much the snow prefers upward faces
   const defineLines = defines.map((define) => `#define ${define}\n`).join('');
 

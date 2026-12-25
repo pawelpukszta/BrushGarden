@@ -1,5 +1,6 @@
 // Everything that lives in the scene, created once after the models have loaded.
 import { scene, renderer } from '../core/renderer.js';
+import { MODELS } from '../config/models.js';
 import { environment } from '../core/state.js';
 import { audio } from '../audio/gardenAudio.js';
 import { Island } from './island/island.js';
@@ -37,10 +38,21 @@ export function createWorld() {
 }
 
 /** The terrain changed (a dab can reshape slopes well beyond the brush): whatever stands on it follows the ground. */
+const FLOAT_HEIGHT = 0.035; // just over the water sheet, which lies at 0.03 (island.js)
+
+/** Where an item of `model` stands at (x, z): on the ground, or on the water if it floats. @param {string} model @param {number} x @param {number} z */
+export const seatHeight = (model, x, z) => (MODELS[model].category === 'floating' ? FLOAT_HEIGHT : world.island.terrain.height(x, z));
+
+/** The water changed (painted, loaded, a pond closed): the ground under it drops to its bed, and what stands there follows. */
+export function levelWater() {
+  world.island.terrain.settle();
+  settleOnTerrain();
+}
+
 export function settleOnTerrain() {
   const { garden, island, lights } = world;
   for (const item of garden.all()) {
-    const groundHeight = island.terrain.height(item.x, item.z);
+    const groundHeight = seatHeight(item.model, item.x, item.z);
     if (groundHeight === item.y) continue;
     item.y = groundHeight;
     item.pool?.lift(item);

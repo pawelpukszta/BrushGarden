@@ -245,6 +245,7 @@ export class Sky {
     this.fog.density = 0.006 + (weather === WEATHER_TYPE.MIST ? 0.06 : weather ? 0.015 : 0) * strength;
     this.island.cliffShade.value = lerp(CLIFF.lowSun, 1, smoothstep(sunHeight, 0.15, 0.7)); // full brightness from about 9:00 to 15:00
     const water = this.island.waterMaterial.uniforms;
+    this.island.showWaterLook();
     water.uSky.value.copy(this.skyTopColour);
     water.uRain.value = raining ? strength : 0;
     water.uLight.value.copy(this.hemisphere.color).multiplyScalar(0.45 * this.hemisphere.intensity).addScalar(0.12 + 0.3 * (1 - this.night) * daylight);

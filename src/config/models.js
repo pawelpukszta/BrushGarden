@@ -5,7 +5,7 @@ import { COLOURS } from './tuning.js';
  * name -> { category, scale (on top of MODEL_SCALE), wind: 'grad' | 'height' | 'none', flex, shadow, evergreen, tint, late }
  * head: the colour of the cattails or ears of the game's own grass models (tools/build_own_models.py marks them).
  * tint: the colour of leaves or blades. Trees and flowers take the swatch stored with each item instead (world/garden/instancePool.js).
- * category drives what the eraser, path and water brushes are allowed to remove.
+ * category drives what the eraser, path and water brushes are allowed to remove; 'floating' lies on the water, not on its bed.
  * wind 'grad': sway follows the base-to-tip gradient painted into the model; 'height': sway grows with height.
  */
 /** @type {Record<string, import('../types').ModelDefinition>} */
@@ -29,6 +29,11 @@ define(['Bush_Common', 'Bush_Common_Flowers'],
 define(['Mushroom_Common'], { category: 'plant', scale: 1.6 });
 define(['Mushroom_Laetiporus'], { category: 'plant', scale: 0.9 });
 define(['Mushroom_FlyAgaric', 'Mushroom_Bolete'], { category: 'plant', scale: 1.6 }); // our own (tools/build_own_models.py); only the island grows them
+// our own (tools/build_own_models.py); the Water brush places them. In winter the pads turn a pale sage grey, and
+// less duckweed is left, gone white (the author)
+define(['Water_LilyPad'], { category: 'floating', scale: 1.5, frozen: 0xb9c9b8 });
+define(['Water_Duckweed'], { category: 'floating', scale: 1.5, frozen: 0xf2f5f7, thins: 0.4 });
+define(['Water_Lily_White', 'Water_Lily_Yellow'], { category: 'floating', scale: 1.5, blooms: true, frozen: 0xb9c9b8 }); // the blossom alone, set on a pad
 define(numbered('CommonTree', 5), { category: 'tree', wind: 'height', flex: 0.03, scale: 1.7, shadow: true, tint: COLOURS.leaf1Colour });
 define(numbered('Pine', 5), { category: 'tree', wind: 'height', flex: 0.025, scale: 1.7, shadow: true, evergreen: true, tint: COLOURS.leaf1Colour });
 define(numbered('TwistedTree', 5), { category: 'tree', wind: 'height', flex: 0.02, scale: 0.85, shadow: true, tint: COLOURS.leaf1Colour });

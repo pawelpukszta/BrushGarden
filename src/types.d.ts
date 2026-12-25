@@ -7,7 +7,7 @@ import type { Pool } from './world/garden/instancePool.js';
 // ---- models -------------------------------------------------------------------------------------------------------
 
 /** What kind of thing a model is. Brushes decide by category what they may remove. */
-export type ModelCategory = 'grass' | 'flower' | 'plant' | 'tree' | 'rock' | 'stone';
+export type ModelCategory = 'grass' | 'flower' | 'plant' | 'tree' | 'rock' | 'stone' | 'floating';
 
 /** One entry of MODELS (config/models.js). */
 export interface ModelDefinition {
@@ -26,6 +26,12 @@ export interface ModelDefinition {
   tint?: number;
   /** A flower that still blooms in autumn. */
   late?: boolean;
+  /** Floating leaves: the colour they are washed out towards in winter, frozen into the ice. */
+  frozen?: number;
+  /** Share of the items that is left in winter; all of them when not given. */
+  thins?: number;
+  /** Not a flower by category, but shown only while flowers bloom (spring and summer): a water lily's blossom. */
+  blooms?: boolean;
   /** Grass with cattails or ears: their colour. */
   head?: number;
 }
@@ -42,6 +48,10 @@ export interface FoliageShaderOptions {
   flex: number;
   grass: boolean;
   stone: boolean;
+  /** A floating leaf: the colour (0xRRGGBB) it is washed out towards in winter. */
+  frozen?: number;
+  /** Share of the items left in winter (duckweed). */
+  thins?: number;
   /** A flower whose petals take the item's tint. */
   tinted: boolean;
   evergreen?: boolean;
@@ -163,7 +173,7 @@ export interface BrushSettings {
   tree: { size: number; kind: number; leafColour: number; fullness: number };
   rock: { size: number };
   path: { size: number; kind: number };
-  water: { size: number };
+  water: { size: number; /** 0 water, 1 reeds, 2 water lilies, 3 duckweed */ kind: number };
   terrain: { size: number; strength: number; mode: number };
   eraser: { size: number };
   glow: { size: number; brightness: number; colour: number };
@@ -220,6 +230,8 @@ export interface Brush<Settings> {
   /** One dab at a point on the island (position.y is always 0). */
   step(position: GroundPoint, settings: Settings): void;
   masks?: UndoLayer[];
+  /** Called ten times a second while the button is held, with the last step's position: for a brush that keeps working on the spot. */
+  hold?(position: GroundPoint, settings: Settings): void;
   /** Called once when the stroke ends, with every step position. */
   end?(stroke: Vector3[]): void;
 }

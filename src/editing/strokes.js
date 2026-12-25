@@ -14,11 +14,14 @@ import { beginRecord, endRecord } from './undo.js';
 let lastStep = null;
 /** @type {THREE.Vector3[]} every step position of the stroke in progress */
 let stroke = [];
+const HOLD_MS = 100; // how often a brush that works while held still (water digs deeper) gets its turn
+let holdTimer = 0;
 
 function beginStroke() {
   beginRecord(BRUSHES[editing.tool.id].masks || []);
   stroke = [];
   lastStep = null;
+  holdTimer = setInterval(() => { if (lastStep) BRUSHES[editing.tool.id].hold?.(lastStep, brushSettingsOf(editing.tool.id)); }, HOLD_MS);
 }
 
 /** @param {THREE.Vector3} position */
@@ -31,6 +34,7 @@ function strokeTo(position) {
 }
 
 function endStroke() {
+  clearInterval(holdTimer);
   BRUSHES[editing.tool.id].end?.(stroke);
   if (stroke.length) scheduleSave();
   endRecord(stroke.length > 0);
@@ -56,7 +60,7 @@ export function initStrokes() {
     const hit = event.target === canvas && pickGround(event);
     brushCursor.visible = !!hit;
     if (!hit) return;
-    brushCursor.position.set(hit.x, 0.06 + world.island.terrain.height(hit.x, hit.z), hit.z);
+    brushCursor.position.set(hit.x, 0.06 + world.island.terrain.surface(hit.x, hit.z), hit.z);
     if (editing.painting) strokeTo(hit);
   });
   addEventListener('pointerup', () => {

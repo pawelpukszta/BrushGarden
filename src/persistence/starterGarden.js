@@ -3,7 +3,7 @@
 // painted in the game and exported (assets/starter-garden.json, see docs/STRUCTURE.md), so replacing it needs no code.
 import { ISLAND_SIZES, MASK_HALF, MASK_MARGIN, MASK_RES } from '../config/island.js';
 import { inside } from '../world/island/outline.js';
-import { world } from '../world/world.js';
+import { world, levelWater } from '../world/world.js';
 import { upgradeSave } from './saveMigration.js';
 import { restoreGarden } from './save.js';
 
@@ -45,5 +45,5 @@ export function plantStarterGarden() {
   if (!starter) return;
   restoreGarden(structuredClone(starter)); // a copy: the lights' arrays become the player's own and must not change the original
   if (masks.dirt) world.island.dirt.restore(masks.dirt);
-  if (masks.water) world.island.water.restore(masks.water);
+  if (masks.water) { world.island.water.restore(masks.water); levelWater(); }
 }

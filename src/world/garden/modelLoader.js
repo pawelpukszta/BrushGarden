@@ -88,10 +88,10 @@ export async function loadModels(onProgress) {
     const parts = meshes.map(({ geometry, kind, texture, alphaTest }) => {
       /** @type {import('../../types').FoliageShaderOptions} */
       const shaderOptions = { kind, wind: definition.wind, windHeight: height, flex: definition.flex,
-        grass: definition.category === 'grass', stone: definition.category === 'stone', tinted: definition.category === 'flower',
+        grass: definition.category === 'grass', stone: definition.category === 'stone', frozen: definition.frozen, thins: definition.thins, tinted: definition.category === 'flower',
         evergreen: definition.evergreen, head: definition.head, bush: definition.category === 'plant',
         // whole flower plants follow the bloom calendar; on other plants (flowering bush) only the blossoms do
-        bloom: definition.category === 'flower' ? (definition.late ? 1 : 2) : kind === 'flower' ? 2 : 0 };
+        bloom: definition.category === 'flower' ? (definition.late ? 1 : 2) : kind === 'flower' || definition.blooms ? 2 : 0 };
       const textureOptions = texture ? { map: texture, alphaTest } : {};
       const material = applyFoliageShader(new THREE.MeshLambertMaterial({
         ...textureOptions, side: THREE.DoubleSide, vertexColors: kind === 'solid' && !!geometry.attributes.color,

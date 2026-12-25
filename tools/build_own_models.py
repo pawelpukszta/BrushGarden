@@ -10,8 +10,11 @@ src/config/models.js). The material is only a name ("Grass"), by which the loade
 Mushrooms: fly agarics (red caps with white dots, near-white stems) and boletes (brown caps, beige stems), for the
 mushrooms the island grows in autumn. Their colours are painted into the vertex colours; the material is named
 "Mushroom", which the loader shades as a plain solid.
+Water plants, for the Water brush: lily pads, a white and a yellow lily blossom to set on them, and a patch of
+duckweed. Flat, coloured like the mushrooms, and lifted a little so they lie on the water sheet.
 
-Output: assets/models/Grass_Reed.glb, Grass_Ears.glb, Mushroom_FlyAgaric.glb, Mushroom_Bolete.glb. The shapes are
+Output: assets/models/Grass_Reed.glb, Grass_Ears.glb, Mushroom_FlyAgaric.glb, Mushroom_Bolete.glb, Water_LilyPad.glb,
+Water_Lily_White.glb, Water_Lily_Yellow.glb, Water_Duckweed.glb. The shapes are
 fixed by the seeds below.
 Usage: python tools/build_own_models.py        (requires: pip install numpy)
 """
@@ -199,7 +202,55 @@ def boletes():
     mesh.write("Mushroom_Bolete", "Mushroom")
 
 
+FLOAT = 0.05  # height of floating leaves above the water level: just over the water sheet
+
+
+def pad(mesh, x, z, radius, turn, colour, sides=9):
+    """A lily pad: a flat disc with a wedge cut out, facing up."""
+    angles = turn + np.linspace(0.35, 2 * np.pi - 0.35, sides)
+    points = [(x, FLOAT, z)] + [(x + np.cos(a) * radius, FLOAT, z + np.sin(a) * radius) for a in angles]
+    mesh.add(points, [(0, k + 1, k) for k in range(1, sides)], colour=colour)
+
+
+def blossom(mesh, x, z, size, petals, heart):
+    """A water lily's flower: a cup of petals opening upwards around a yellow heart."""
+    base = np.array([x, FLOAT, z])
+    mesh.tube([base, base + [0, size * 0.5, 0], base + [0, size * 0.9, 0]], [size * 0.25, size * 0.85, size * 0.55], 7, colour=petals)
+    mesh.tube([base + [0, size * 0.3, 0], base + [0, size * 0.75, 0]], [size * 0.3, 0], 5, colour=heart)
+
+
+def lily_pads():
+    """Three pads of different sizes; the largest lies on the model's origin, where a blossom model sits."""
+    mesh = Mesh()
+    pad(mesh, 0, 0, 0.42, 0.4, 0x4f9a3a)
+    pad(mesh, 0.62, 0.3, 0.3, 2.6, 0x5fae40)
+    pad(mesh, -0.2, 0.6, 0.24, 4.4, 0x47903a)
+    mesh.write("Water_LilyPad", "Mushroom")
+
+
+def lily_blossom(name, petals, heart):
+    """The flower alone, a model of its own: the game shows it only while lilies bloom."""
+    mesh = Mesh()
+    blossom(mesh, 0, 0, 0.26, petals, heart)
+    mesh.write(name, "Mushroom")
+
+
+def duckweed():
+    """A loose patch of tiny floating leaves in two greens."""
+    random, mesh = np.random.default_rng(11), Mesh()
+    for _ in range(22):
+        distance, angle = 0.5 * np.sqrt(random.uniform()), random.uniform(0, 2 * np.pi)
+        x, z, size, turn = np.cos(angle) * distance, np.sin(angle) * distance, random.uniform(0.035, 0.07), random.uniform(0, 2 * np.pi)
+        corners = [(x + np.cos(turn + k * np.pi / 2) * size, FLOAT * 0.8, z + np.sin(turn + k * np.pi / 2) * size) for k in range(4)]
+        mesh.add(corners, [(0, 2, 1), (0, 3, 2)], colour=random.choice([0x7fc23a, 0x9ad64a, 0x6aae34]))
+    mesh.write("Water_Duckweed", "Mushroom")
+
+
 if __name__ == "__main__":
+    lily_pads()
+    lily_blossom("Water_Lily_White", 0xfff6ee, 0xf2c12e)
+    lily_blossom("Water_Lily_Yellow", 0xffd21f, 0xe08a1a)
+    duckweed()
     reeds()
     ears()
     fly_agarics()

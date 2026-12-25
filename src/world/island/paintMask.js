@@ -58,10 +58,10 @@ export class Mask {
   /** @param {ImageData} snapshot */
   restore(snapshot) { this.context.putImageData(snapshot, 0, 0); this.texture.needsUpdate = true; }
   toURL() { return this.canvas.toDataURL('image/png'); }
-  /** @param {string} url */
-  fromURL(url) {
+  /** @param {string} url @param {() => void} [whenDrawn] */
+  fromURL(url, whenDrawn) {
     const image = new Image();
-    image.onload = () => { this.context.drawImage(image, 0, 0); this.texture.needsUpdate = true; };
+    image.onload = () => { this.context.drawImage(image, 0, 0); this.texture.needsUpdate = true; whenDrawn?.(); };
     image.src = url;
   }
 }

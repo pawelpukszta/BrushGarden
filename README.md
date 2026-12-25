@@ -90,7 +90,7 @@ vendor/three/         three.js r188 (only the files the game imports)
 vendor/tweakpane/     Tweakpane 4 and its Essentials plugin, for the developer panel
 tools/
   build_assets.py     converts the raw model pack into assets/models
-  build_own_models.py  generates the game's own models (reeds, grass with ears, fly agarics, boletes)
+  build_own_models.py  generates the game's own models (reeds, grass with ears, fly agarics, boletes, water lilies, duckweed)
   smoke_test.mjs      browser smoke test (Playwright)
 docs/
   STRUCTURE.md        every file and what it is responsible for; where to change what
@@ -184,4 +184,4 @@ through its own branch and a pull request.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), except `Grass_Reed.glb`, `Grass_Ears.glb`, `Mushroom_FlyAgaric.glb` and `Mushroom_Bolete.glb`, which `tools/build_own_models.py` generates and which are MIT like the code; `vendor/three` is three.js (MIT), and `vendor/tweakpane` is Tweakpane with its Essentials plugin (MIT).
+The code is released under the [MIT License](LICENSE). The 3D models in `assets/models` are by Quaternius (CC0 1.0), except `Grass_Reed.glb`, `Grass_Ears.glb`, `Mushroom_FlyAgaric.glb`, `Mushroom_Bolete.glb` and the four `Water_*.glb`, which `tools/build_own_models.py` generates and which are MIT like the code; `vendor/three` is three.js (MIT), and `vendor/tweakpane` is Tweakpane with its Essentials plugin (MIT).

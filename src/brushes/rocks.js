@@ -1,10 +1,10 @@
 // Rock brush: drops boulders along the stroke; a closed loop of them fills with water and becomes a pond.
 import { MODELS } from '../config/models.js';
 import { randomBetween, randomVariant } from '../core/random.js';
-import { world } from '../world/world.js';
+import { world, levelWater } from '../world/world.js';
 import { audio } from '../audio/gardenAudio.js';
 import { history } from '../editing/undo.js';
-import { place, canGrow, remove, levelWater, SOFT_PLANTS } from './placement.js';
+import { place, canGrow, remove, SOFT_PLANTS } from './placement.js';
 
 /** If the stroke closes on itself around enough ground, fill it with water. Returns whether a pond was made. @param {import('three').Vector3[]} stroke */
 function tryPond(stroke) {

@@ -1,14 +1,14 @@
 // The floating island: ground, water surface, cliff, rim boulders and grass fringe.
 import * as THREE from 'three';
 import { ISLAND_SCALE, MASK_HALF } from '../../config/island.js';
-import { COLOURS } from '../../config/tuning.js';
+import { COLOURS, WATER } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { Pool } from '../garden/instancePool.js';
 import { NOISE, mistChunk, MIST_WORLD_POSITION } from '../shaderChunks.js';
 import { cliffGeometry } from './cliff.js';
 import { edgeRadius, outlineFan, polarGrid } from './outline.js';
 import { Mask } from './paintMask.js';
-import { Terrain } from './terrain.js';
+import { Terrain, WATER_EDGE } from './terrain.js';
 
 export class Island {
   /** @param {THREE.Scene} scene */
@@ -42,7 +42,7 @@ export class Island {
         c = mix(c, soil, smoothstep(0.3, 0.6, texture2D(uDirt, muv).r + (n - 0.5) * 0.25));
         float wet = texture2D(uWater, muv).r;
         c = mix(c, vec3(0.5, 0.42, 0.27), smoothstep(0.1, 0.3, wet) * 0.75); // sandy shore
-        c = mix(c, vec3(0.2, 0.3, 0.28), smoothstep(0.3, 0.5, wet)); // pond bed
+        c = mix(c, vec3(0.62, 0.55, 0.38) * (0.9 + 0.2 * n), smoothstep(0.3, 0.5, wet)); // the bed: pale sand, seen through the water
         diffuseColor.rgb = c;`);
     };
     this.ground = new THREE.Mesh(polarGrid(), groundMaterial);
@@ -58,27 +58,30 @@ export class Island {
     this.waterMaterial = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { ...maskUniforms, ...mistUniforms, uTime: sharedUniforms.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
+        uHeight: { value: this.terrain.heightMap }, uShallow: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uDepthLook: { value: new THREE.Vector3() }, // uDepthLook: clear, deepAt, mirror
         uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: sharedUniforms.uIce },
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uWater; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky; varying vec2 vXZ;${NOISE}${MIST}
+        uniform sampler2D uWater, uHeight; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky, uShallow, uDeep; uniform vec3 uDepthLook; varying vec2 vXZ;${NOISE}${MIST}
         float rings(vec2 p) { // raindrop circles: one expanding ring per grid cell
           vec2 cell = floor(p), f = fract(p) - 0.5 + (vec2(bgHash(cell + 3.1), bgHash(cell + 7.7)) - 0.5) * 0.5;
           float ph = fract(uTime * 0.9 + bgHash(cell));
           return smoothstep(0.05, 0.0, abs(length(f) - ph * 0.45)) * (1.0 - ph);
         }
         void main() {
-          float m = texture2D(uWater, vXZ / ${(2 * MASK_HALF).toFixed(1)} + 0.5).r;
-          if (m < 0.46) discard;
+          vec2 muv = vXZ / ${(2 * MASK_HALF).toFixed(1)} + 0.5;
+          float m = texture2D(uWater, muv).r;
+          if (m < ${WATER_EDGE}) discard;
+          float deep = smoothstep(0.0, uDepthLook.y, -texture2D(uHeight, muv).r); // 0 at the bank, 1 where the bed is out of sight
           float n = bgNoise(vXZ * 2.2 + uTime * 0.15);
           // painterly ripple bands drifting across the pond
           float rip = smoothstep(0.82, 1.0, sin((vXZ.x * 0.8 + vXZ.y) * 7.0 + n * 6.0 + uTime * 1.2));
           // a few bands that follow the shoreline and lap towards it (the mask value is a distance to shore)
           rip += smoothstep(0.75, 1.0, sin(m * 38.0 + uTime * 1.4)) * smoothstep(0.95, 0.6, m) * 0.6;
-          vec3 c = mix(vec3(0.16, 0.5, 0.46), vec3(0.3, 0.68, 0.6), n);
+          vec3 c = mix(uShallow, uDeep, deep) * (0.85 + 0.3 * n);
           c += rip * 0.16;
           c = mix(c, vec3(0.8, 0.95, 0.92), smoothstep(0.6, 0.5, m) * 0.55); // shore foam
-          c = mix(c * uLight, uSky, 0.28); // the pond mirrors a little of the sky
+          c = mix(c * uLight, uSky, uDepthLook.z); // the pond mirrors a little of the sky
           c += (rings(vXZ * 1.6) + rings(vXZ * 2.3 + 5.0)) * uRain * 0.3;
           // winter: a still sheet of ice with frosted patches, thin dark cracks and snow blown in from the shore
           float frost = bgNoise(vXZ * 1.3) * 0.6 + bgNoise(vXZ * 5.0) * 0.4;
@@ -87,7 +90,7 @@ export class Island {
           ice = mix(ice, vec3(0.36, 0.56, 0.74), crack);
           ice = mix(ice, vec3(0.92, 0.95, 1.0), smoothstep(0.66, 0.5, m));
           c = mix(c, mix(ice * uLight, uSky, 0.3), uIce);
-          gl_FragColor = vec4(bgMist(c, vec3(vXZ.x, 0.0, vXZ.y)), smoothstep(0.46, 0.54, m) * mix(0.9, 0.98, uIce));
+          gl_FragColor = vec4(bgMist(c, vec3(vXZ.x, 0.0, vXZ.y)), smoothstep(${WATER_EDGE}, 0.54, m) * mix(mix(1.0 - uDepthLook.x, 0.95, deep), 0.98, uIce));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -142,6 +145,14 @@ export class Island {
       fringePools[i % 2].add(item, false);
       this.rim.push({ item, pool: fringePools[i % 2], angle });
     }
+  }
+
+  /** Put the WATER colours and depth look into the water shader (sky.js calls it every frame with the other water values). */
+  showWaterLook() {
+    const uniforms = this.waterMaterial.uniforms;
+    uniforms.uShallow.value.set(WATER.shallowColour);
+    uniforms.uDeep.value.set(WATER.deepColour);
+    uniforms.uDepthLook.value.set(WATER.clear, WATER.deepAt, WATER.mirror);
   }
 
   /** Build the cliff again from the CLIFF values (the developer panel calls this after a slider moves). */
