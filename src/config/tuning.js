@@ -97,6 +97,18 @@ export const WEATHER_TUNING = {
 };
 export const WEATHER = defaultsOf(WEATHER_TUNING);
 
+// Scattering sky (the dome in world/sky/sky.js): by day the sky above the horizon is computed from Rayleigh and Mie
+// scattering instead of the two palette colours. Starting values of 25 December, waiting for the author's.
+export const SKY_TUNING = {
+  amount: [1, 0, 1, 'How much of the scattering sky shows by day. 0 = the old two-colour gradient. Night, rain, snow and mist bring the palette back by themselves.'],
+  rayleigh: [3, 0, 6, 'Scattering by air: how blue the sky is by day and how red at sunrise and sunset. 1 = Earth.'],
+  haze: [0.035, 0, 0.1, 'Scattering by haze (Mie): a milky horizon and a wider glow around the sun.'],
+  glow: [0.8, 0.5, 0.98, 'How tightly the haze glow hugs the sun. Higher = a smaller, sharper halo.'],
+  brightness: [0.5, 0.1, 3, 'Brightness of the scattering sky. It never passes white: high values bleach the horizon first.'],
+  lower: [0.6, 0, 1, 'Below the horizon: 0 = the colour of the horizon goes on downwards, 1 = it turns into the palette colour that the fog and the clouds under the island have.'],
+};
+export const SKY = defaultsOf(SKY_TUNING);
+
 // Thunderstorms (world/sky/sky.js, audio/gardenAudio.js): in heavy rain, lightning lights one side of the island and thunder follows. Defaults tuned by the author.
 export const STORM_TUNING = {
   from: [0.7, 0.1, 1, 'Rain intensity from which lightning starts (the Intensity slider goes from 0.1 to 1).'],
@@ -237,6 +249,7 @@ export const CLIFF_TUNING = {
   rockColour: [0xc4b79e, 0, 0xffffff, 'Colour of the rock at the top, right under the soil.'],
   deepRockColour: [0x7a7a7c, 0, 0xffffff, 'Colour of the rock at the deepest peak. The rock turns from the top colour to this one, quickly at first.'],
   light: [2.52, 0.5, 4, 'Brightness of the faces that look down or sideways. The sun never reaches them, so they need more than 1 to read as pale rock.'],
+  lowSun: [0.4, 0, 1, 'How much of the light of the sky reaches the rock below the lip early, late and at night: 1 = as at noon. The light the player places is not dimmed: put under the island, it lights the rock in full.'],
   warm: [0.3, 0, 0.4, 'Shifts those faces from the lilac of the sky light towards warm grey.'],
   shade: [0.16, 0, 0.3, 'How much the colour differs from one rock face to the next.'],
   seed: [16, 1, 50, 'Another number, another island: where the peaks hang and how the faces fall.', 1],

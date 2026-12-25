@@ -56,6 +56,21 @@ input[type=range]::-moz-range-track { block-size: var(--slider-track-size); bord
 input[type=range]::-moz-range-progress { block-size: var(--slider-track-size); border-radius: var(--radius-pill); background: var(--colour-slider); }
 input[type=range]::-moz-range-thumb { inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size); border: 0; border-radius: 50%; background: var(--colour-knob); box-shadow: var(--shadow-raised); }
 input[type=range]:focus-visible { outline-offset: 0; border-radius: var(--radius-control); }
+/* light ball: the sky around the island in small, seen as the camera sees the island; the marker is the sun or the moon
+   where the light stands (faint: behind the island). --x and --y (-1..1) are set by ui/toolPanel.js. The range
+   input inside is invisible but takes the focus and the arrow keys. */
+.dial { --dial-size: 124px; --marker-size: 24px; position: relative; inline-size: var(--dial-size); block-size: var(--dial-size); margin: 8px auto 0; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--colour-knob) 30%, var(--colour-control)), var(--colour-control) 70%); box-shadow: inset 0 -10px 18px rgb(0 0 0 / 0.25); cursor: grab; touch-action: none; }
+.dial:active { cursor: grabbing; }
+.dial:has(input:focus-visible) { outline: 3px solid var(--colour-accent); outline-offset: 2px; }
+.dial input { position: absolute; inset: 0; block-size: 100%; opacity: 0; pointer-events: none; }
+.dial .island { position: absolute; z-index: 1; inset: 27%; inline-size: 46%; block-size: 46%; pointer-events: none; user-select: none; }
+.dial .marker { position: absolute; z-index: 2; inline-size: var(--marker-size); block-size: var(--marker-size); border-radius: 50%;
+  inset-inline-start: calc(50% + var(--x, 0) * (var(--dial-size) - var(--marker-size)) / 2 - var(--marker-size) / 2);
+  inset-block-start: calc(50% - var(--y, 1) * (var(--dial-size) - var(--marker-size)) / 2 - var(--marker-size) / 2);
+  background: #ffd84a; box-shadow: 0 0 10px 2px rgb(255 216 74 / 0.7); pointer-events: none; }
+.dial[data-light=moon] .marker { background: transparent; box-shadow: inset -7px -2px 0 0 #e6ebff; }
+.dial[data-side=back] .marker { z-index: 0; opacity: 0.5; scale: 0.8; }
 
 /* tiles: a choice of kind or colour */
 .tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }

@@ -15,6 +15,7 @@ gustMap.needsUpdate = true;
 const time = { value: 0 };
 export const sharedUniforms = {
   uTime: time,
+  uCliffShade: { value: 1 }, // brightness of what hangs under the island; the sky lowers it when the sun is low or down
   // mist near water (effects/pondMist.js, shaderChunks.js): uMist = (density, top, patch scale, reach); uMistTime is uTime under a name free in every shader
   uMist: { value: new THREE.Vector4(0, 1, 1, 0) },
   uMistCol: { value: new THREE.Color(1, 1, 1) },
@@ -71,7 +72,7 @@ uniform sampler2D uField, uGustMap, uTrack;
 uniform vec4 uBreeze, uGust;
 uniform float uTrackDepth, uGrow;
 uniform vec2 uBloom;
-attribute vec4 aInst; // x: birth time, y: fullness, z: random seed
+attribute vec4 aInst; // x: birth time, y: fullness, z: random seed, w: 1 = hangs under the island
 attribute vec3 aTint;
 #if defined(BG_GRADW) || defined(BG_GRAD)
 attribute vec4 color; // pack stores a base->tip gradient in vertex colour
@@ -80,7 +81,7 @@ attribute vec4 color; // pack stores a base->tip gradient in vertex colour
 attribute float aCluster;
 #endif
 varying vec3 vTint;
-varying float vGrad, vSeed, vTrack, vHead;
+varying float vGrad, vSeed, vTrack, vHead, vUnder;
 varying vec3 vMistPos;
 vec2 bgWind = vec2(0.0);
 float bgHeight = 1.0;
@@ -98,7 +99,7 @@ transformed *= bgPop;
 #ifdef BG_BLOOM
   transformed *= BG_BLOOM; // flowers out of season shrink away to nothing
 #endif
-vTint = aTint; vSeed = aInst.z; vGrad = 1.0; vTrack = 0.0; vHead = 0.0;
+vTint = aTint; vSeed = aInst.z; vUnder = aInst.w; vGrad = 1.0; vTrack = 0.0; vHead = 0.0;
 #ifdef BG_GRAD
   vGrad = color.r;
 #endif
@@ -164,6 +165,9 @@ gl_Position = projectionMatrix * mvPosition;
 `;
 
 const FRAG_HEAD = /* glsl */ `
+varying float vUnder; uniform float uCliffShade;
+// 1 on the part of a rim boulder that is below ground level: the ground would stop the placed lights there
+#define bgUnder (vUnder * (1.0 - smoothstep(-0.25, 0.05, vMistPos.y)))
 varying vec3 vMistPos;${NOISE}${mistChunk(2 * MASK_HALF)}
 uniform float uSnow, uAutumn, uIce;
 uniform vec3 uGrassTint;
@@ -276,6 +280,9 @@ export function applyFoliageShader(material, options) {
         '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + vec3(0.0, 1.2, 0.0));');
     }
     shader.fragmentShader = defineLines + FRAG_HEAD + shader.fragmentShader.replace('#include <color_fragment>', FRAG_COLOR)
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
+        'getPointLightInfo( pointLight, geometryPosition, directLight );\ndirectLight.color *= 1.0 - bgUnder;'))
+      .replace('vec3 outgoingLight =', 'reflectedLight.indirectDiffuse *= mix(1.0, uCliffShade, bgUnder);\nvec3 outgoingLight =') // as the cliff: the light of the sky only
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = bgMist(gl_FragColor.rgb, vMistPos);\n#include <fog_fragment>');
     if (softNormals) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', FRAG_SOFT_NORMAL);
   };

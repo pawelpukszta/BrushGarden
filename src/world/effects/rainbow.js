@@ -64,7 +64,7 @@ export class Rainbow {
 
   /** How much rainbow the moment allows, 0..1: rain not long ago, dry now, the sun up, a fall that flows. @param {import('../sky/sky.js').Sky} sky */
   wanted(sky) {
-    const sunny = +(sky.weather === WEATHER_TYPE.CLEAR) * THREE.MathUtils.smoothstep(sky.sunDirection.y, 0.05, 0.25);
+    const sunny = +(sky.weather === WEATHER_TYPE.CLEAR) * THREE.MathUtils.smoothstep(sky.lightDirection.y, 0.05, 0.25) * (1 - sky.night);
     return THREE.MathUtils.smoothstep(this.wet, 0, 0.3) * sunny * +(this.waterfalls.count > 0) * (1 - sharedUniforms.uIce.value); // it fades over the last third of its time
   }
 
@@ -96,7 +96,7 @@ export class Rainbow {
     if (sprayKey !== this.sprayKey) { this.sprayKey = sprayKey; this.settle(); }
     const uniforms = this.mesh.material.uniforms;
     this.bow.value.set(RAINBOW.angle, RAINBOW.width, RAINBOW.strength * this.amount, RAINBOW.spread);
-    uniforms.uSun.value.copy(sky.sunDirection);
+    uniforms.uSun.value.copy(sky.lightDirection);
     uniforms.uSunCol.value.copy(sky.sun.color); // a low sun gives a warmer bow
   }
 }

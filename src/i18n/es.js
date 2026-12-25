@@ -11,7 +11,7 @@ export const ES = {
   controls: {
     brush: 'Pincel', size: 'Tamaño', width: 'Ancho', length: 'Altura', density: 'Densidad', kind: 'Tipo', colour: 'Color',
     flowerSize: 'Tamaño de las flores', leaves: 'Hojas', fullness: 'Frondosidad', strength: 'Fuerza', brushStrength: 'Fuerza', mode: 'Modo',
-    brightness: 'Brillo', direction: 'Dirección', timeOfDay: 'Hora del día', sunDirection: 'Dirección del sol',
+    brightness: 'Brillo', direction: 'Dirección', timeOfDay: 'Hora del día', lightPosition: 'Posición de la luz', sun: 'Sol', moon: 'Luna',
     dayCycle: 'Ciclo del día', season: 'Estación', weather: 'Tiempo', intensity: 'Intensidad', music: 'Música', sounds: 'Sonidos',
     language: 'Idioma', takePhoto: 'Hacer una foto', newIsland: 'Isla nueva',
   },
@@ -22,7 +22,7 @@ export const ES = {
     lower: 'Hundir', smooth: 'Suavizar', spring: 'Primavera', summer: 'Verano', autumn: 'Otoño', winter: 'Invierno',
     clear: 'Despejado', rain: 'Lluvia', snow: 'Nieve', mist: 'Niebla', changing: 'Variable',
   },
-  hints: { pond: 'Cierra un anillo de rocas y dentro aparecerá un estanque.' },
+  hints: { pond: 'Cierra un anillo de rocas y dentro aparecerá un estanque.', light: 'Haz clic o arrastra sobre la bola para colocar la luz.' },
   page: {
     day: 'Día', night: 'Noche', mainMenu: 'Menú principal', close: 'Cerrar', toolbar: 'Pinceles y ajustes',
     paint: 'Pintar', turnCamera: 'Girar la cámara (o arrastrar el cielo)', zoom: 'Acercar y alejar',

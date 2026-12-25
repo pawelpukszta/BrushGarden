@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ISLAND_RADIUS, MASK_HALF } from '../../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../../config/tools.js';
-import { COLOURS, WEATHER, STORM, FIREFLY } from '../../config/tuning.js';
+import { COLOURS, WEATHER, STORM, FIREFLY, SKY, CLIFF } from '../../config/tuning.js';
 import { camera } from '../../core/renderer.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 
@@ -45,7 +45,10 @@ export class Sky {
     this.environment = environment;
     this.island = island;
     this.night = 0; // 0 by day, 1 at night
-    this.sunDirection = new THREE.Vector3(0, 1, 0);
+    /** Towards the light on the island: where the player put it (Light position), whatever the hour. */
+    this.lightDirection = new THREE.Vector3(0, 1, 0);
+    /** Towards the sun the hour would have (up at 6, down at 18), on the light's side: it only colours the scattering sky. */
+    this.hourSun = new THREE.Vector3(0, 1, 0);
     /** The weather in effect right now (a WEATHER_TYPE, never CHANGING) and how strong it is, 0..1. */
     this.weather = WEATHER_TYPE.CLEAR;
     this.weatherStrength = 0;
@@ -71,7 +74,7 @@ export class Sky {
     this.fog = new THREE.FogExp2(0x8c8db8, 0.006);
     scene.fog = this.fog;
     this.hemisphere = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
-    this.sun = new THREE.DirectionalLight(0xffffff, 2); // below the horizon the same light is the moon
+    this.sun = new THREE.DirectionalLight(0xffffff, 2); // by night the same light is the moon
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const shadowReach = ISLAND_RADIUS + 3; // the shadow map covers the island and what overhangs its rim
@@ -80,22 +83,57 @@ export class Sky {
     this.sun.shadow.normalBias = 0.04;
     scene.add(this.hemisphere, this.sun, this.sun.target);
 
-    // --- sky dome: gradient + sun/moon glow + stars
+    // --- sky dome: palette gradient, by day the scattering sky over it (GDD D31), sun/moon glow, stars
     this.skyTopColour = colour(0);
     this.skyBottomColour = colour(0); // also the colour of the fog and of the clouds below the island
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uTop: { value: this.skyTopColour }, uBot: { value: this.skyBottomColour }, uSun: { value: this.sunDirection }, uSunCol: { value: colour(0) },
-        uNight: { value: 0 }, uMoon: { value: 0 }, uTime: sharedUniforms.uTime },
-      vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      uniforms: { uTop: { value: this.skyTopColour }, uBot: { value: this.skyBottomColour }, uSun: { value: this.lightDirection }, uSunCol: { value: colour(0) },
+        uNight: { value: 0 }, uMoon: { value: 0 }, uTime: sharedUniforms.uTime,
+        uSunDir: { value: this.hourSun }, uScatter: { value: new THREE.Vector4() }, uSkyLook: { value: new THREE.Vector2() } }, // uScatter: rayleigh, haze, glow, share of the scattering sky; uSkyLook: brightness, lower
+      // What depends on the sun alone is worked out per vertex. The model and its constants are those of the Sky
+      // object of the three.js examples (Preetham; MIT), without its clouds, ground and sun disc.
+      vertexShader: /* glsl */ `
+        uniform vec3 uSunDir; uniform vec4 uScatter; varying vec3 vDir, vBetaR, vBetaM, vSunE;
+        void main() {
+          vDir = normalize(position);
+          float sunY = uSunDir.y, sunUp = max(0.0, sunY);
+          // sunlight reaching the atmosphere: fades out just below the horizon; ozone takes the orange out of a low sun
+          vSunE = 1000.0 * max(0.0, 1.0 - exp(-(1.6110731556870734 - acos(clamp(sunY, -1.0, 1.0))) / 1.5)) * exp(-0.016 * vec3(0.3125, 1.0, 0.04375) / sqrt(sunUp * sunUp + 0.004));
+          vBetaR = vec3(5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5) * max(0.0, uScatter.x - clamp(1.0 - exp(sunY), 0.0, 1.0));
+          vBetaM = 7.081e-4 * uScatter.y * vec3(0.451084, 0.681483, 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uTop, uBot, uSun, uSunCol; uniform float uNight, uMoon, uTime; varying vec3 vDir;
+        uniform vec3 uTop, uBot, uSun, uSunCol, uSunDir; uniform float uNight, uMoon, uTime; uniform vec4 uScatter; uniform vec2 uSkyLook;
+        varying vec3 vDir, vBetaR, vBetaM, vSunE;
+        // Light scattered towards the eye from direction e (never below the horizon: there is no ground to stop it here).
+        vec3 scatter(vec3 e) {
+          float airMass = 1.0 / (e.y + 0.02739 / (1.0 + e.y * (18.6 + 26.0 * e.y)));
+          vec3 kept = exp(-(vBetaR * 8.4e3 + vBetaM * 1.25e3) * airMass);
+          float c = dot(e, uSunDir), g = uScatter.z, towards = c * 0.5 + 0.5;
+          float hg = 0.07957747 * (1.0 - g * g) * pow(max(1e-4, 1.0 - 2.0 * g * c + g * g), -1.5);
+          vec3 share = (vBetaR * 0.05968310 * (1.0 + towards * towards) + vBetaM * hg) / (vBetaR + vBetaM + 1e-12);
+          vec3 lin = max(vec3(0.0), vSunE * share * (1.0 - kept));
+          lin *= sqrt(lin);
+          float low = clamp(1.0 - uSunDir.y, 0.0, 1.0);
+          lin *= mix(vec3(1.0), sqrt(max(vec3(0.0), vSunE * share * kept)), low * low * low * low * low);
+          return lin * 0.04 + vec3(0.0, 0.0003, 0.00075);
+        }
         float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
         void main() {
           vec3 d = normalize(vDir);
           vec3 c = mix(uBot, uTop, smoothstep(-0.35, 0.6, d.y));
           float s = max(dot(d, normalize(uSun)), 0.0);
-          c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18 + uMoon * smoothstep(0.9988, 0.9992, s) * 1.5);
+          float w = uScatter.w;
+          if (w > 0.0) {
+            // the model gives light without an upper limit; the curve keeps it under white, or bloom would wash the whole view out
+            vec3 air = 1.0 - exp(-scatter(normalize(vec3(d.x, max(d.y, 0.0), d.z))) * uSkyLook.x);
+            air = mix(air, uBot, uSkyLook.y * (1.0 - smoothstep(-0.35, 0.0, d.y))); // towards the fog and the clouds under the island
+            c = mix(c, air, w);
+          }
+          // the haze of the scattering sky is the wide glow around the sun, so the painted one steps back
+          c += uSunCol * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18 * (1.0 - w) + uMoon * smoothstep(0.9988, 0.9992, s) * 1.5);
           vec3 g = floor(d * 110.0);
           float star = step(0.9965, h(g)) * (0.6 + 0.4 * sin(uTime * 2.0 + h(g + 1.0) * 40.0));
           c += star * uNight * smoothstep(-0.2, 0.3, d.y);
@@ -176,13 +214,13 @@ export class Sky {
     this.hemisphere.color.lerpColors(from.hemisphereSky, to.hemisphereSky, blend);
     this.hemisphere.groundColor.lerpColors(from.hemisphereGround, to.hemisphereGround, blend);
 
-    // sun path: rises at 6, sets at 18, tilted so noon light is never straight down
-    const elevation = (environment.time - 6) / 12 * Math.PI, azimuth = environment.sunAzimuth * Math.PI / 180;
-    this.sunDirection.set(Math.cos(elevation) * Math.cos(azimuth) - 0.35 * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.sin(azimuth) + 0.35 * Math.cos(azimuth)).normalize();
-    const sunHeight = this.sunDirection.y;
+    // The light stands where the player put it, also below the island (D34). The hour is the mood: colours, night, stars.
+    const azimuth = environment.sunAzimuth * Math.PI / 180, height = environment.lightHeight * Math.PI / 180;
+    this.lightDirection.set(Math.cos(height) * Math.cos(azimuth), Math.sin(height), Math.cos(height) * Math.sin(azimuth));
+    this.sun.position.copy(this.lightDirection).multiplyScalar(35);
+    const elevation = (environment.time - 6) / 12 * Math.PI, sunHeight = Math.sin(elevation); // of the hour's sun: up at 6, down at 18
+    this.hourSun.set(Math.abs(Math.cos(elevation)) * Math.cos(azimuth), sunHeight, Math.abs(Math.cos(elevation)) * Math.sin(azimuth));
     this.night = smoothstep(-sunHeight, -0.1, 0.2);
-    const lightDirection = sunHeight >= 0 ? this.sunDirection : this.sunDirection.clone().negate(); // below the horizon the moon takes over
-    this.sun.position.copy(lightDirection).multiplyScalar(35);
 
     // --- weather
     this.updateWeatherInEffect(dt, snap);
@@ -193,16 +231,19 @@ export class Sky {
       this.skyTopColour.lerp(OVERCAST, 0.55 * strength * (1 - 0.6 * this.night));
       this.skyBottomColour.lerp(OVERCAST, 0.65 * strength * (1 - 0.6 * this.night));
     }
-    this.sun.intensity = lerp(from.sunIntensity, to.sunIntensity, blend) * smoothstep(Math.abs(sunHeight), 0, 0.12) * daylight;
+    this.sun.intensity = lerp(from.sunIntensity, to.sunIntensity, blend) * daylight;
     this.hemisphere.intensity = lerp(from.hemisphereIntensity, to.hemisphereIntensity, blend) * (0.6 + 0.4 * daylight);
     this.updateLightning(dt);
 
     dome.uSunCol.value.copy(this.sun.color).multiplyScalar(daylight * daylight);
-    dome.uSun.value = lightDirection;
-    dome.uMoon.value = sunHeight < 0 ? 1 : 0;
+    dome.uMoon.value = sunHeight < 0 ? 1 : 0; // by night the light is the moon
     dome.uNight.value = this.night * (weather ? 1 - strength : 1); // stars
+    // the scattering sky leaves before its own light runs out just under the horizon (no dark gap before the night palette), and under clouds
+    dome.uScatter.value.set(SKY.rayleigh, SKY.haze, SKY.glow, SKY.amount * smoothstep(sunHeight, -0.04, 0.1) * (weather ? 1 - 0.85 * strength : 1));
+    dome.uSkyLook.value.set(SKY.brightness, SKY.lower);
     this.fog.color.copy(this.skyBottomColour);
     this.fog.density = 0.006 + (weather === WEATHER_TYPE.MIST ? 0.06 : weather ? 0.015 : 0) * strength;
+    this.island.cliffShade.value = lerp(CLIFF.lowSun, 1, smoothstep(sunHeight, 0.15, 0.7)); // full brightness from about 9:00 to 15:00
     const water = this.island.waterMaterial.uniforms;
     water.uSky.value.copy(this.skyTopColour);
     water.uRain.value = raining ? strength : 0;
