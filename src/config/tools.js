@@ -9,7 +9,7 @@ import { COLOURS } from './tuning.js';
 
 /** @typedef {import('../types').Control} Control */
 /** @typedef {import('../types').ControlLabel} ControlLabel */
-/** @param {string} key @param {ControlLabel} label @param {number} min @param {number} max @param {number} value @param {'clock' | 'degrees'} [display] how the value is shown; default: percent @param {(settings: Record<string, number>) => boolean} [shown] whether the slider is offered, given the tool's settings; default: always @returns {Control} */
+/** @param {string} key @param {ControlLabel} label @param {number} min @param {number} max @param {number} value @param {'clock' | 'degrees' | 'dial'} [display] how the value is shown; default: percent; 'dial' draws a compass dial instead of a track @param {(settings: Record<string, number>) => boolean} [shown] whether the slider is offered, given the tool's settings; default: always @returns {Control} */
 const slider = (key, label, min, max, value, display, shown) => ({ type: 'slider', key, label, min, max, value, display, shown });
 /** @param {string} key @param {ControlLabel} label @param {{ colour: string, name?: import('../types').ChoiceName }[]} options @param {number} [value] @param {(settings: Record<string, number>, index: number) => boolean} [allowed] which tiles to offer, given the tool's settings; default: all @returns {Control} */
 const dots = (key, label, options, value = 0, allowed) => ({ type: 'dots', key, label, options, value, allowed });
@@ -76,8 +76,9 @@ export const TOOLS = [
     dots('colour', 'colour', swatches(GLOW_COLOURS))] },
   { id: 'wind', buttonColour: '#6fb08f', editsEnvironment: true, controls: [
     slider('wind', 'strength', 0, 2, 0.5), slider('windDirection', 'direction', 0, 360, 30, 'degrees')] },
-  { id: 'sky', buttonColour: '#f2c14a', editsEnvironment: true, controls: [
-    slider('time', 'timeOfDay', 0, 24, 13, 'clock'), slider('sunAzimuth', 'sunDirection', 0, 360, 40, 'degrees'),
+  { id: 'sky', hint: 'light', buttonColour: '#f2c14a', editsEnvironment: true, controls: [
+    slider('time', 'timeOfDay', 0, 24, 13, 'clock'), slider('sunAzimuth', 'lightPosition', 0, 360, 40, 'dial'),
+    slider('lightHeight', 'lightPosition', -90, 90, 55, undefined, () => false), // no row of its own: the ball of the row above sets it; listed for its starting value
     { type: 'toggle', key: 'dayCycle', label: 'dayCycle', value: false }] },
   { id: 'season', buttonColour: '#e68a5a', editsEnvironment: true, controls: [
     dots('season', 'season', [option('#f2a6c8', 'spring'), option('#6fae3a', 'summer'), option('#e68a2e', 'autumn'), option('#dfe8f5', 'winter')], 1),

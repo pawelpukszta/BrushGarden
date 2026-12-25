@@ -15,6 +15,9 @@ Built with three.js and plain ES modules. No install, no build step, no CDN: thr
   In winter ponds freeze over and the falls turn into icicles.
 - **Watch it answer:** fireflies gather in groves and over ponds on summer evenings, mist hangs over the water on calm spring and autumn mornings, the spring wind carries petals off the flowers, mushrooms come up under the trees in autumn, and when the sun comes out after rain a rainbow stands in the spray of a waterfall (look with the sun behind you).
 - **Stir it:** sweep the cursor over flowers in bloom and petals fly up behind it.
+- **Place the light:** put the sun, or the moon by night, anywhere around the island with the light ball, even
+  under it; the island casts its own shadow, so light from below leaves the garden in shade. The time of day sets
+  the mood: the colours of the sky, the night and the stars.
 - **Feel the wind:** gusts roll across the grass in waves, and faint white streaks drift along with it.
 - **Miniature look:** a soft tilt-shift blur at the top and bottom of the screen.
 - **Lay paths:** trodden dirt or stepping stones.
@@ -168,7 +171,7 @@ through its own branch and a pull request.
 - 3D models: [Quaternius](https://quaternius.com), *Stylized Nature MegaKit*, CC0 1.0.
 - Interface font: [Nunito](https://github.com/googlefonts/nunito), SIL Open Font License 1.1 (`assets/fonts/LICENSE-Nunito.txt`).
 - Toolbar icons, logo and wordmark: supplied by the author.
-- Rendering: [three.js](https://threejs.org), MIT.
+- Rendering: [three.js](https://threejs.org), MIT. The day sky uses the scattering model of its `Sky` example (after Preetham et al.), rewritten into the game's sky shader.
 - Inspiration for the game as a whole (look, toolbar, brush idea): a video by developer PEEP on X,
   <https://x.com/0xpeepai/status/2126072230765326637>. Brush Garden started as a hobby re-creation of that concept and is now growing its own character.
 - Look of the cliff and the colours of grass, soil and rock: after the floating islands of [Sky Realms by Harmashyn](https://harmashyn.itch.io/sky-realms). Only the look is copied; the game contains no asset of that pack.

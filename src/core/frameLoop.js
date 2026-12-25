@@ -64,7 +64,7 @@ export function frame(now) {
   updatePreview();
   audio.update(environment, sky.night, waterfalls.width * (1 - sharedUniforms.uIce.value), sky.weather === WEATHER_TYPE.RAIN ? sky.weatherStrength : 0); // a frozen fall is silent
   updateTopBar();
-  if (environment.dayCycle || gliding) refreshToolPanel();
+  refreshToolPanel(); // every frame: the light dial turns with the camera, the sliders follow the day cycle
 
   feedPointerTrail(dt);
   updateBrushCursor();

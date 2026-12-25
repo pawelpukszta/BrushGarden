@@ -11,7 +11,7 @@ export const DE = {
   controls: {
     brush: 'Pinsel', size: 'Größe', width: 'Breite', length: 'Länge', density: 'Dichte', kind: 'Art', colour: 'Farbe',
     flowerSize: 'Blütengröße', leaves: 'Blätter', fullness: 'Fülle', strength: 'Stärke', brushStrength: 'Stärke', mode: 'Modus',
-    brightness: 'Helligkeit', direction: 'Richtung', timeOfDay: 'Tageszeit', sunDirection: 'Sonnenrichtung',
+    brightness: 'Helligkeit', direction: 'Richtung', timeOfDay: 'Tageszeit', lightPosition: 'Lichtposition', sun: 'Sonne', moon: 'Mond',
     dayCycle: 'Tageslauf', season: 'Jahreszeit', weather: 'Wetter', intensity: 'Intensität', music: 'Musik', sounds: 'Geräusche',
     language: 'Sprache', takePhoto: 'Foto aufnehmen', newIsland: 'Neue Insel',
   },
@@ -22,7 +22,7 @@ export const DE = {
     lower: 'Absenken', smooth: 'Glätten', spring: 'Frühling', summer: 'Sommer', autumn: 'Herbst', winter: 'Winter',
     clear: 'Klar', rain: 'Regen', snow: 'Schnee', mist: 'Nebel', changing: 'Wechselhaft',
   },
-  hints: { pond: 'Schließe einen Ring aus Steinen, dann entsteht darin ein Teich.' },
+  hints: { pond: 'Schließe einen Ring aus Steinen, dann entsteht darin ein Teich.', light: 'Klicke oder ziehe auf der Kugel, um das Licht zu setzen.' },
   page: {
     day: 'Tag', night: 'Nacht', mainMenu: 'Hauptmenü', close: 'Schließen', toolbar: 'Pinsel und Einstellungen',
     paint: 'Malen', turnCamera: 'Kamera drehen (oder den Himmel ziehen)', zoom: 'Hinein- und herauszoomen',

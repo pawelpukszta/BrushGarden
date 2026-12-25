@@ -2,6 +2,8 @@
 import { elementById } from '../core/dom.js';
 import { ICONS, toolIconUrl } from './icons.js';
 import { settingsEditedBy } from '../core/state.js';
+import { camera } from '../core/renderer.js';
+import { world } from '../world/world.js';
 import { text, languageCode, onLanguageChange } from '../i18n/language.js';
 import { languageTiles } from './languageTiles.js';
 
@@ -25,7 +27,34 @@ const valueOf = (tool, control) => settingsEditedBy(tool)[control.key];
 function displayValue(control, value) {
   if (control.display === 'clock') return `${String(Math.floor(value) % 24).padStart(2, '0')}:${String(Math.floor((value % 1) * 60)).padStart(2, '0')}`;
   if (control.display === 'degrees') return `${Math.round(value)}°`;
+  if (control.display === 'dial') return text().controls[moonIsUp() ? 'moon' : 'sun'];
   return new Intl.NumberFormat(languageCode(), { style: 'percent', maximumFractionDigits: 0 }).format(fillPercent(control, value) / 100); // "29 %" in French and German
+}
+
+/** By night the light on the island is the moon. */
+const moonIsUp = () => world.sky.night > 0.5;
+
+/** The camera's axes in the world: to the viewer's right, up on the screen, and towards the viewer. */
+function viewAxes() {
+  const m = camera.matrixWorld.elements;
+  return { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], towards: [m[8], m[9], m[10]] };
+}
+
+/** @param {number[]} a @param {number[]} b */
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * The light ball is the island's sky in small, seen as the camera sees the island: the marker stands on the ball where
+ * the light stands around the island (top = from above, bottom = from below, faint = behind the island). The island in
+ * its middle is the game's own picture of it: it says at a glance what the light moves around.
+ * @param {HTMLElement} ball
+ */
+function showBall(ball) {
+  const light = world.sky.lightDirection.toArray(), { right, up, towards } = viewAxes();
+  ball.style.setProperty('--x', String(dot(light, right)));
+  ball.style.setProperty('--y', String(dot(light, up)));
+  ball.dataset.side = dot(light, towards) >= 0 ? 'front' : 'back';
+  ball.dataset.light = moonIsUp() ? 'moon' : 'sun';
 }
 
 /** Where the knob is along a slider, 0..100. @param {{ min: number, max: number }} control @param {number} value */
@@ -36,8 +65,9 @@ function showSliderValue(slider, control, value) {
   slider.value = String(value);
   slider.style.setProperty('--fill', `${fillPercent(control, value)}%`);
   slider.setAttribute('aria-valuetext', displayValue(control, value));
-  const readout = slider.parentElement?.querySelector('output');
-  if (readout) readout.textContent = displayValue(control, value);
+  const row = slider.closest('.row'), readout = row?.querySelector('output'), dial = /** @type {HTMLElement | null} */ (row?.querySelector('.dial'));
+  if (readout && readout.textContent !== displayValue(control, value)) readout.textContent = displayValue(control, value);
+  if (dial) showBall(dial);
 }
 
 /** One row of the panel growing out of nothing; played backwards, it folds away. The panel's own height follows. @param {HTMLElement} row */
@@ -98,7 +128,40 @@ function drawPanel(tool) {
       Object.assign(slider, { type: 'range', id: sliderId, min: control.min, max: control.max, step: 'any' });
       slider.dataset.key = control.key;
       slider.oninput = () => { handlers.onSettingChanged(tool, control.key, +slider.value); showSliderValue(slider, control, +slider.value); };
-      row.append(slider);
+      if (control.display === 'dial') {
+        // The range input stays the control (keyboard, screen readers); the dial around it is its picture and takes the pointer.
+        const dial = document.createElement('div');
+        dial.className = 'dial';
+        dial.innerHTML = '<img class="island" src="./assets/favicon.png" alt="" draggable="false"><span class="marker"></span>';
+        dial.append(slider);
+        /** Put the light in a direction: both settings, then the picture. @param {number[]} light a unit vector towards the light */
+        const place = (light) => {
+          handlers.onSettingChanged(tool, control.key, ((Math.atan2(light[2], light[0]) * 180 / Math.PI) + 360) % 360);
+          handlers.onSettingChanged(tool, 'lightHeight', Math.asin(Math.max(-1, Math.min(1, light[1]))) * 180 / Math.PI);
+        };
+        // The light stands under the pointer, on the side of the ball that faces the viewer. Past the edge it stays on the
+        // edge, in the pointer's direction: nothing wraps around, so a drag that leaves the ball stays predictable.
+        // (A trackball was tried first: the marker ran ahead of the pointer and round the back.) Light from behind the
+        // island: turn the camera, the ball turns with it.
+        const placeUnder = (/** @type {PointerEvent} */ event) => {
+          const box = dial.getBoundingClientRect(), reach = (box.width - /** @type {HTMLElement} */ (dial.querySelector('.marker')).offsetWidth) / 2;
+          let x = (event.clientX - (box.left + box.width / 2)) / reach, y = ((box.top + box.height / 2) - event.clientY) / reach;
+          const beyond = Math.hypot(x, y);
+          if (beyond > 1) { x /= beyond; y /= beyond; }
+          const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), { right, up, towards } = viewAxes();
+          place(right.map((value, i) => value * x + up[i] * y + towards[i] * z));
+        };
+        dial.onpointerdown = (event) => { dial.setPointerCapture(event.pointerId); slider.focus(); placeUnder(event); event.preventDefault(); };
+        dial.onpointermove = (event) => { if (dial.hasPointerCapture(event.pointerId)) placeUnder(event); };
+        // Left and right turn the light around the island (the range input does that by itself); up and down raise and lower it.
+        slider.onkeydown = (event) => {
+          const step = { ArrowUp: 5, ArrowDown: -5 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          handlers.onSettingChanged(tool, 'lightHeight', Math.max(-90, Math.min(90, settingsEditedBy(tool).lightHeight + step)));
+        };
+        row.append(dial);
+      } else row.append(slider);
       showSliderValue(slider, control, valueOf(tool, control));
     } else if (control.type === 'dots') {
       row.innerHTML = `<div class="label">${controls[control.label]}</div>`;
@@ -171,6 +234,6 @@ export function refreshToolPanel() {
   if (!shownTool) return;
   for (const slider of panel.querySelectorAll('input')) {
     const control = shownTool.controls?.find((candidate) => 'key' in candidate && candidate.key === slider.dataset.key);
-    if (control?.type === 'slider' && document.activeElement !== slider) showSliderValue(slider, control, valueOf(shownTool, control));
+    if (control?.type === 'slider' && (document.activeElement !== slider || control.display === 'dial')) showSliderValue(slider, control, valueOf(shownTool, control));
   }
 }

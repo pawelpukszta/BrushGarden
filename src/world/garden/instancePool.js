@@ -41,7 +41,7 @@ export class Pool {
     this.capacity = INITIAL_CAPACITY;
     // per-instance buffers, shared by the meshes of all parts
     this.matrices = instanceAttribute(this.capacity, 16);    // 4 x 4 transform
-    this.instanceData = instanceAttribute(this.capacity, 4); // aInst: birth time, fullness, random seed, unused
+    this.instanceData = instanceAttribute(this.capacity, 4); // aInst: birth time, fullness, random seed, 1 = hangs under the island
     this.tints = instanceAttribute(this.capacity, 3);        // aTint: rgb
     this.buildMeshes();
   }
@@ -86,7 +86,7 @@ export class Pool {
     placement.scale.set(item.scale, item.scaleY, item.scale);
     placement.updateMatrix();
     placement.matrix.toArray(this.matrices.array, index * 16);
-    this.instanceData.array.set([birthTime, item.fullness ?? 1, Math.abs(item.x * 12.9898 + item.z * 78.233) % 1, 0], index * 4);
+    this.instanceData.array.set([birthTime, item.fullness ?? 1, Math.abs(item.x * 12.9898 + item.z * 78.233) % 1, item.under ? 1 : 0], index * 4);
     itemColour(item, this.model.definition).toArray(this.tints.array, index * 3);
   }
 

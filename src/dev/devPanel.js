@@ -7,7 +7,7 @@ import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { applyColours } from '../world/colours.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, SKY, SKY_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -200,6 +200,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
   addTuningSection(windPage, 'Petals in the spring wind', 'brush-garden-petal-1', PETAL_TUNING, PETAL);
   addTuningSection(windPage, 'Pointer trail', 'brush-garden-tuning-3', TRAIL_TUNING, TRAIL);
   addTuningSection(weatherPage, 'Living weather', 'brush-garden-weather-1', WEATHER_TUNING, WEATHER, true);
+  addTuningSection(weatherPage, 'Scattering sky', 'brush-garden-sky-1', SKY_TUNING, SKY);
   addTuningSection(weatherPage, 'Thunderstorm', 'brush-garden-storm-1', STORM_TUNING, STORM);
   addTuningSection(weatherPage, 'Mist over water', 'brush-garden-mist-1', MIST_TUNING, MIST);
   addTuningSection(weatherPage, 'Rainbow over a waterfall', 'brush-garden-rainbow-1', RAINBOW_TUNING, RAINBOW);

@@ -11,7 +11,7 @@ export const PL = {
   controls: {
     brush: 'Rozmiar pędzla', size: 'Rozmiar', width: 'Szerokość', length: 'Długość', density: 'Gęstość', kind: 'Rodzaj', colour: 'Kolor',
     flowerSize: 'Wysokość kwiatów', leaves: 'Kolor liści', fullness: 'Bujność', strength: 'Siła', brushStrength: 'Siła pędzla', mode: 'Tryb',
-    brightness: 'Jasność', direction: 'Kierunek', timeOfDay: 'Pora dnia', sunDirection: 'Kierunek słońca',
+    brightness: 'Jasność', direction: 'Kierunek', timeOfDay: 'Pora dnia', lightPosition: 'Pozycja światła', sun: 'Słońce', moon: 'Księżyc',
     dayCycle: 'Upływ dnia', season: 'Pora roku', weather: 'Pogoda', intensity: 'Natężenie', music: 'Muzyka', sounds: 'Dźwięki',
     language: 'Język', takePhoto: 'Zrób zdjęcie', newIsland: 'Nowa wyspa',
   },
@@ -22,7 +22,7 @@ export const PL = {
     lower: 'Obniż', smooth: 'Wygładź', spring: 'Wiosna', summer: 'Lato', autumn: 'Jesień', winter: 'Zima',
     clear: 'Pogodnie', rain: 'Deszcz', snow: 'Śnieg', mist: 'Mgła', changing: 'Zmienna',
   },
-  hints: { pond: 'Zamknij pętlę z kamieni, a w środku powstanie staw.' },
+  hints: { pond: 'Zamknij pętlę z kamieni, a w środku powstanie staw.', light: 'Kliknij lub przeciągnij po kuli, aby ustawić światło.' },
   page: {
     day: 'Dzień', night: 'Noc', mainMenu: 'Menu główne', close: 'Zamknij', toolbar: 'Pędzle i ustawienia',
     paint: 'Maluj', turnCamera: 'Obracaj kamerę (albo przeciągnij niebo)', zoom: 'Przybliżaj i oddalaj',

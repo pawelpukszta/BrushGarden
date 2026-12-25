@@ -68,6 +68,27 @@ assert.deepEqual(await page.evaluate(() => {
   sky.update(0, true);
   return out;
 }), [0, 0, 1, 1, 1, 1, 0], 'fireflies are out from 18:00 to 5:20 only');
+// the scattering sky shows by day under a clear sky, and the palette alone at night
+assert.deepEqual(await page.evaluate(() => {
+  const { sky, environment } = brushGarden, before = { ...environment };
+  const shareAt = (changes) => { Object.assign(environment, { weather: 0, time: 12, dayCycle: false }, changes); sky.update(0, true); return +sky.dome.material.uniforms.uScatter.value.w.toFixed(2); };
+  const out = [shareAt({}), shareAt({ time: 0 }), shareAt({ time: 19 }), shareAt({ weather: 1, intensity: 1 })];
+  Object.assign(environment, before);
+  sky.update(0, true);
+  return out;
+}), [1, 0, 0, 0.15], 'scattering sky: full at noon, none at night, little in heavy rain');
+// the rock under the island is darker when the sun is low or down, and the placed lights do not reach it
+assert.deepEqual(await page.evaluate(() => {
+  const { sky, island, environment } = brushGarden, before = { ...environment };
+  const shadeAt = (hour) => { Object.assign(environment, { time: hour, dayCycle: false }); sky.update(0, true); return +island.cliffShade.value.toFixed(2); };
+  const out = [shadeAt(12), shadeAt(17.4), shadeAt(0)];
+  Object.assign(environment, before);
+  sky.update(0, true);
+  const compiled = { fragmentShader: '#include <lights_fragment_begin>\nvoid main() {\n#include <opaque_fragment>', vertexShader: 'void main() {', uniforms: {} };
+  island.cliff.material.onBeforeCompile(compiled);
+  const boulders = island.rim.filter((entry) => entry.item.under), pool = boulders[0].pool;
+  return [...out, /NUM_POINT_LIGHTS/.test(compiled.fragmentShader), compiled.fragmentShader.includes('uCliffShade'), boulders.length > 20, pool.instanceData.array[pool.items.indexOf(boulders[0].item) * 4 + 3]];
+}), [1, 0.4, 0.4, false, true, true, 1], 'cliff: bright at noon, shaded at 17:24 and at night, no placed lights in its shader; the rim boulders are marked as under the island');
 // mist hangs over water on calm spring and autumn mornings, and only where there is water
 assert.deepEqual(await page.evaluate(() => {
   const { island, sky, pondMist, environment } = brushGarden, before = { ...environment }, dry = island.water.snapshot();
@@ -335,14 +356,14 @@ await page.mouse.move(cx, 520);
 await page.mouse.down({ button: 'right' });
 await page.mouse.move(cx, 330, { steps: 4 });
 await page.mouse.up({ button: 'right' });
-const shaftsAt = (time) => page.evaluate((time) => {
-  const { environment, frame, lightShafts } = brushGarden, was = { time: environment.time, sunAzimuth: environment.sunAzimuth }, on = [];
-  environment.time = time;
+const shaftsAt = (height) => page.evaluate((height) => {
+  const { environment, frame, lightShafts } = brushGarden, was = { lightHeight: environment.lightHeight, sunAzimuth: environment.sunAzimuth }, on = [];
+  environment.lightHeight = height;
   for (let azimuth = 0; azimuth < 360; azimuth += 45) { environment.sunAzimuth = azimuth; frame(performance.now()); on.push(lightShafts.enabled); }
   Object.assign(environment, was);
   return on.some(Boolean);
-}, time);
-assert.deepEqual([await shaftsAt(6.8), await shaftsAt(12)], [true, false], 'light shafts appear at dawn only');
+}, height);
+assert.deepEqual([await shaftsAt(8), await shaftsAt(70)], [true, false], 'light shafts appear while the light is low only');
 
 await frame();
 await page.waitForTimeout(1600); // autosave debounce
@@ -457,6 +478,44 @@ await page.waitForFunction(() => !brushGarden.controls.autoRotate, null, { timeo
 assert.deepEqual(await page.evaluate(() => [/** @type {HTMLDialogElement} */ (document.getElementById('startScreen')).open, brushGarden.controls.autoRotate]),
   [false, false], 'Escape leaves the start screen for the garden and the camera stops');
 assert.equal(await page.evaluate(() => brushGarden.renderer.getPixelRatio()), economyRatio, 'behind the start screen the game draws at its full resolution (half made the flowers flicker)');
+// the light ball: the light stands under the pointer, stays on the edge when the pointer leaves the ball, and the hour is
+// left alone; arrow up raises the light, arrow down takes it below the island; by night the readout names the moon
+await page.evaluate(() => {
+  Object.assign(brushGarden.environment, { time: 12, dayCycle: false, sunAzimuth: 40, lightHeight: 55 });
+  /** @type {HTMLElement} */ (document.querySelector('.tool img[src*="sky"]')?.parentElement).click();
+  brushGarden.frame(performance.now() + 2e6);
+});
+const ballBox = await page.locator('#panel .dial').boundingBox();
+assert.ok(ballBox, 'the sky panel has a light ball');
+const toTheRight = () => page.evaluate(() => {
+  brushGarden.frame(performance.now() + 3e6 + Math.random());
+  const m = brushGarden.controls.object.matrixWorld.elements, light = brushGarden.sky.lightDirection;
+  return light.x * m[0] + light.y * m[1] + light.z * m[2];
+});
+const ballReach = (ballBox.width - 24) / 2; // how far the 24 px marker travels from the middle
+await page.mouse.move(ballBox.x + ballBox.width / 2, ballBox.y + ballBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(ballBox.x + ballBox.width / 2 + ballReach * 0.6, ballBox.y + ballBox.height / 2, { steps: 3 });
+const before = await toTheRight();
+await page.mouse.move(ballBox.x + ballBox.width / 2 + 400, ballBox.y + ballBox.height / 2 + 3, { steps: 3 });
+await page.mouse.up();
+const after = await toTheRight();
+assert.ok(Math.abs(before - 0.6) < 0.03 && after > 0.99, `light ball: the light is under the pointer (${before}) and on the edge when the pointer is far outside (${after})`);
+const heightAfterDrag = await page.evaluate(() => brushGarden.environment.lightHeight);
+await page.keyboard.press('ArrowUp');
+const raised = await page.evaluate(() => brushGarden.environment.lightHeight) - heightAfterDrag;
+for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowDown');
+assert.deepEqual(await page.evaluate(([before, after, raised]) => {
+  const { sky, environment, frame } = brushGarden;
+  const readout = () => document.querySelector('#panel .dial')?.closest('.row')?.querySelector('output')?.textContent;
+  frame(performance.now() + 4e6);
+  const out = [after > before, environment.time, raised > 4.9, environment.lightHeight, sky.lightDirection.y < -0.99, sky.sun.position.y < -30, readout(), document.activeElement?.getAttribute('type')];
+  environment.time = 0;
+  frame(performance.now() + 5e6);
+  out.push(readout(), /** @type {HTMLElement} */ (document.querySelector('#panel .dial')).dataset.light);
+  Object.assign(environment, { time: 12, lightHeight: 55 });
+  return out;
+}, [before, after, raised]), [true, 12, true, -90, true, true, 'Sun', 'range', 'Moon', 'moon'], 'light ball: a drag turns the light, the hour stays, the arrows raise it and take it below the island, the moon by night');
 assert.deepEqual(errors, [], 'no console errors');
 console.log('smoke test passed');
 await browser.close();

@@ -47,6 +47,10 @@ export class Island {
     };
     this.ground = new THREE.Mesh(polarGrid(), groundMaterial);
     this.ground.receiveShadow = true;
+    // The ground is one sheet: it has to stop the light from both sides, or light from below would reach the garden
+    // and light from above the rock under it.
+    this.ground.castShadow = true;
+    groundMaterial.shadowSide = THREE.DoubleSide;
     scene.add(this.ground);
     this.terrain = new Terrain(this.water, this.ground.geometry);
 
@@ -94,6 +98,20 @@ export class Island {
 
     // --- cliff (world/island/cliff.js): flat shaded, coloured per face
     this.cliff = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    /** Brightness of the rock under the island, 0..1: the sky lowers it when the sun is low or down (CLIFF.lowSun). */
+    this.cliffShade = sharedUniforms.uCliffShade; // the rim boulders read it too
+    this.cliff.castShadow = this.cliff.receiveShadow = true;
+    this.cliff.material.shadowSide = THREE.DoubleSide;
+    this.cliff.material.onBeforeCompile = (shader) => {
+      shader.uniforms.uCliffShade = this.cliffShade;
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vCliffY;\nvoid main() {\n  vCliffY = position.y;');
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float uCliffShade; varying float vCliffY;\nvoid main() {')
+        // the placed lights have no shadows, and the ground between them and the rock would stop their light: the rock ignores them
+        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('NUM_POINT_LIGHTS', '0'))
+        // the shade dims the light of the sky only: a light put under the island lights the rock in full.
+        // The lip stays as bright as the ground it borders; the shade sets in over the first 1.5 units below it
+        .replace('vec3 outgoingLight =', 'reflectedLight.indirectDiffuse *= mix(uCliffShade, 1.0, smoothstep(-1.5, 0.0, vCliffY));\nvec3 outgoingLight =');
+    };
     this.rebuildCliff();
     scene.add(this.cliff);
 
@@ -110,7 +128,7 @@ export class Island {
       const scale = (1.5 + 1.8 * Math.abs(Math.sin(i * 5.3))) * (1 - 0.3 * drop);
       const radius = edgeRadius(angle) - (0.34 + 0.5 * drop) * scale * ISLAND_SCALE;
       const item = { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, y: -0.42 * scale - 0.05 - drop * 1.5 * ISLAND_SCALE,
-        rotation: i * 2.4, scale, scaleY: scale * (0.8 + 0.6 * Math.abs(Math.sin(i * 1.3))) };
+        rotation: i * 2.4, scale, scaleY: scale * (0.8 + 0.6 * Math.abs(Math.sin(i * 1.3))), under: true };
       boulderPools[i % 3].add(item, false);
       this.rim.push({ item, pool: boulderPools[i % 3], angle });
     }

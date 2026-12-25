@@ -80,6 +80,8 @@ export interface GroundPoint { x: number; z: number }
 export interface PoolItem extends GroundPoint {
   /** Height of the ground under it. */
   y?: number;
+  /** Hangs under the island's surface (the rim boulders): what is below ground level takes no light from placed lights and is shaded like the cliff. */
+  under?: boolean;
   /** Radians around the vertical axis. */
   rotation: number;
   /** Width and depth. */
@@ -136,8 +138,10 @@ export interface Environment {
   windDirection: number;
   /** Hour of the day, 0..24. */
   time: number;
-  /** Degrees. */
+  /** Which side the light on the island comes from, degrees around the island. With lightHeight it is the whole direction: the hour does not move the light. */
   sunAzimuth: number;
+  /** How high the light stands, degrees: 90 = straight above, 0 = level, -90 = straight below the island. */
+  lightHeight: number;
   /** The day passes by itself. */
   dayCycle: boolean;
   /** A SEASON value. */
@@ -181,7 +185,7 @@ export type ToolGroupName = keyof Text['toolGroups'];
  * setting of the game (i18n/language.js keeps it).
  */
 export type Control =
-  | { type: 'slider'; key: string; label: ControlLabel; min: number; max: number; value: number; /** Leaves the slider out when it makes no sense with the tool's other settings (the crown of a bare tree). Default: shown. */ shown?: (settings: Record<string, number>) => boolean; /** How the value is shown next to the label; default: percent of the slider's range. */ display?: 'clock' | 'degrees' }
+  | { type: 'slider'; key: string; label: ControlLabel; min: number; max: number; value: number; /** Leaves the slider out when it makes no sense with the tool's other settings (the crown of a bare tree). Default: shown. */ shown?: (settings: Record<string, number>) => boolean; /** How the value is shown next to the label; default: percent of the slider's range. 'dial': the sun's direction as a compass dial (ui/toolPanel.js). */ display?: 'clock' | 'degrees' | 'dial' }
   | { type: 'dots'; key: string; label: ControlLabel; options: { colour: string; name?: ChoiceName }[]; value: number;
       /** Leaves out the tiles that make no sense with the tool's other settings (a pine in blossom pink). Default: all. */
       allowed?: (settings: Record<string, number>, index: number) => boolean }

@@ -12,7 +12,7 @@ export const FR = {
   controls: {
     brush: 'Pinceau', size: 'Taille', width: 'Largeur', length: 'Longueur', density: 'Densité', kind: 'Type', colour: 'Couleur',
     flowerSize: 'Taille des fleurs', leaves: 'Feuilles', fullness: 'Feuillage', strength: 'Force', brushStrength: 'Force', mode: 'Mode',
-    brightness: 'Luminosité', direction: 'Direction', timeOfDay: 'Heure', sunDirection: 'Direction du soleil',
+    brightness: 'Luminosité', direction: 'Direction', timeOfDay: 'Heure', lightPosition: 'Position de la lumière', sun: 'Soleil', moon: 'Lune',
     dayCycle: 'Cycle du jour', season: 'Saison', weather: 'Météo', intensity: 'Intensité', music: 'Musique', sounds: 'Sons',
     language: 'Langue', takePhoto: 'Prendre une photo', newIsland: 'Nouvelle île',
   },
@@ -23,7 +23,7 @@ export const FR = {
     lower: 'Creuser', smooth: 'Lisser', spring: 'Printemps', summer: 'Été', autumn: 'Automne', winter: 'Hiver',
     clear: 'Dégagé', rain: 'Pluie', snow: 'Neige', mist: 'Brume', changing: 'Changeant',
   },
-  hints: { pond: 'Ferme un cercle de rochers et une mare apparaîtra au milieu.' },
+  hints: { pond: 'Ferme un cercle de rochers et une mare apparaîtra au milieu.', light: 'Clique ou fais glisser sur la boule pour placer la lumière.' },
   page: {
     day: 'Jour', night: 'Nuit', mainMenu: 'Menu principal', close: 'Fermer', toolbar: 'Pinceaux et paramètres',
     paint: 'Peindre', turnCamera: 'Tourner la caméra (ou faire glisser le ciel)', zoom: 'Zoomer et dézoomer',

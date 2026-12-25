@@ -14,7 +14,7 @@ export const EN = {
   controls: {
     brush: 'Brush', size: 'Size', width: 'Width', length: 'Length', density: 'Density', kind: 'Kind', colour: 'Colour',
     flowerSize: 'Flower size', leaves: 'Leaves', fullness: 'Fullness', strength: 'Strength', brushStrength: 'Strength', mode: 'Mode',
-    brightness: 'Brightness', direction: 'Direction', timeOfDay: 'Time of day', sunDirection: 'Sun direction',
+    brightness: 'Brightness', direction: 'Direction', timeOfDay: 'Time of day', lightPosition: 'Light position', sun: 'Sun', moon: 'Moon',
     dayCycle: 'Day cycle', season: 'Season', weather: 'Weather', intensity: 'Intensity', music: 'Music', sounds: 'Sounds',
     language: 'Language', takePhoto: 'Take a photo', newIsland: 'New island',
   },
@@ -27,7 +27,7 @@ export const EN = {
     clear: 'Clear', rain: 'Rain', snow: 'Snow', mist: 'Mist', changing: 'Changing',
   },
   /** Tips at the bottom of a tool's panel. */
-  hints: { pond: 'Close a loop of rocks to make a pond.' },
+  hints: { pond: 'Close a loop of rocks to make a pond.', light: 'Click or drag on the ball to place the light.' },
   /** Everything else on screen: top bar, controls box, dialog, loading screen. */
   page: {
     day: 'Day', night: 'Night', mainMenu: 'Main menu', close: 'Close', toolbar: 'Brushes and settings',

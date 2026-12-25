@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.65 (24 December 2026). Living document: update it together with the code.
+Version 0.66 (25 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.65 (24 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). More to paint with (D29, 24 December, waiting for the author's verdict): five kinds of grass (lawn, grass with ears and reeds are new), mushrooms that come up by themselves in autumn and eight colours each for trees and flowers. Next: more phenomena the garden can trigger, then accessibility, then an album of discoveries. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). More to paint with (D29, 24 December, waiting for the author's verdict): five kinds of grass (lawn, grass with ears and reeds are new), mushrooms that come up by themselves in autumn and eight colours each for trees and flowers. Sky and light (D31 to D34, 25 December): the renderer stays WebGL after a WebGPU trial; by day the sky is computed from scattering; the light stands where the player puts it with the light ball, also under the island, and the hour is the mood only; the island casts its own shadow; placed lights no longer reach the rock under it. Next: water (depth, foam, waves, wind on waterfalls), then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -133,8 +133,11 @@ the ground and water shaders threshold the result. That gives smooth, blobby out
 
 ### 5.4 Atmosphere
 
-- **Time of day:** keyframed sky gradient, sun and hemisphere light over 24 h. Below the horizon
-  the same directional light becomes the moon. Stars fade in at night.
+- **Time of day:** the mood: keyframed sky gradient, colour and strength of the light and of the
+  hemisphere light over 24 h, stars at night. It does not move the light (D34): the light stands where
+  the player puts it with the light ball, also under the island; by night the same light is the moon. By day, under a clear sky, the
+  part of the dome above the horizon is a scattering sky (Rayleigh and Mie, D31) laid over the
+  gradient; the gradient still gives the night, the overcast sky, the fog and the clouds below.
 - **Seasons:** grass and ground tint, autumn leaf colours, leaf drop, snow cover, and a few drifting
   petals (spring), leaves (autumn) or snowflakes (winter). Evergreens ignore most of it.
 - **Seasonal character (author's rules):** every season has its own mood.
@@ -1218,6 +1221,108 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Long term:** every later release is the same kind of change (copy the same files from the npm
   package, run the checks). Minifying the build ourselves would need a build step (D2). WebGPU and TSL
   are a separate decision, to be tried on one effect first.
+
+### D31: The renderer stays WebGL; the day sky is computed from scattering
+
+- **Trial** (25 December, branch `trial/webgpu-sky`, not merged): a side page with the bare island under
+  three skies (none, the game's gradient in TSL, three.js `SkyMesh`) on `WebGPURenderer`, and the same
+  nodes on its WebGL 2 backend. The author's integrated Intel GPU, 1912 x 1068, mean of three rounds:
+
+  | Backend | No sky | Gradient | Scattering |
+  | --- | --- | --- | --- |
+  | WebGPU | 1.23 ms | 1.65 ms | 1.80 ms |
+  | WebGL 2 | 0.56 ms | 1.41 ms | 1.49 ms |
+
+  Scattering costs 0.1 to 0.15 ms more than the gradient; the WebGPU backend was not faster (the camera
+  stood at different distances and the two timers measure differently: a hint, not a proof).
+- **Chosen by the author:** stay on `WebGLRenderer` and GLSL (water comes next and is built there), and
+  bring the scattering sky into the game.
+  - Pros: nothing is rewritten, every tuned value stays, work on water starts at once.
+  - Cons: the WebGPU / TSL skill set is a source of ideas only; no compute shaders; `onBeforeCompile`
+    patches can break when three.js is updated.
+  - Long term: every new GLSL shader makes a later port dearer. Look again when an effect needs compute
+    shaders, or when three.js stops serving the WebGL renderer well.
+- **Built:** the dome shader in `world/sky/sky.js` adds the model of the three.js example `Sky`
+  (Preetham; without its clouds, ground and sun disc): what depends on the sun alone per vertex, the rest
+  per pixel. Below the horizon the horizon colour goes on and turns into the palette's lower colour
+  (fog, clouds under the island). Its share follows the sun (gone just under the horizon, so the palette
+  gives dusk's end and the night) and the weather (15 percent left in full rain, snow or mist). The light
+  is squeezed under white (`1 - exp(-x)`): unbounded, it sat above the bloom threshold and washed the
+  whole view out at noon. `SKY_TUNING` (amount, rayleigh, haze, glow, brightness, lower), section
+  "Scattering sky" in the Weather tab; `amount` 0 is the old sky. Smoke test case.
+- **Not changed:** sun, hemisphere light, fog, water tint and the clouds below still take their colours
+  from the palette, so they do not follow the new sky's blue. Values are starting guesses.
+
+### D32: The rock under the island is shaded and takes no light from placed lights
+
+- **Reported by the author** (25 December, with two screenshots): at night and in the late afternoon the
+  underside glowed orange under every placed light, and the whole cliff was as bright as at noon. The
+  placed lights are point lights without shadows (D14 kept shadows to the sun), so the ground did not
+  stop them; and the cliff's faces carry a baked brightening (`CLIFF.light`) tuned for daylight.
+- **Built:** the cliff material's shader is compiled without point lights, and its brightness below the
+  lip is multiplied by a value the sky sets from the sun's height: 1 by day (about 9:00 to 15:00),
+  `CLIFF.lowSun` (0.4, Island tab) when the sun is low or down. The lip keeps the brightness of the
+  ground; the shade sets in over 1.5 units below it. Smoke test case. Since D34 the value follows the
+  hour and dims the light of the sky only.
+- **Rim boulders** (the author's second report, the same day: they still glowed at night): they share
+  their material with the rocks of the Rocks brush, so the rule is per item, not per material. A pool
+  item can be `under` (the fourth, so far unused, value of `aInst`); in every model shader the part of
+  such an item below ground level takes no placed light and gets the cliff's shade
+  (`sharedUniforms.uCliffShade`). Only the rim boulders are marked.
+- **Not done:** the ground and the cliff cast no shadow on the cliff (the sun reaches a wall that faces
+  it at any height). Real shadows there would need the ground in the shadow map.
+- **Long term:** when water digs into the ground (planned), light below ground level comes up again:
+  a rule by height will not do, hollows are below level zero too.
+
+### D33: The sun direction slider becomes a light ball
+
+- **Asked by the author** (25 December, in three steps): the slider said little about where the sun would
+  stand and its name was untrue at night; then: the light must move in two planes, by press and hold,
+  "maybe a sphere"; then: a simpler control, not tied to the time of day, that can also put the light
+  under the island. A ring dial and a dome that set the hour were built and replaced the same day.
+- **Chosen by the author** (of three): a ball to turn. (The others: a ring plus a height slider,
+  recommended for the keyboard and the phone; the dome plus an above / below switch.)
+- **Built:** the row "Light position" (five languages) shows a ball: the sky around the island in small,
+  seen as the camera sees the island, with the game's own picture of the island (the favicon) in the
+  middle (a plain disc first; the author asked for a picture that says at a glance what the light moves
+  around, readable for young players too) and a one-line tip under the panel's rows. A marker for the sun (the moon
+  by night) stands on the ball where the light stands: top = from above, bottom = from below, faint and
+  behind the disc = behind the island. A press or a drag puts the light under the pointer, on the side of the ball that faces the viewer; past
+  the edge it stays on the edge (a trackball was built first: the author found it imprecise, and
+  unpredictable once the pointer left the ball). It sets `sunAzimuth` and
+  the new `lightHeight` (-90 to 90 degrees). The readout names the light ("Sun" / "Moon").
+  `ui/toolPanel.js` (`showBall()`, the drag in `drawPanel()`), styles under "light ball" in
+  `styles/interface.css`; a slider with `display: 'dial'` in `config/tools.js` gets it.
+- **Accessibility:** the range input stays inside the ball, invisible: it takes the focus and the screen
+  reader's value text; left and right turn the light around the island, up and down raise and lower it.
+- **Not done:** the pointer cannot put the light behind the island (turn the camera: the ball turns with
+  it; the arrow keys reach every direction); the
+  wind's Direction slider is still a plain slider.
+
+### D34: The light stands where the player puts it; the island casts shadows
+
+- **Asked by the author** (25 December): the place of the light must act on everything on the island
+  alike; put below, it lights the underside only and the top stays in shadow; and the hour must not
+  decide where the light stands.
+- **Chosen by the author:** the hour is the mood only (of three; the others: the hour as a default that
+  the control overrides, or no hour at all, with the height of the light deciding day and night), and
+  real shadows from the island's body (over darkening by rule).
+  - Pros: two independent settings, one rule of light for every object, no special cases.
+  - Cons: the player can set what no real sky shows (noon colours with the light from below); the day
+    cycle changes colours but no longer moves the shadows.
+  - Long term: anything that should follow "the sun" must say which: the light (`sky.lightDirection`:
+    shadows, light shafts, the rainbow, the disc in the sky) or the hour (`sky.hourSun`: the colours of
+    the scattering sky, night, stars, fireflies, mist).
+- **Built:** `Sky.update()` takes the light's direction from `sunAzimuth` and `lightHeight` alone; the
+  tilted sun path and the swap to the opposite direction at night are gone, and the light no longer
+  dims while "the sun crosses the horizon". The ground (both sides) and the cliff are in the shadow map
+  and the cliff receives shadows: light from above leaves the rock in the shadow of the island, light
+  from below leaves the garden in it. `CLIFF.lowSun` and the shade of the rim boulders (D32) now dim the
+  light of the sky only, so a light put under the island lights the rock in full. Old saves get the
+  starting height (55 degrees).
+- **Not checked:** GPU time with the ground and the cliff in the shadow map (measure on the author's
+  machine); shadow stripes on steep ground under a level light. The scattering sky glows around the
+  hour's sun, the disc stands at the light: with the two far apart the sky shows both.
 
 ### Open decisions for the developer
 
