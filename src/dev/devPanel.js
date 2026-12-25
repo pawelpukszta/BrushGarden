@@ -7,7 +7,8 @@ import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, ISLAND_SIZE, ISLAND_RADIUS } from '../config/island.js';
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { applyColours } from '../world/colours.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, SKY, SKY_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { levelWater } from '../world/world.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, SKY, SKY_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, WATER, WATER_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -207,6 +208,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
   addTuningSection(weatherPage, 'Snow: tracks, caps and drifts', 'brush-garden-snow-1', SNOW_TUNING, SNOW);
   addTuningSection(grassPage, 'Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS, true);
   addTuningSection(islandPage, 'Cliff', 'brush-garden-cliff-1', CLIFF_TUNING, CLIFF, true, () => island.rebuildCliff());
+  addTuningSection(islandPage, 'Water: depth and colour', 'brush-garden-water-1', WATER_TUNING, WATER, false, levelWater);
   addTuningSection(islandPage, 'Colours: plants, ground, boulders', 'brush-garden-colours-1', COLOUR_TUNING, COLOURS, false, applyColours);
 
   // the state of the garden and the renderer, in the Performance tab under the experiments

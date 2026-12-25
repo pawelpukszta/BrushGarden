@@ -286,21 +286,48 @@ assert.ok(await peak() > 0.05, 'the terrain brush raises the ground');
 await tool('Trees');
 await page.mouse.click(cx + 170, cy - 40);
 assert.ok(await page.evaluate(() => brushGarden.garden.all().reduce((m, it) => Math.max(m, it.y || 0), 0)) > 0.03, 'a tree planted on the hill stands on it');
-// water poured into the hill: the ground under it drops to the water level, and no slope is steeper than the limit
+// water poured into the hill: the ground under it drops to a shallow bed below the water level, no slope is steeper than
+// the limit, and holding the brush still digs the bed deeper, never past the deepest hollow
 await tool('Water');
 await page.mouse.click(cx + 160, cy - 30);
-const land = await page.evaluate(() => {
+const land = () => page.evaluate(() => {
   const { terrain: { heights: h }, water } = brushGarden.island, wet = water.snapshot().data, cell = 22 / 128;
-  let slope = 0, underWater = 0, pools = 0;
+  let slope = 0, above = 0, deepest = 0, pools = 0;
   for (let p = 0; p < h.length - 128; p++) {
     if (p % 128 < 127) slope = Math.max(slope, Math.abs(h[p + 1] - h[p]) / cell, Math.abs(h[p + 128] - h[p]) / cell);
-    if (wet[((Math.floor(p / 128) * 4 + 2) * 512 + (p % 128) * 4 + 2) * 4] > 128) { pools++; underWater = Math.max(underWater, Math.abs(h[p])); }
+    if (wet[((Math.floor(p / 128) * 4 + 2) * 512 + (p % 128) * 4 + 2) * 4] > 128) { pools++; above = Math.max(above, h[p]); deepest = Math.max(deepest, -h[p]); }
   }
-  return { slope, underWater, pools };
+  return { slope, above, deepest, pools };
 });
-assert.ok(land.pools > 0 && land.underWater === 0, 'the ground under water is level');
-assert.ok(land.slope <= 0.61, 'no slope is steeper than the limit');
-for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+const pond = await land();
+assert.ok(pond.pools > 0 && pond.above === 0 && pond.deepest > 0.15, 'the ground under water is a bed below the water level');
+assert.ok(pond.slope <= 0.61, 'no slope is steeper than the limit');
+await page.mouse.move(cx + 160, cy - 30);
+await page.mouse.down();
+await page.waitForTimeout(700);
+await page.mouse.up();
+const dug = await land();
+assert.ok(dug.deepest > pond.deepest + 0.05 && dug.deepest <= 1 && dug.slope <= 0.61 && dug.above === 0, 'holding the water brush still digs the bed deeper, within the limits');
+// the Water brush's reeds can be painted in the shallows and stand on the bed; meadow grass stays on land;
+// water lilies and duckweed lie on the water, and nowhere else
+const inWater = (brush, kind) => page.evaluate(([brush, kind]) => {
+  const g = brushGarden, before = new Set(g.garden.all());
+  const spot = g.island.water.paintedSquares(0.2).find((square) => { const depth = -g.island.terrain.height(square.x, square.z); return depth > 0.1 && depth < 0.3; });
+  for (let i = 0; i < 12; i++) g.brushes[brush].step({ x: spot.x, y: 0, z: spot.z }, { size: 0.3, length: 0.8, density: 1, kind }); // a small dab is one or two tries
+  g.brushes[brush].step({ x: -4, y: 0, z: -4 }, { size: 0.5, length: 0.8, density: 1, kind });
+  const planted = g.garden.all().filter((item) => !before.has(item) && g.island.water.sample(item.x, item.z) > 0.5);
+  const all = g.garden.all().filter((item) => !before.has(item)), onLand = all.some((item) => g.island.water.sample(item.x, item.z) < 0.4);
+  all.forEach((item) => g.garden.remove(item));
+  return [planted.length > 0, planted.every((item) => item.y < 0), onLand];
+}, [brush, kind]);
+assert.deepEqual([await inWater('grass', 0), await inWater('water', 1), await inWater('water', 2), await inWater('water', 3)],
+  [[false, true, true], [true, true, true], [true, false, false], [true, false, false]], 'reeds wade and grow on land, meadow grass stays on land, lilies and duckweed float on water only');
+// erasing water fills its bed again: no dry pit is left where the water was
+await tool('Eraser');
+await page.mouse.click(cx + 160, cy - 30);
+const erased = await page.evaluate(() => { const { terrain, water } = brushGarden.island; let lowestDry = 0; terrain.forEachCell(0, 0, undefined, (cell, cellX, cellZ) => { if (water.sample(cellX, cellZ) < 0.02) lowestDry = Math.min(lowestDry, terrain.heights[cell]); }); return lowestDry; });
+assert.ok(erased > -0.01, 'erasing water brings the ground back up');
+for (let i = 0; i < 5; i++) await page.keyboard.press('Control+z');
 assert.equal(await peak(), 0, 'undo flattens the hill again');
 
 // flowers are out of season in winter: the brush refuses and says why

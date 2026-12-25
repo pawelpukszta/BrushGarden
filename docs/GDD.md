@@ -1,6 +1,6 @@
 # Brush Garden: Floating Island: Game Design Document
 
-Version 0.66 (25 December 2026). Living document: update it together with the code.
+Version 0.67 (25 December 2026). Living document: update it together with the code.
 
 ## Status
 
@@ -9,7 +9,7 @@ Version 0.66 (25 December 2026). Living document: update it together with the co
 | M0 Proof of concept | Done. Kept in `docs/poc/`. |
 | M1 Foundation | Done. Published at https://github.com/pawelpukszta/BrushGarden. |
 | M2 Look and feel | Done, plus two additions made along the way: developer panel and pointer trail. Light shafts and hand-drawn icons moved to M3. |
-| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). More to paint with (D29, 24 December, waiting for the author's verdict): five kinds of grass (lawn, grass with ears and reeds are new), mushrooms that come up by themselves in autumn and eight colours each for trees and flowers. Sky and light (D31 to D34, 25 December): the renderer stays WebGL after a WebGPU trial; by day the sky is computed from scattering; the light stands where the player puts it with the light ball, also under the island, and the hour is the mood only; the island casts its own shadow; placed lights no longer reach the rock under it. Next: water (depth, foam, waves, wind on waterfalls), then accessibility, then an album of discoveries. |
+| M3 More to paint | In progress. Done and published: waterfalls, tilt-shift, travelling wind, tracks in snow, winter water (frozen ponds, icicles), deep winter (snow caps, snowdrifts), seasonal character for all four seasons, leaf flurries into autumn and winter, winter clean-up (soft drift edges, even snow cover, faster track fill while erasing). Also done and published: wind streaks (tuned by the author) and living weather (accepted by the author at the default values). Also done and published: thunderstorms (tuned by the author). Also published: glow light preview with fading glow lights (waiting for the author's verdict). Also published: the rest of the model pack (wide path stones, `Plant_7`; waiting for the author's verdict). Also published: light shafts at dawn and dusk (accepted by the author). Also published and accepted by the author on 20 December: terrain brush, island sizes, grass replacement. GUI and UI work, the last part of M3: the new look after the author's mock-up is published; translations into five languages are published (D20). The start screen is built (D22). A performance pass is under way (22 December): grass no longer piles up, FXAA replaced 4x MSAA (D23). The developer panel is rebuilt with Tweakpane (measurements with history and GPU time on top, tuning in tabs). The triangle budget now depends on the island size (D24: 3.4, 5.6 and 10 M). Per-instance culling with InstancedMesh2 was tried and removed: slower on the author's GPU in every view (D25). Fixed on the way: adaptive quality's last steps had brought 4x MSAA back (D23). Grass and flowers now have half their triangles (D26): the same garden holds 60 fps. The cliff and the colours follow the Sky Realms pack, both tuned by the author; trees and flowers store a swatch instead of a colour (D27, save format 3). The living island has begun (D28): fireflies are no longer painted, the island grows them in groves and over water; mist hangs over water on calm spring and autumn mornings; flowers lose petals to the spring wind; a rainbow stands in the spray of a waterfall in sun after rain (tuned by the author). More to paint with (D29, 24 December, waiting for the author's verdict): five kinds of grass (lawn, grass with ears and reeds are new), mushrooms that come up by themselves in autumn and eight colours each for trees and flowers. Sky and light (D31 to D34, 25 December): the renderer stays WebGL after a WebGPU trial; by day the sky is computed from scattering; the light stands where the player puts it with the light ball, also under the island, and the hour is the mood only; the island casts its own shadow; placed lights no longer reach the rock under it. Water, first step (D35, 25 December, waiting for the author's verdict): water has real depth; the Water brush digs while it is held; colour and clearness follow the depth. Next in water: foam and rings at things that stand in it, waves with the wind, shadows on water, sandier banks, reeds and path stones in the shallows, wind on waterfalls; then accessibility, then an album of discoveries. |
 | M4 to M7 | Planned. |
 
 Left in M3: GUI and UI work (hand-drawn icons, own look, see D15), which the author put last.
@@ -81,15 +81,15 @@ over water, on calm summer evenings (5.4).
 
 | Tool | Controls | Behaviour |
 | --- | --- | --- |
-| Grass | Brush, Length, Density, Kind | Five kinds (D29): meadow, wispy, lawn (the short meadow clump kept low and close), grass with ears, reeds with cattails. Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Low meadow grass (Length up to 50 percent) stands closer and gets 2.5 times the clumps per dab (`GRASS_TUNING.shortFill`, 23 December): its clump has few, narrow blades and half the triangles of the tall one, so at the same number it stood in tufts with bare ground between (the author); a stroke of it now costs about as many triangles as a stroke of tall grass. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
+| Grass | Brush, Length, Density, Kind | Four kinds (D29): meadow, wispy, lawn (the short meadow clump kept low and close), grass with ears. Reeds moved to the Water brush (D35). Scatters grass clumps; Density sets how close they stand. Clumps keep a least distance (`GRASS_TUNING.spacing`, 0.15 at full Density), so painting over grass again only fills gaps and never piles clumps up: before 22 December every stroke covered each spot about four times and a second pass doubled the triangles. Low meadow grass (Length up to 50 percent) stands closer and gets 2.5 times the clumps per dab (`GRASS_TUNING.shortFill`, 23 December): its clump has few, narrow blades and half the triangles of the tall one, so at the same number it stood in tufts with bare ground between (the author); a stroke of it now costs about as many triangles as a stroke of tall grass. Skips water. Sways strongly in the wind. Grass under 60 percent of the height being painted is removed from under the brush (the author's idea): it would be hidden anyway, and a clump costs 155 to 622 triangles. Undo brings it back. |
 | Flowers | Brush, Flower size, Colour | Scatters single flowers and small groups in one of eight colours. |
 | Bushes & plants | Size, Kind | One plant per step: bush, flowering bush, fern, clover, leafy plant. Mushrooms are not painted (D28): they come up around tree trunks in autumn (5.4). |
 | Trees | Size, Kind, Leaves, Fullness | One tree per click. Four kinds, eight leaf colours, crown density from sparse to full. |
 | Rocks | Size | Drops boulders along the stroke. **A closed loop fills with water and becomes a pond.** |
 | Path | Width, Kind | Dirt path painted into the ground, or round / square stepping stones. Clears grass. |
-| Water | Width | Paints water directly; use it to widen or reshape a pond. |
-| Terrain | Brush, Strength, Mode | Raises gentle hills, digs hollows or smooths them out. Everything planted follows the ground. Water stays level: the ground under and around it is pressed flat. |
-| Eraser | Brush | Removes everything under the cursor, including water, paths and glow lights. |
+| Water | Width, Kind | Kind: water, reeds, water lilies, duckweed (D35). Water: paints water directly, to widen or reshape a pond, and digs: every dab deepens the bed a little, and so does holding the brush still, down to 1 unit. Reeds: on land and in the shallows (up to `WATER.reeds`, 0.45 deep), standing on the bed. Water lilies (pads; every other one with a white or yellow blossom, in spring and summer) and duckweed: on the water only, floating. |
+| Terrain | Brush, Strength, Mode | Raises gentle hills, digs hollows or smooths them out. Everything planted follows the ground. Water stays level; the ground under it is its bed (D35) and dry ground beside it is held at the water's level. |
+| Eraser | Brush | Removes everything under the cursor, including water (its bed fills up again, D35), paths and glow lights. Hills and dry hollows stay. |
 | Undo | none | Reverts the last stroke. |
 | Glow light | Size, Brightness, Colour | Places a glowing orb with a real point light (up to 6; the oldest is recycled). |
 | Wind | Strength, Direction | Drives plant sway, falling particles and the wind ambience. |
@@ -109,8 +109,8 @@ the soil and grey at the tips. Its shape and colours are the `CLIFF` values of `
 The top starts flat and the Terrain brush shapes it into gentle hills and hollows (decision D17):
 one height value per cell of a 128 x 128 grid (`island.terrain.heights`, 17 cm cells), at most 1.5 units up and
 1 unit down. The rim always stays at zero, so the cliff, the rim boulders, the grass fringe and the
-waterfalls are untouched, and water is a flat sheet at zero: the ground under it and a little around
-it is pressed down to that level. No slope is steeper than 0.6 (about 31 degrees): a raised peak
+waterfalls are untouched, and water is a flat sheet at zero over a bed (D35): the ground under it lies
+0.3 to 1 unit lower, and dry ground right beside it is held at zero. No slope is steeper than 0.6 (about 31 degrees): a raised peak
 lifts the ground around it and a dug hole deepens it, like piling or scooping sand, and water poured
 into a hill ends up in a bowl with gentle banks, not in a well. The ground is a polar grid (160 x 56)
 whose vertices are lifted on the CPU; the snow sheet uses the same grid and reads the same heights
@@ -284,7 +284,7 @@ Add a row here whenever a feature is modelled on someone else's work.
 | Assets | `.glb` per model + shared `.webp` textures in `assets/models` |
 | State | `environment` (atmosphere, audio), `brushSettings` (per tool) and `editing` (tool in hand), plain objects in `core/state.js` |
 | Types | JavaScript checked by the TypeScript compiler through `jsconfig.json` (`checkJs`, strict mode); the shared shapes (garden item, model definition, tool, brush, settings, save) are declared in `src/types.d.ts` and referenced from JSDoc. `npx tsc -p jsconfig.json` must print nothing. TypeScript itself is planned for the near future (decided by the author on 20 December), so code is written to type cleanly: named exports, declared fields, no properties added on the fly |
-| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, grass not piling up when painted over, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted, switching languages (Polish, the French percent, the choice surviving a reload), the start screen (opened from the main menu button, a language chosen there, half resolution behind it, Escape back to the garden; a first visit with the starter garden behind it, no Continue and Escape doing nothing, the way in through New island; an empty island shown as it is) |
+| Tests | `tools/smoke_test.mjs` (Playwright): paint, undo, grass not piling up when painted over, pond, waterfall, snow track, living weather, thunderstorm, terrain, flowers in winter, glow preview, erase, orbit by dragging the sky, light shafts, reload, new island in another size, the bed under water and the Water brush digging it deeper while held, the eraser filling it, the Water brush's reeds in the shallows and its lilies and duckweed on the water only, tall grass replacing short, the tool panel showing the brush settings, a save in the old format loading converted, switching languages (Polish, the French percent, the choice surviving a reload), the start screen (opened from the main menu button, a language chosen there, half resolution behind it, Escape back to the garden; a first visit with the starter garden behind it, no Continue and Escape doing nothing, the way in through New island; an empty island shown as it is) |
 
 ### Performance budget (target: 60 fps, 1080p, integrated GPU)
 
@@ -1235,6 +1235,15 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 
   Scattering costs 0.1 to 0.15 ms more than the gradient; the WebGPU backend was not faster (the camera
   stood at different distances and the two timers measure differently: a hint, not a proof).
+- **Where the trial is kept:** branch `trial/webgpu-sky` on GitHub (commit badb75c, on top of `v0.3.12`),
+  never merged and never tagged. It adds `trial-sky.html` and, under `vendor/three`, the WebGPU build
+  of 0.188.0 (`three.webgpu.js`, `three.nodes.js`, `three.tsl.js`) with `examples/jsm/objects/SkyMesh.js`;
+  the game imports none of them. To measure again: `git switch trial/webgpu-sky`, serve the folder as
+  for the game, open `trial-sky.html`, press "Measure all three skies" (three rounds, about 40 s; the
+  report goes to the clipboard), then follow the link in its panel to repeat on the WebGL 2 backend.
+  A fair next trial would port one whole effect with its `onBeforeCompile` patch (grass wind, say), not
+  a sky: the sky was too cheap on both backends to tell them apart. After a three.js update, copy the
+  same four files from the new npm package first.
 - **Chosen by the author:** stay on `WebGLRenderer` and GLSL (water comes next and is built there), and
   bring the scattering sky into the game.
   - Pros: nothing is rewritten, every tuned value stays, work on water starts at once.
@@ -1323,6 +1332,70 @@ Each entry: what was chosen, why, what it costs, and what it means long term.
 - **Not checked:** GPU time with the ground and the cliff in the shadow map (measure on the author's
   machine); shadow stripes on steep ground under a level light. The scattering sky glows around the
   hour's sun, the disc stands at the light: with the two far apart the sky shows both.
+
+### D35: Water has depth: the bed is the terrain, the Water brush digs while held
+
+- **Asked by the author** (24 and 25 December): water like his four reference pictures: depth read from
+  colour, the bed visible in the shallows, livelier colours; the longer the Water brush is held, the
+  deeper. His answers: the ground really drops under water (this changes D17); at most 1 unit deep; ponds
+  first, flow with a direction later; ponds of old saves get a shallow depth.
+- **Built (first step):** no depth channel: the depth is the terrain grid. Under water the ground lies
+  at least `WATER.shallow` (0.3) and at most 1 unit (`MAX_HOLLOW_DEPTH`) below the surface; the slope
+  limit of D17 shapes the banks, so narrow water stays shallow; the rim still stays at zero, so a
+  waterfall's lip is shallow. Dry ground beside water is held at zero, as before. `Terrain.settle()`
+  enforces it and `levelWater()` (`world/world.js`) calls it whenever the water mask changes: brush,
+  rock-loop pond, loading. A brush can have `hold` (`editing/strokes.js` calls it ten times a second while
+  the button is down): the Water brush lowers the bed by `WATER.dig` per dab and per turn. The water
+  shader reads the terrain's height texture: colour from `shallowColour` to `deepColour`, and the bed
+  shows through the shallows (`clear`, `deepAt`); the bed itself is pale sand. `mirror` replaces the fixed
+  28 percent of sky colour, which greyed the water. Whatever stands in water stands on the bed; glow
+  lights, fireflies, the brush cursor and picking use the water surface (`Terrain.surface()`).
+  `WATER_TUNING`, section "Water: depth and colour" in the Island tab. Smoke test case.
+- **Old saves:** no new save format. A save already holds the terrain; when its water mask has loaded,
+  the same rule gives every pond its shallow bed. Chosen over a conversion in `saveMigration.js`: that
+  file works on plain data and the mask is a picture that decodes later. Pros: one rule for new and old
+  water, the starter garden included. Cons: a save written now and opened by an older build shows hollows
+  the old code did not expect under water.
+- **Pros:** one source of truth for depth; undo, autosave, snowdrifts, mist, waterfalls and fireflies
+  keep reading "is water" from the mask unchanged; no cost per frame beyond one texture read in the
+  water shader. **Cons:** depth is limited by the 17 cm terrain grid and the slope limit, so a pond
+  1 unit deep needs about 1.7 units of bank on every side; every water dab now re-limits the whole grid (a few
+  milliseconds), also on a flat island.
+- **Erasing water fills its bed** (the author, 25 December, from a screenshot: a dry pit below the water
+  level, with water left around it, read as a hole in the water). Where the water mask loses water, the
+  terrain raises the bed by the same share (`updateHeightLimits()`), so the eraser needs no rule of its own;
+  hills and dry hollows made with the Terrain brush stay. Dry hollows are the Terrain brush's job alone;
+  right beside water (about 0.25 units) dry ground is held at the water's level for the same reason.
+- **Water plants are painted with the Water brush** (the author, 25 December: reeds could not be painted
+  in water; water lilies with and without flowers and duckweed were missing; he chose painting over
+  the island growing them, and one place for all three: the Water panel). The Water tool has a Kind
+  control: water, reeds, water lilies, duckweed.
+  - Reeds left the Grass brush's Kind tiles (a saved choice of them falls back to meadow; reeds already
+    planted stay). They grow on land and in water up to `WATER.reeds` deep (`canWade()` in
+    `brushes/placement.js`), at a fixed length and density.
+  - Water lilies and duckweed are our own models (`tools/build_own_models.py`: `Water_LilyPad`,
+    the blossoms `Water_Lily_White` and `Water_Lily_Yellow`, 24 to 33 triangles; `Water_Duckweed`, 44), coloured by vertex
+    colours, in a new model category `floating`: such an item lies on the water (`seatHeight()` in
+    `world/world.js`), not on the bed, and only the eraser removes it. Half of the lilies carry a blossom: an
+    item of its own on the same spot (a model with `blooms`), so it follows the flowers' calendar: there from
+    spring, gone as autumn sets in (the author), while the pads stay.
+  - Pros: no new tool, mask or save format; the eraser and undo work as for any item. Cons: reeds have
+    no Length or Density of their own any more; the colours of lilies and duckweed are baked into the
+    files (no picker); they do not drift; leaves
+    stay where they are if the water under them is erased from beyond the eraser's reach (undo aside).
+  - Painting water still clears soft plants, reeds too, so reeds are painted after the water; digging
+    deeper by holding the brush leaves them standing, deeper in the water. Floating leaves stay.
+  - In winter the floating leaves are frozen into the ice and washed out (the author, in two steps):
+    lily pads towards a pale sage grey, duckweed towards white, and only 40 percent of the duckweed is
+    left; almost no snow lies on them. `frozen` (the winter colour) and `thins` in `MODELS`, `BG_FLOATING`
+    and `BG_THIN` in `foliageMaterial.js`, eased with `uIce`.
+  - Where duckweed may lie is the player's choice; a rule (still water only) can come with flow.
+- **Long term:** flow needs its own field; foam, rings and waves can all read the same depth. Lakes
+  at other levels than zero would need a level per pond (D17).
+- **Not judged yet:** every number and both colours are first guesses. Not built yet from his list:
+  foam and rings at rocks, waves with the wind and under the cursor, shadows on water, sandier banks,
+  path stones in the shallows, wind on waterfalls. Not checked: winter ice over deep water,
+  GPU time, the feel of digging.
 
 ### Open decisions for the developer
 

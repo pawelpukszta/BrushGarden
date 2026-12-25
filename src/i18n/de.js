@@ -16,6 +16,7 @@ export const DE = {
     language: 'Sprache', takePhoto: 'Foto aufnehmen', newIsland: 'Neue Insel',
   },
   choices: {
+    openWater: 'Wasser', waterLilies: 'Seerosen', duckweed: 'Wasserlinsen',
     meadow: 'Wiese', wispy: 'Zart', lawn: 'Rasen', ears: 'Ähren', reeds: 'Schilf', bush: 'Busch', floweringBush: 'Blühender Busch', fern: 'Farn', clover: 'Klee',
     leafyPlant: 'Blattpflanze', leafyTree: 'Laubbaum', pine: 'Kiefer', twistedTree: 'Knorriger Baum',
     bareTree: 'Kahler Baum', dirt: 'Erde', roundStones: 'Runde Steine', squareStones: 'Eckige Steine', raise: 'Anheben',

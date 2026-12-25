@@ -106,7 +106,7 @@ export class PlacedLights {
   sync() {
     let index = 0;
     for (const firefly of this.fireflies) {
-      this.spritePositions.setXYZ(index, firefly.x, firefly.y + this.island.terrain.height(firefly.x, firefly.z), firefly.z);
+      this.spritePositions.setXYZ(index, firefly.x, firefly.y + this.island.terrain.surface(firefly.x, firefly.z), firefly.z);
       this.spriteData.setXYZW(index++, firefly.size, firefly.brightness, (Math.abs(firefly.x * 3.7 + firefly.z * 9.1) % 1), 0);
     }
     // The preview borrows a free pooled light, or the oldest one: the one a click would recycle anyway.
@@ -136,7 +136,7 @@ export class PlacedLights {
       if (!settled && state.fade === 0) state.shown = state.assigned;
       const glow = state.shown === state.assigned && state.assigned; // read every frame: the preview follows the cursor and the sliders
       if (glow) {
-        light.position.set(glow.x, ORB_HEIGHT + this.island.terrain.height(glow.x, glow.z), glow.z);
+        light.position.set(glow.x, ORB_HEIGHT + this.island.terrain.surface(glow.x, glow.z), glow.z);
         light.color.set(glow.colour);
         light.distance = 3 + glow.size * 3.5;
         state.brightness = glow.brightness;

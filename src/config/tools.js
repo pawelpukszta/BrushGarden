@@ -45,8 +45,7 @@ export const TOOLBAR_GROUPS = [
 export const TOOLS = [
   { id: 'grass', buttonColour: '#8bbf3f', radius: (settings) => settings.size, controls: [
     slider('size', 'brush', 0.3, 2.2, 0.9), slider('length', 'length', 0, 1, 0.4), slider('density', 'density', 0.25, 1.75, 1),
-    dots('kind', 'kind', [option('#8bbf3f', 'meadow'), option('#4f9a6a', 'wispy'), option('#a4cf3c', 'lawn'), option('#e6c45c', 'ears'),
-      option('#6b4226', 'reeds')])] },
+    dots('kind', 'kind', [option('#8bbf3f', 'meadow'), option('#4f9a6a', 'wispy'), option('#a4cf3c', 'lawn'), option('#e6c45c', 'ears')])] }, // reeds are a water plant: the Water brush paints them
   { id: 'flower', buttonColour: '#d9c7f2', radius: (settings) => settings.size, controls: [
     slider('size', 'brush', 0.2, 1.6, 0.6), slider('flowerSize', 'flowerSize', 0.5, 1.6, 1),
     dots('colour', 'colour', swatches(FLOWER_COLOURS))] },
@@ -65,7 +64,8 @@ export const TOOLS = [
   { id: 'path', buttonColour: '#7fae3f', radius: (settings) => settings.size, controls: [
     slider('size', 'width', 0.3, 1.4, 0.6),
     dots('kind', 'kind', [option('#c98f5a', 'dirt'), option('#b0a8a0', 'roundStones'), option('#8f8a9a', 'squareStones')])] },
-  { id: 'water', buttonColour: '#8fd0e6', radius: (settings) => settings.size, controls: [slider('size', 'width', 0.3, 1.6, 0.8)] },
+  { id: 'water', buttonColour: '#8fd0e6', radius: (settings) => settings.size, controls: [slider('size', 'width', 0.3, 1.6, 0.8),
+    dots('kind', 'kind', [option('#8fd0e6', 'openWater'), option('#6b4226', 'reeds'), option('#f4efe4', 'waterLilies'), option('#8fd04a', 'duckweed')])] },
   { id: 'terrain', buttonColour: '#c9b07a', radius: (settings) => settings.size, controls: [
     slider('size', 'brush', 0.8, 3.5, 1.8), slider('strength', 'brushStrength', 0.1, 1, 0.5),
     dots('mode', 'mode', [option('#9fd06a', 'raise'), option('#8a6a4a', 'lower'), option('#cfc4f2', 'smooth')])] },

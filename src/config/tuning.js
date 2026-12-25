@@ -151,6 +151,19 @@ export const MUSHROOM_TUNING = {
 };
 export const MUSHROOM = defaultsOf(MUSHROOM_TUNING);
 
+// Water (world/island/terrain.js for the bed, world/island/island.js for the look). First guesses of 25 December.
+export const WATER_TUNING = {
+  shallow: [0.3, 0, 1, 'Depth every piece of water has at least, away from its banks (world units). Ponds of old saves get this depth.'],
+  dig: [0.03, 0, 0.2, 'Depth the Water brush adds per dab, and ten times a second while it is held still (world units). The deepest water is 1.'],
+  reeds: [0.45, 0, 1, 'Deepest water reeds can be painted in (world units). They stand on the bed, so deeper water hides more of them.'],
+  clear: [0.45, 0, 1, 'How much of the bed shows through the shallowest water. 0 = water hides its bed everywhere.'],
+  deepAt: [0.8, 0.1, 1, 'Depth at which the water has its deep colour and hides the bed (world units).'],
+  mirror: [0.12, 0, 0.6, 'How much of the sky colour the water takes on. More = calmer and greyer, less = livelier.'],
+  shallowColour: [0x2fe6cf, 0, 0, 'Colour of shallow water.'],
+  deepColour: [0x1272c4, 0, 0, 'Colour of deep water.'],
+};
+export const WATER = defaultsOf(WATER_TUNING);
+
 // Mist over water (world/effects/pondMist.js): hangs over ponds on calm spring and autumn mornings.
 export const MIST_TUNING = {
   from: [4.5, 0, 12, 'Hour of the morning at which the mist forms.'],

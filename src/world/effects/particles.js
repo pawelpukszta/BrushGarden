@@ -230,6 +230,6 @@ export class Particles {
     const insects = this.insectMaterial.uniforms;
     insects.uDay.value = 1 - sky.night;
     insects.uGlowCount.value = lights.glows.length;
-    lights.glows.forEach((glow, i) => insects.uGlows.value[i].set(glow.x, 0.55 + lights.island.terrain.height(glow.x, glow.z), glow.z));
+    lights.glows.forEach((glow, i) => insects.uGlows.value[i].set(glow.x, 0.55 + lights.island.terrain.surface(glow.x, glow.z), glow.z));
   }
 }

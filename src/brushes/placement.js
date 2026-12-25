@@ -1,8 +1,9 @@
-// What the brushes share: placing an item, scattering, clearing, and keeping the ground level under water.
+// What the brushes share: placing an item, scattering and clearing.
 import { TRIANGLE_BUDGET } from '../config/island.js';
+import { WATER } from '../config/tuning.js';
 import { MODELS } from '../config/models.js';
 import { randomBetween } from '../core/random.js';
-import { world, settleOnTerrain } from '../world/world.js';
+import { world, seatHeight } from '../world/world.js';
 import { itemColour } from '../world/garden/instancePool.js';
 import { inside } from '../world/island/outline.js';
 import { history } from '../editing/undo.js';
@@ -30,7 +31,7 @@ const PLANTING_BURSTS = {
 export function place(model, x, z, scale = 1, extra) {
   const { garden, island, particles } = world;
   if (garden.triangles > TRIANGLE_BUDGET) return showToast(text().messages.gardenFull);
-  const item = garden.add({ model, x, z, y: island.terrain.height(x, z), rotation: randomBetween(0, 6.283), scale, scaleY: scale, ...extra });
+  const item = garden.add({ model, x, z, y: seatHeight(model, x, z), rotation: randomBetween(0, 6.283), scale, scaleY: scale, ...extra });
   if (!history.current) return; // starter garden / restore: no undo record, no sparkle
   history.current.added.push(item);
   const burst = PLANTING_BURSTS[MODELS[model].category];
@@ -39,16 +40,19 @@ export function place(model, x, z, scale = 1, extra) {
 
 /** Plants grow on land, a little way in from the rim. @param {number} x @param {number} z */
 export const canGrow = (x, z) => inside(x, z, 0.25) && world.island.water.sample(x, z) < 0.4;
+/** Reeds also stand in the shallows. @param {number} x @param {number} z */
+export const canWade = (x, z) => inside(x, z, 0.25) && (world.island.water.sample(x, z) < 0.4 || world.island.terrain.height(x, z) >= -WATER.reeds);
 
 /**
  * Call plant(x, z) at `count` random spots within `radius` of `centre`, wherever something can grow.
  * @param {import('../types').GroundPoint} centre @param {number} radius @param {number} count @param {(x: number, z: number) => void} plant
+ * @param {(x: number, z: number) => boolean} [grows] where it can grow: on land unless told otherwise
  */
-export function scatter(centre, radius, count, plant) {
+export function scatter(centre, radius, count, plant, grows = canGrow) {
   for (let i = 0; i < count; i++) {
     const angle = randomBetween(0, 6.283), distance = radius * Math.sqrt(Math.random());
     const x = centre.x + Math.cos(angle) * distance, z = centre.z + Math.sin(angle) * distance;
-    if (canGrow(x, z)) plant(x, z);
+    if (grows(x, z)) plant(x, z);
   }
 }
 
@@ -61,11 +65,4 @@ export function remove(item) {
 /** Remove the items within `radius` of (x, z). @param {number} x @param {number} z @param {number} radius @param {import('../types').ModelCategory[]} [categories] limits it to these model categories */
 export function removeNear(x, z, radius, categories) {
   for (const item of world.garden.query(x, z, radius, categories && ((category) => categories.includes(category)))) remove(item);
-}
-
-/** Water was painted: on a hilly island the ground under it drops to the water level, with gentle banks around. */
-export function levelWater() {
-  if (!world.island.terrain.hilly) return;
-  world.island.terrain.settle();
-  settleOnTerrain();
 }

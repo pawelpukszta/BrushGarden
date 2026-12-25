@@ -20,6 +20,7 @@ export const EN = {
   },
   /** The names of the tiles: kinds, modes, seasons, weathers. */
   choices: {
+    openWater: 'Water', waterLilies: 'Water lilies', duckweed: 'Duckweed',
     meadow: 'Meadow', wispy: 'Wispy', lawn: 'Lawn', ears: 'Ears', reeds: 'Reeds', bush: 'Bush', floweringBush: 'Flowering bush', fern: 'Fern', clover: 'Clover',
     leafyPlant: 'Leafy plant', leafyTree: 'Leafy tree', pine: 'Pine', twistedTree: 'Twisted tree',
     bareTree: 'Bare tree', dirt: 'Dirt', roundStones: 'Round stones', squareStones: 'Square stones', raise: 'Raise',
