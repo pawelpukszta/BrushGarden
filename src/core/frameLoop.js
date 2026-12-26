@@ -57,6 +57,7 @@ export function frame(now) {
   waterfalls.update();
   snowdrifts.update();
   world.pondMist.update(dt, sky);
+  world.waterContact.update();
   world.windPetals.update(dt, sky);
   world.rainbow.update(dt, sky);
   world.wildMushrooms.update(dt);

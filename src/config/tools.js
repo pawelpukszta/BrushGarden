@@ -65,6 +65,7 @@ export const TOOLS = [
     slider('size', 'width', 0.3, 1.4, 0.6),
     dots('kind', 'kind', [option('#c98f5a', 'dirt'), option('#b0a8a0', 'roundStones'), option('#8f8a9a', 'squareStones')])] },
   { id: 'water', buttonColour: '#8fd0e6', radius: (settings) => settings.size, controls: [slider('size', 'width', 0.3, 1.6, 0.8),
+    slider('density', 'density', 0.25, 1.75, 1, undefined, (settings) => settings.kind !== 0), slider('length', 'length', 0, 1, 0.7, undefined, (settings) => settings.kind === 1),
     dots('kind', 'kind', [option('#8fd0e6', 'openWater'), option('#6b4226', 'reeds'), option('#f4efe4', 'waterLilies'), option('#8fd04a', 'duckweed')])] },
   { id: 'terrain', buttonColour: '#c9b07a', radius: (settings) => settings.size, controls: [
     slider('size', 'brush', 0.8, 3.5, 1.8), slider('strength', 'brushStrength', 0.1, 1, 0.5),

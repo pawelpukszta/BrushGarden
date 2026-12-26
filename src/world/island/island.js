@@ -59,10 +59,11 @@ export class Island {
       transparent: true, depthWrite: false,
       uniforms: { ...maskUniforms, ...mistUniforms, uTime: sharedUniforms.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
         uHeight: { value: this.terrain.heightMap }, uShallow: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uDepthLook: { value: new THREE.Vector3() }, // uDepthLook: clear, deepAt, mirror
-        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: sharedUniforms.uIce },
+        uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: sharedUniforms.uIce,
+        uStand: { value: null }, uContact: { value: new THREE.Vector4() }, uFoamEdge: { value: 0.9 } }, // what stands in the water, and its foam, rings, speed, count: effects/waterContact.js
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uWater, uHeight; uniform float uTime, uRain, uIce; uniform vec3 uLight, uSky, uShallow, uDeep; uniform vec3 uDepthLook; varying vec2 vXZ;${NOISE}${MIST}
+        uniform sampler2D uWater, uHeight, uStand; uniform vec4 uContact; uniform float uFoamEdge, uTime, uRain, uIce; uniform vec3 uLight, uSky, uShallow, uDeep; uniform vec3 uDepthLook; varying vec2 vXZ;${NOISE}${MIST}
         float rings(vec2 p) { // raindrop circles: one expanding ring per grid cell
           vec2 cell = floor(p), f = fract(p) - 0.5 + (vec2(bgHash(cell + 3.1), bgHash(cell + 7.7)) - 0.5) * 0.5;
           float ph = fract(uTime * 0.9 + bgHash(cell));
@@ -81,7 +82,13 @@ export class Island {
           vec3 c = mix(uShallow, uDeep, deep) * (0.85 + 0.3 * n);
           c += rip * 0.16;
           c = mix(c, vec3(0.8, 0.95, 0.92), smoothstep(0.6, 0.5, m) * 0.55); // shore foam
+          // what stands in the water: broken foam hugging it, and rings that travel away and fade (stand: 1 at the thing, 0 out of its reach)
+          float stand = texture2D(uStand, muv).r;
+          float foam = smoothstep(uFoamEdge, mix(uFoamEdge, 1.0, 0.35), stand + (bgNoise(vXZ * 9.0 + uTime * 0.3) - 0.5) * (1.0 - uFoamEdge)) * uContact.x * (1.0 - uIce);
+          float ripple = smoothstep(0.7, 1.0, sin(stand * uContact.w * 6.283 + uTime * uContact.z)) * smoothstep(0.02, 0.25, stand) * stand * uContact.y * (1.0 - uIce);
+          c = mix(c, vec3(0.92, 0.98, 0.96), min(ripple, 1.0));
           c = mix(c * uLight, uSky, uDepthLook.z); // the pond mirrors a little of the sky
+          c = mix(c, min(uLight * 1.5, vec3(0.97)), foam); // foam is white: it takes the light, not the water's or the sky's colour
           c += (rings(vXZ * 1.6) + rings(vXZ * 2.3 + 5.0)) * uRain * 0.3;
           // winter: a still sheet of ice with frosted patches, thin dark cracks and snow blown in from the shore
           float frost = bgNoise(vXZ * 1.3) * 0.6 + bgNoise(vXZ * 5.0) * 0.4;
@@ -90,7 +97,7 @@ export class Island {
           ice = mix(ice, vec3(0.36, 0.56, 0.74), crack);
           ice = mix(ice, vec3(0.92, 0.95, 1.0), smoothstep(0.66, 0.5, m));
           c = mix(c, mix(ice * uLight, uSky, 0.3), uIce);
-          gl_FragColor = vec4(bgMist(c, vec3(vXZ.x, 0.0, vXZ.y)), smoothstep(${WATER_EDGE}, 0.54, m) * mix(mix(1.0 - uDepthLook.x, 0.95, deep), 0.98, uIce));
+          gl_FragColor = vec4(bgMist(c, vec3(vXZ.x, 0.0, vXZ.y)), smoothstep(${WATER_EDGE}, 0.54, m) * mix(max(mix(1.0 - uDepthLook.x, 0.95, deep), max(foam, ripple)), 0.98, uIce));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

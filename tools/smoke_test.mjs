@@ -322,6 +322,23 @@ const inWater = (brush, kind) => page.evaluate(([brush, kind]) => {
 }, [brush, kind]);
 assert.deepEqual([await inWater('grass', 0), await inWater('water', 1), await inWater('water', 2), await inWater('water', 3)],
   [[false, true, true], [true, true, true], [true, false, false], [true, false, false]], 'reeds wade and grow on land, meadow grass stays on land, lilies and duckweed float on water only');
+// a rock standing in the water gets foam and rings: the contact map is bright at it; a rock on dry land leaves no mark;
+// the Water brush's Density thins its plants
+const contact = await page.evaluate(() => {
+  const g = brushGarden, { water } = g.island, map = g.waterContact.map, spot = water.paintedSquares(0.2)[0];
+  const at = (x, z) => map.context.getImageData(Math.round(map.toPixel(x)), Math.round(map.toPixel(z)), 1, 1).data[0];
+  const before = new Set(g.garden.all());
+  g.brushes.rock.step({ x: spot.x, y: 0, z: spot.z }, { size: 0.5 });
+  g.brushes.rock.step({ x: -4, y: 0, z: -4 }, { size: 0.5 });
+  g.waterContact.draw();
+  const rocks = g.garden.all().filter((item) => !before.has(item)), marks = [at(spot.x + 0.1, spot.z), at(-4, -4)];
+  const count = (density) => { const had = g.garden.all().length; for (let i = 0; i < 6; i++) g.brushes.water.step({ x: spot.x, y: 0, z: spot.z }, { size: 0.6, kind: 3, density, length: 0.7 }); const planted = g.garden.all().slice(had); planted.forEach((item) => g.garden.remove(item)); return planted.length; };
+  const counts = [count(1.75), count(0.25)];
+  rocks.forEach((item) => g.garden.remove(item));
+  return { marks, counts, bound: g.island.waterMaterial.uniforms.uStand.value === map.texture };
+});
+assert.ok(contact.bound && contact.marks[0] > 150 && contact.marks[1] === 0, 'what stands in water is in the contact map, what stands on land is not');
+assert.ok(contact.counts[0] > contact.counts[1] && contact.counts[1] > 0, 'the Density of the Water brush sets how close its plants lie');
 // erasing water fills its bed again: no dry pit is left where the water was
 await tool('Eraser');
 await page.mouse.click(cx + 160, cy - 30);

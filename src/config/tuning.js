@@ -164,6 +164,19 @@ export const WATER_TUNING = {
 };
 export const WATER = defaultsOf(WATER_TUNING);
 
+// Foam and rings where things stand in water (world/effects/waterContact.js, drawn by the water shader in island.js).
+// All six are the author's values of 26 December, set after the foam was made whiter and narrower at his
+// remark (it must hug the thing instead of covering the water around it).
+export const CONTACT_TUNING = {
+  foam: [0.51, 0, 1, 'Strength of the foam around rocks, stones and trunks that stand in water. 0 = none. Reeds get rings only.'],
+  width: [0.09, 0.01, 0.4, 'Width of that band of foam (world units).'],
+  rings: [0.59, 0, 1, 'Strength of the rings that travel away from them. 0 = none.'],
+  reach: [0.68, 0.1, 1.5, 'How far from a thing its rings reach (world units).'],
+  count: [5.5, 1, 8, 'Rings on the way at the same time.'],
+  speed: [0.65, 0, 4, 'How fast the rings travel.'],
+};
+export const CONTACT = defaultsOf(CONTACT_TUNING);
+
 // Mist over water (world/effects/pondMist.js): hangs over ponds on calm spring and autumn mornings.
 export const MIST_TUNING = {
   from: [4.5, 0, 12, 'Hour of the morning at which the mist forms.'],
