@@ -313,7 +313,7 @@ assert.ok(dug.deepest > pond.deepest + 0.05 && dug.deepest <= 1 && dug.slope <= 
 const inWater = (brush, kind) => page.evaluate(([brush, kind]) => {
   const g = brushGarden, before = new Set(g.garden.all());
   const spot = g.island.water.paintedSquares(0.2).find((square) => { const depth = -g.island.terrain.height(square.x, square.z); return depth > 0.1 && depth < 0.3; });
-  for (let i = 0; i < 12; i++) g.brushes[brush].step({ x: spot.x, y: 0, z: spot.z }, { size: 0.3, length: 0.8, density: 1, kind }); // a small dab is one or two tries
+  for (let i = 0; i < 40; i++) g.brushes[brush].step({ x: spot.x, y: 0, z: spot.z }, { size: 0.4, length: 0.8, density: 1, kind }); // a small dab is one or two tries at random spots: enough of them that one lands well
   g.brushes[brush].step({ x: -4, y: 0, z: -4 }, { size: 0.5, length: 0.8, density: 1, kind });
   const planted = g.garden.all().filter((item) => !before.has(item) && g.island.water.sample(item.x, item.z) > 0.5);
   const all = g.garden.all().filter((item) => !before.has(item)), onLand = all.some((item) => g.island.water.sample(item.x, item.z) < 0.4);
@@ -322,6 +322,12 @@ const inWater = (brush, kind) => page.evaluate(([brush, kind]) => {
 }, [brush, kind]);
 assert.deepEqual([await inWater('grass', 0), await inWater('water', 1), await inWater('water', 2), await inWater('water', 3)],
   [[false, true, true], [true, true, true], [true, false, false], [true, false, false]], 'reeds wade and grow on land, meadow grass stays on land, lilies and duckweed float on water only');
+// waves: the water shader compiled with its wind and cursor parts and reads the wind's and the pointer trail's own values
+const waves = await page.evaluate(() => {
+  const g = brushGarden, uniforms = g.island.waterMaterial.uniforms, program = g.renderer.properties.get(g.island.waterMaterial).currentProgram;
+  return { compiled: !!program && program.diagnostics === undefined, look: uniforms.uWave.value.x > 0, field: uniforms.uField.value === g.pointerTrail.leanTexture, gusts: uniforms.uGustMap.value !== null };
+});
+assert.deepEqual(waves, { compiled: true, look: true, field: true, gusts: true }, 'the water shader draws waves from the wind and the pointer trail');
 // a rock standing in the water gets foam and rings: the contact map is bright at it; a rock on dry land leaves no mark;
 // the Water brush's Density thins its plants
 const contact = await page.evaluate(() => {

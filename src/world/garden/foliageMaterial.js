@@ -35,6 +35,8 @@ export const sharedUniforms = {
   // pointer trail (effects/pointerTrail.js): lean field texture; uBreeze = (jitter, strength, bend, flutter)
   uField: { value: /** @type {THREE.Texture | null} */ (null) },
   uBreeze: { value: new THREE.Vector4(0, 2, 1, 0.2) },
+  uDriftField: { value: /** @type {THREE.Texture | null} */ (null) }, // the pointer trail's slow field for what floats (effects/pointerTrail.js)
+  uFloatDrift: { value: 0.5 }, // how far floating leaves move aside under the cursor (WAVE.drift; island.js sets it)
   // tracks in snow (effects/pointerTrail.js): how deep each spot is pressed, and how strongly that shows
   uTrack: { value: /** @type {THREE.Texture | null} */ (null) },
   uTrackDepth: { value: 0.8 },
@@ -68,10 +70,10 @@ const VERT_HEAD = /* glsl */ `
 #define FIELD_SPAN ${(2 * MASK_HALF).toFixed(1)}
 uniform float uTime, uWind, uLeafDrop, uWindH, uFlex;
 uniform vec2 uWindDir, uGustPos;
-uniform sampler2D uField, uGustMap, uTrack;
+uniform sampler2D uField, uGustMap, uTrack, uDriftField;
 uniform vec4 uBreeze, uGust;
 uniform float uTrackDepth, uGrow;
-uniform vec2 uBloom; uniform float uIce;
+uniform vec2 uBloom; uniform float uIce, uFloatDrift;
 attribute vec4 aInst; // x: birth time, y: fullness, z: random seed, w: 1 = hangs under the island
 attribute vec3 aTint;
 #if defined(BG_GRADW) || defined(BG_GRAD)
@@ -84,6 +86,7 @@ varying vec3 vTint;
 varying float vGrad, vSeed, vTrack, vHead, vUnder;
 varying vec3 vMistPos;
 vec2 bgWind = vec2(0.0);
+vec2 bgDrift = vec2(0.0); // floating leaves moved aside by the cursor
 float bgHeight = 1.0;
 `;
 
@@ -95,6 +98,13 @@ float bgPop = 1.0 + 2.70158 * bgQ * bgQ * bgQ + 1.70158 * bgQ * bgQ;
 transformed *= bgPop;
 #ifdef BG_GRADW
   transformed.y *= uGrow; // grass and small plants are still short in spring
+#endif
+#ifdef BG_FLOATING
+  // floating leaves part under the sweeping cursor and float back as the pointer trail's slow field fades: the whole leaf
+  // moves along the pressed direction, turned by an angle of its own (taken from its spot, so a blossom stays on its pad)
+  vec2 bgPush = (texture2D(uDriftField, instanceMatrix[3].xz / FIELD_SPAN + 0.5).rg * 255.0 - 128.0) / 63.5;
+  float bgAside = (fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 2.4;
+  bgDrift = mat2(cos(bgAside), sin(bgAside), -sin(bgAside), cos(bgAside)) * bgPush * smoothstep(0.02, 0.3, length(bgPush)) * uFloatDrift * (1.0 - uIce);
 #endif
 #ifdef BG_THIN
   transformed *= 1.0 - uIce * step(BG_THIN, aInst.z); // in winter only this share of the items is left (duckweed)
@@ -161,7 +171,7 @@ vec4 mvPosition = instanceMatrix * vec4(transformed, 1.0);
 float bgH = max(transformed.y, 0.0) * length(instanceMatrix[1].xyz);
 float bgLen = length(bgWind);
 if (bgLen > bgH * 0.97) bgWind *= bgH * 0.97 / max(bgLen, 1e-5);
-mvPosition.xz += bgWind;
+mvPosition.xz += bgWind + bgDrift;
 mvPosition.y -= uBreeze.z * (bgH - sqrt(max(bgH * bgH - dot(bgWind, bgWind), 0.0)));
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
