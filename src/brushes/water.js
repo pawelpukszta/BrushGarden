@@ -24,12 +24,12 @@ const onWater = (x, z) => inside(x, z, 0.25) && world.island.water.sample(x, z) 
 export const waterBrush = {
   gap: (settings) => settings.size * 0.35, masks: ['water', 'height'],
   step(position, settings) {
-    if (settings.kind === REED_KIND) return grassBrush.step(position, { size: settings.size, length: 0.7, density: 1, kind: REEDS });
+    if (settings.kind === REED_KIND) return grassBrush.step(position, { size: settings.size, length: settings.length, density: settings.density, kind: REEDS });
     if (settings.kind !== OPEN_WATER) {
-      const { models, perUnit, spacing } = FLOATING[settings.kind];
+      const { models, perUnit } = FLOATING[settings.kind], spacing = FLOATING[settings.kind].spacing / Math.sqrt(settings.density);
       /** @type {{ x: number, z: number }[]} */
       const near = world.garden.query(position.x, position.z, settings.size + spacing, (category) => category === 'floating');
-      scatter(position, settings.size, Math.ceil(settings.size * settings.size * perUnit), (x, z) => {
+      scatter(position, settings.size, Math.ceil(settings.size * settings.size * perUnit * settings.density), (x, z) => {
         if (near.some((leaf) => (leaf.x - x) ** 2 + (leaf.z - z) ** 2 < spacing * spacing)) return;
         const scale = randomBetween(0.8, 1.3);
         place(pickOne(models), x, z, scale);

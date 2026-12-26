@@ -173,7 +173,7 @@ export interface BrushSettings {
   tree: { size: number; kind: number; leafColour: number; fullness: number };
   rock: { size: number };
   path: { size: number; kind: number };
-  water: { size: number; /** 0 water, 1 reeds, 2 water lilies, 3 duckweed */ kind: number };
+  water: { size: number; /** 0 water, 1 reeds, 2 water lilies, 3 duckweed */ kind: number; /** of the water plants */ density: number; /** of the reeds */ length: number };
   terrain: { size: number; strength: number; mode: number };
   eraser: { size: number };
   glow: { size: number; brightness: number; colour: number };
