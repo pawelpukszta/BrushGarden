@@ -6,7 +6,7 @@
 // seconds, read by the ground shader and by grass (which stays flattened in a track).
 // Cost: GRID * GRID cells per frame, independent of how many plants exist; idle when nothing moves.
 import * as THREE from 'three';
-import { TRAIL, SNOW } from '../../config/tuning.js';
+import { TRAIL, SNOW, WAVE } from '../../config/tuning.js';
 import { MASK_HALF } from '../../config/island.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 
@@ -31,6 +31,11 @@ export class PointerTrail {
     this.trackBytes = new Uint8Array(GRID * GRID);
     this.trackTexture = fieldTexture(this.trackBytes, THREE.RedFormat);
     sharedUniforms.uTrack.value = this.trackTexture;
+    /** The same press for what floats on water (lean x, lean z per cell): slower in and slower back, by the water's inertia. */
+    this.drift = new Float32Array(GRID * GRID * 2);
+    this.driftBytes = new Uint8Array(GRID * GRID * 2).fill(128);
+    this.driftTexture = fieldTexture(this.driftBytes, THREE.RGFormat);
+    sharedUniforms.uDriftField.value = this.driftTexture;
     this.active = false; // false once every cell has come to rest: update() then returns at once
   }
 
@@ -41,7 +46,7 @@ export class PointerTrail {
    * @param {number} dt @param {boolean} pointerOver @param {number} pointerX @param {number} pointerZ @param {number} velocityX @param {number} velocityZ @param {number} [trackFillScale]
    */
   update(dt, pointerOver, pointerX, pointerZ, velocityX, velocityZ, trackFillScale = 1) {
-    const lean = this.lean, leanBytes = this.leanBytes, track = this.track, trackBytes = this.trackBytes;
+    const lean = this.lean, leanBytes = this.leanBytes, track = this.track, trackBytes = this.trackBytes, drift = this.drift, driftBytes = this.driftBytes;
     const speed = Math.hypot(velocityX, velocityZ);
     const pressure = pointerOver ? TRAIL.idle + TRAIL.speed * Math.min(speed, 12) * 0.12 : 0;
     sharedUniforms.uTrackDepth.value = SNOW.depth;
@@ -53,8 +58,9 @@ export class PointerTrail {
     // blend between "fall away from the cursor" and "fall the way it moves"
     const along = speed > 1e-3 ? (TRAIL.along * Math.min(1, speed / 2)) / speed : 0;
     const alongX = velocityX * along, alongZ = velocityZ * along, awayShare = 1 - Math.hypot(alongX, alongZ);
-    // frame-rate independent rates: [press, rise] for grass, then for trees
-    const rates = [1 - Math.exp(-dt * TRAIL.attack), Math.exp(-dt * TRAIL.release), 1 - Math.exp(-dt * TRAIL.treeAttack), Math.exp(-dt * TRAIL.treeRelease)];
+    // frame-rate independent rates: [press, rise] for grass, then for trees, then for floating leaves
+    const rates = [1 - Math.exp(-dt * TRAIL.attack), Math.exp(-dt * TRAIL.release), 1 - Math.exp(-dt * TRAIL.treeAttack), Math.exp(-dt * TRAIL.treeRelease),
+      1 - Math.exp(-dt * WAVE.driftIn), Math.exp(-dt * WAVE.driftOut)];
     let energy = 0; // how much is still pressed anywhere
     for (let row = 0, offset = 0; row < GRID; row++) {
       const dz = (row + 0.5) * CELL - MASK_HALF - pointerZ;
@@ -75,22 +81,23 @@ export class PointerTrail {
         const cell = offset >> 2, pressed = track[cell] = Math.max(track[cell] - trackFill, press, 0);
         trackBytes[cell] = pressed * 255;
         energy += pressed;
-        for (let layer = 0; layer < 4; layer += 2) { // 0: grass, 2: trees and bushes
-          const p = offset + layer, x = lean[p], z = lean[p + 1];
+        for (let layer = 0; layer < 6; layer += 2) { // 0: grass, 2: trees and bushes, 4: floating leaves (in their own arrays)
+          const values = layer < 4 ? lean : drift, bytes = layer < 4 ? leanBytes : driftBytes, p = layer < 4 ? offset + layer : cell * 2;
+          const x = values[p], z = values[p + 1];
           if (targetX * targetX + targetZ * targetZ > x * x + z * z) { // pressed harder than it already is: go down fast
-            lean[p] = x + (targetX - x) * rates[layer];
-            lean[p + 1] = z + (targetZ - z) * rates[layer];
+            values[p] = x + (targetX - x) * rates[layer];
+            values[p + 1] = z + (targetZ - z) * rates[layer];
           } else { // otherwise stand back up slowly
-            lean[p] = x * rates[layer + 1];
-            lean[p + 1] = z * rates[layer + 1];
+            values[p] = x * rates[layer + 1];
+            values[p + 1] = z * rates[layer + 1];
           }
-          energy += Math.abs(lean[p]) + Math.abs(lean[p + 1]);
-          leanBytes[p] = 128 + Math.max(-127, Math.min(127, lean[p] * 63.5));
-          leanBytes[p + 1] = 128 + Math.max(-127, Math.min(127, lean[p + 1] * 63.5));
+          energy += Math.abs(values[p]) + Math.abs(values[p + 1]);
+          bytes[p] = 128 + Math.max(-127, Math.min(127, values[p] * 63.5));
+          bytes[p + 1] = 128 + Math.max(-127, Math.min(127, values[p + 1] * 63.5));
         }
       }
     }
     this.active = energy > 0.01;
-    this.leanTexture.needsUpdate = this.trackTexture.needsUpdate = true;
+    this.leanTexture.needsUpdate = this.trackTexture.needsUpdate = this.driftTexture.needsUpdate = true;
   }
 }

@@ -8,7 +8,7 @@ import { TRIANGLE_BUDGET, MAX_GLOW_LIGHTS, ISLAND_SIZE, ISLAND_RADIUS } from '..
 import { SEASON, WEATHER_TYPE } from '../config/tools.js';
 import { applyColours } from '../world/colours.js';
 import { levelWater } from '../world/world.js';
-import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, SKY, SKY_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, WATER, WATER_TUNING, CONTACT, CONTACT_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
+import { TRAIL, TRAIL_TUNING, FALL, FALL_TUNING, TILT, TILT_TUNING, SHAFT, SHAFT_TUNING, WIND, WIND_TUNING, SNOW, SNOW_TUNING, ICE, ICE_TUNING, STREAK, STREAK_TUNING, WEATHER, WEATHER_TUNING, SKY, SKY_TUNING, CLIFF, CLIFF_TUNING, COLOURS, COLOUR_TUNING, STORM, STORM_TUNING, GLOW, GLOW_TUNING, FIREFLY, FIREFLY_TUNING, MIST, MIST_TUNING, WATER, WATER_TUNING, CONTACT, CONTACT_TUNING, WAVE, WAVE_TUNING, PETAL, PETAL_TUNING, RAINBOW, RAINBOW_TUNING, MUSHROOM, MUSHROOM_TUNING, GRASS, GRASS_TUNING, PERF, PERF_TUNING } from '../config/tuning.js';
 import { createGpuTimer } from './gpuTimer.js';
 
 const formatCount = (/** @type {number} */ value) => Math.round(value).toLocaleString('en-US');
@@ -209,6 +209,7 @@ export function createDevPanel({ renderer, island, garden, sky, lights, waterfal
   addTuningSection(grassPage, 'Grass brush', 'brush-garden-grass-1', GRASS_TUNING, GRASS, true);
   addTuningSection(islandPage, 'Cliff', 'brush-garden-cliff-1', CLIFF_TUNING, CLIFF, true, () => island.rebuildCliff());
   addTuningSection(islandPage, 'Water: depth and colour', 'brush-garden-water-1', WATER_TUNING, WATER, false, levelWater);
+  addTuningSection(islandPage, 'Water: waves', 'brush-garden-wave-1', WAVE_TUNING, WAVE);
   addTuningSection(islandPage, 'Water: foam and rings at things', 'brush-garden-contact-1', CONTACT_TUNING, CONTACT);
   addTuningSection(islandPage, 'Colours: plants, ground, boulders', 'brush-garden-colours-1', COLOUR_TUNING, COLOURS, false, applyColours);
 

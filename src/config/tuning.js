@@ -164,6 +164,18 @@ export const WATER_TUNING = {
 };
 export const WATER = defaultsOf(WATER_TUNING);
 
+// Waves on the water (the water shader in world/island/island.js). The author's values of 26 December; drift is a guess.
+export const WAVE_TUNING = {
+  wind: [0.16, 0, 1, 'Strength of the wave crests the wind drives across the water, at full wind.'],
+  calm: [0.32, 0, 1, 'Share of them left with no wind at all: 0 = a calm pond is a mirror.'],
+  length: [0.59, 0.2, 3, 'Distance from one crest to the next (world units).'],
+  cursor: [0.29, 0, 1, 'Strength of the ripples the cursor draws when it sweeps over water.'],
+  drift: [0.5, 0, 1.5, 'How far water lilies and duckweed move aside under the sweeping cursor (world units); they float back by themselves.'],
+  driftIn: [1.6, 0.2, 10, 'How fast they give way (per second). Low = they start late and glide, by the inertia of the water; grass uses about 9.'],
+  driftOut: [0.45, 0.05, 4, 'How fast they float back (per second). Low = the gap stays open for a long time.'],
+};
+export const WAVE = defaultsOf(WAVE_TUNING);
+
 // Foam and rings where things stand in water (world/effects/waterContact.js, drawn by the water shader in island.js).
 // All six are the author's values of 26 December, set after the foam was made whiter and narrower at his
 // remark (it must hug the thing instead of covering the water around it).

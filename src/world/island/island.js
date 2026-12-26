@@ -1,7 +1,7 @@
 // The floating island: ground, water surface, cliff, rim boulders and grass fringe.
 import * as THREE from 'three';
 import { ISLAND_SCALE, MASK_HALF } from '../../config/island.js';
-import { COLOURS, WATER } from '../../config/tuning.js';
+import { COLOURS, WATER, WAVE } from '../../config/tuning.js';
 import { sharedUniforms } from '../garden/foliageMaterial.js';
 import { Pool } from '../garden/instancePool.js';
 import { NOISE, mistChunk, MIST_WORLD_POSITION } from '../shaderChunks.js';
@@ -60,10 +60,13 @@ export class Island {
       uniforms: { ...maskUniforms, ...mistUniforms, uTime: sharedUniforms.uTime, uLight: { value: new THREE.Color(1, 1, 1) },
         uHeight: { value: this.terrain.heightMap }, uShallow: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uDepthLook: { value: new THREE.Vector3() }, // uDepthLook: clear, deepAt, mirror
         uSky: { value: new THREE.Color(1, 1, 1) }, uRain: { value: 0 }, uIce: sharedUniforms.uIce,
+        // waves: the wind's own uniforms (so the crests travel with the gusts in the grass) and the pointer trail's field
+        uWind: sharedUniforms.uWind, uWindDir: sharedUniforms.uWindDir, uGustPos: sharedUniforms.uGustPos, uGust: sharedUniforms.uGust, uGustMap: sharedUniforms.uGustMap,
+        uField: sharedUniforms.uField, uWave: { value: new THREE.Vector4() }, // uWave: wind, calm, length, cursor
         uStand: { value: null }, uContact: { value: new THREE.Vector4() }, uFoamEdge: { value: 0.9 } }, // what stands in the water, and its foam, rings, speed, count: effects/waterContact.js
       vertexShader: 'varying vec2 vXZ; void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D uWater, uHeight, uStand; uniform vec4 uContact; uniform float uFoamEdge, uTime, uRain, uIce; uniform vec3 uLight, uSky, uShallow, uDeep; uniform vec3 uDepthLook; varying vec2 vXZ;${NOISE}${MIST}
+        uniform sampler2D uWater, uHeight, uStand, uGustMap, uField; uniform vec4 uContact, uWave, uGust; uniform vec2 uWindDir, uGustPos; uniform float uWind; uniform float uFoamEdge, uTime, uRain, uIce; uniform vec3 uLight, uSky, uShallow, uDeep; uniform vec3 uDepthLook; varying vec2 vXZ;${NOISE}${MIST}
         float rings(vec2 p) { // raindrop circles: one expanding ring per grid cell
           vec2 cell = floor(p), f = fract(p) - 0.5 + (vec2(bgHash(cell + 3.1), bgHash(cell + 7.7)) - 0.5) * 0.5;
           float ph = fract(uTime * 0.9 + bgHash(cell));
@@ -75,12 +78,20 @@ export class Island {
           if (m < ${WATER_EDGE}) discard;
           float deep = smoothstep(0.0, uDepthLook.y, -texture2D(uHeight, muv).r); // 0 at the bank, 1 where the bed is out of sight
           float n = bgNoise(vXZ * 2.2 + uTime * 0.15);
-          // painterly ripple bands drifting across the pond
-          float rip = smoothstep(0.82, 1.0, sin((vXZ.x * 0.8 + vXZ.y) * 7.0 + n * 6.0 + uTime * 1.2));
+          // crests across the wind that travel with it: few and faint on a calm pond, many in a strong wind, and stronger
+          // where a gust passes (the gust map and its travel are the grass's own, so water and meadow show one wind)
+          vec2 downwind = vXZ - uGustPos, across = vec2(-uWindDir.y, uWindDir.x);
+          float gust = texture2D(uGustMap, vec2(dot(downwind, uWindDir), dot(downwind, across) / uGust.z) / (uGust.y * 64.0)).r;
+          float windy = smoothstep(0.0, 1.6, uWind);
+          float crest = sin(dot(downwind, uWindDir) * 6.283 / uWave.z + n * 5.0 + sin(dot(vXZ, across) * 1.7) * 1.4 + uTime * 0.4);
+          float rip = smoothstep(mix(0.9, 0.55, windy), 1.0, crest) * mix(uWave.y, 1.0, windy * (0.5 + 0.5 * gust)) * uWave.x;
+          // the cursor sweeping over water leaves ripples: contour lines of the pointer trail's field, which fades by itself
+          float swept = length(texture2D(uField, muv).rg * 255.0 - 128.0) / 63.5;
+          rip += smoothstep(0.55, 1.0, sin(swept * 16.0 - uTime * 5.0)) * smoothstep(0.03, 0.25, swept) * uWave.w * (1.0 - uIce);
           // a few bands that follow the shoreline and lap towards it (the mask value is a distance to shore)
-          rip += smoothstep(0.75, 1.0, sin(m * 38.0 + uTime * 1.4)) * smoothstep(0.95, 0.6, m) * 0.6;
+          rip += smoothstep(0.75, 1.0, sin(m * 38.0 + uTime * 1.4)) * smoothstep(0.95, 0.6, m) * 0.1;
           vec3 c = mix(uShallow, uDeep, deep) * (0.85 + 0.3 * n);
-          c += rip * 0.16;
+          c += rip;
           c = mix(c, vec3(0.8, 0.95, 0.92), smoothstep(0.6, 0.5, m) * 0.55); // shore foam
           // what stands in the water: broken foam hugging it, and rings that travel away and fade (stand: 1 at the thing, 0 out of its reach)
           float stand = texture2D(uStand, muv).r;
@@ -160,6 +171,8 @@ export class Island {
     uniforms.uShallow.value.set(WATER.shallowColour);
     uniforms.uDeep.value.set(WATER.deepColour);
     uniforms.uDepthLook.value.set(WATER.clear, WATER.deepAt, WATER.mirror);
+    uniforms.uWave.value.set(WAVE.wind, WAVE.calm, WAVE.length, WAVE.cursor);
+    sharedUniforms.uFloatDrift.value = WAVE.drift;
   }
 
   /** Build the cliff again from the CLIFF values (the developer panel calls this after a slider moves). */
